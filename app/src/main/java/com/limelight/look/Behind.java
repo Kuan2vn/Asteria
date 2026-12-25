@@ -53,19 +53,48 @@ public final class Behind {
         return new Behind(picture, blur(picture), x, y, width, height, stream);
     }
 
-    /** Half the size, two passes of a box blur both ways. */
     private static Bitmap blur(Bitmap from) {
-        Bitmap half = Bitmap.createScaledBitmap(from, Math.max(1, from.getWidth() / 2), Math.max(1, from.getHeight() / 2), true);
-        int w = half.getWidth(), h = half.getHeight(), radius = Math.max(2, Math.max(w, h) / 60);
-        int[] a = new int[w * h], b = new int[w * h];
-        half.getPixels(a, 0, w, 0, 0, w, h);
-        for (int i = 0; i < 2; i++) {
-            box(a, b, w, h, radius);
-            box(b, a, h, w, radius);
+        return new Blur().of(from, false);
+    }
+
+    /** Half the size, two passes of a box blur both ways. Keeps its memory, for pictures that follow each other. */
+    private static final class Blur {
+        private int[] a = {}, b = {}, last = {};
+
+        /** @return null if only changes are wanted and there is none to speak of */
+        Bitmap of(Bitmap from, boolean onlyChanges) {
+            Bitmap half = Bitmap.createScaledBitmap(from, Math.max(1, from.getWidth() / 2), Math.max(1, from.getHeight() / 2), true);
+            int w = half.getWidth(), h = half.getHeight(), radius = Math.max(2, Math.max(w, h) / 60);
+            if (a.length != w * h) {
+                a = new int[w * h];
+                b = new int[w * h];
+            }
+            half.getPixels(a, 0, w, 0, 0, w, h);
+            if (half != from) half.recycle();
+            if (onlyChanges) {
+                if (last.length == a.length && !differs(a, last)) return null;
+                if (last.length != a.length) last = new int[a.length];
+                System.arraycopy(a, 0, last, 0, a.length);
+            }
+            for (int i = 0; i < 2; i++) {
+                box(a, b, w, h, radius);
+                box(b, a, h, w, radius);
+            }
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            out.setPixels(a, 0, w, 0, 0, w, h);
+            return out;
         }
-        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        out.setPixels(a, 0, w, 0, 0, w, h);
-        return out;
+    }
+
+    /** Whether more than one of 500 pixels has changed enough to be seen through a blur. */
+    static boolean differs(int[] a, int[] b) {
+        int count = 0, most = a.length / 500;
+        for (int i = 0; i < a.length; i++) {
+            int p = a[i], q = b[i];
+            if (p == q) continue;
+            if (Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255)) > 12 && ++count > most) return true;
+        }
+        return false;
     }
 
     /** Blurs along the rows and turns the picture over, so a second call does the columns. */
@@ -149,10 +178,13 @@ public final class Behind {
         });
     }
 
+    /** The one shown before, which a view may still be drawing. */
+    private static Behind before;
+
     /** Forgets what was behind the last card. */
     private static void clear() {
         turn++;
-        front = null;
+        front = before = null;
     }
 
     /** One picture of the page a card opens on. */
@@ -178,6 +210,9 @@ public final class Behind {
     private static void show(Behind behind, int wanted) {
         main.post(() -> {
             if (wanted != turn) return;
+            // Many pictures a second, so their memory is given back at once
+            if (before != null && before.stream) before.soft.recycle();
+            before = front;
             front = behind;
             redraw();
         });
@@ -194,7 +229,10 @@ public final class Behind {
         prepare();
         int now = turn;
         worker.post(new Runnable() {
-            private int failed;
+            private final Blur blur = new Blur();
+            private Bitmap copy;
+            private Behind last;
+            private int failed, still;
 
             @Override
             public void run() {
@@ -206,7 +244,10 @@ public final class Behind {
                 }
                 // Large enough for glass, small enough to be free. Zoomed streams can be huge.
                 float scale = Math.min(1 / 6f, 500f / Math.max(w, h));
-                Bitmap copy = Bitmap.createBitmap(Math.max(16, Math.round(w * scale)), Math.max(16, Math.round(h * scale)), Bitmap.Config.ARGB_8888);
+                int copyW = Math.max(16, Math.round(w * scale)), copyH = Math.max(16, Math.round(h * scale));
+                if (copy == null || copy.getWidth() != copyW || copy.getHeight() != copyH) {
+                    copy = Bitmap.createBitmap(copyW, copyH, Bitmap.Config.ARGB_8888);
+                }
                 try {
                     PixelCopy.request(stream, (Rect) null, copy, result -> {
                         if (now != turn) return;
@@ -217,8 +258,16 @@ public final class Behind {
                         failed = 0;
                         int[] at = new int[2];
                         stream.getLocationOnScreen(at);
-                        show(of(copy, at[0], at[1], w * stream.getScaleX(), h * stream.getScaleY(), true), now);
-                        if (pauseMs > 0) worker.postDelayed(this, pauseMs);
+                        float width = w * stream.getScaleX(), height = h * stream.getScaleY();
+                        boolean moved = last == null || last.x != at[0] || last.y != at[1] || last.width != width || last.height != height;
+                        Bitmap soft = blur.of(copy, !moved);
+                        // A desktop often stands still. Then there is nothing to draw, and a look now and then is enough.
+                        still = soft == null ? still + 1 : 0;
+                        if (soft != null) {
+                            last = new Behind(soft, soft, at[0], at[1], width, height, true);
+                            show(last, now);
+                        }
+                        if (pauseMs > 0) worker.postDelayed(this, Math.min(330, pauseMs * (1 + still / 3)));
                     }, worker);
                 } catch (IllegalArgumentException e) {
                     retry();

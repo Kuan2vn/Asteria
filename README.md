@@ -1,84 +1,65 @@
-# Artemis Android
+<p align="center"><img src="docs/asteria.png" width="112" alt="Asteria"> <img src="docs/athena.png" width="112" alt="Athena"></p>
 
-Previously named Moonlight Noir
+# Asteria / Athena
 
-An open source client for [Apollo](https://github.com/ClassicOldSong/Apollo)/[Sunshine](https://github.com/LizardByte/Sunshine).
+An Android client for streaming your PC with [Apollo](https://github.com/ClassicOldSong/Apollo), Vibepollo or
+[Sunshine](https://github.com/LizardByte/Sunshine). It is a fork of
+[Artemis](https://github.com/ClassicOldSong/moonlight-android), which is a fork of
+[Moonlight](https://github.com/moonlight-stream/moonlight-android), tuned for the OPPO Pad Pro and the OnePlus 15.
 
-Artemis Android will allow you to stream your collection of games from your Windows PC to your Android device,
-whether in your own home or over the internet.
+**Asteria and Athena are the same app.** Only the name and the logo differ, so take the one you like. They share one
+application id: installing one replaces the other and keeps your PCs and settings.
 
-Artemis is currently the best fork of Moonlight with loads of optimizations for office usage.
+![Quick menu over a stream](docs/menu.png)
 
-A more seamless experience with virtual display will be Artemis paired with [Apollo](https://github.com/ClassicOldSong/Apollo).
+<p><img src="docs/settings-glass.png" width="270" alt="Settings, liquid glass"> <img src="docs/settings-clay.png" width="270" alt="Settings, clay"></p>
 
-# Features
+## What is different from Artemis
 
-If you switch back to the main stream version, you'll be missing the following awesome features which are very unlikely to be added there:
+- **Look**: 65 colour schemes, 16 of them with a drawn backdrop, and six kinds of blocks: liquid glass, solid, clay,
+  comic, outline and flat. Dark and light, for every page and for the menu in the stream.
+- **Quick menu**: press Back or tap the picture with three fingers. Hold an entry for its own settings, or to move it
+  between the front and "Other settings". Aspect ratio, resolution, frame rate and bitrate can be changed while
+  streaming, the stream reconnects by itself.
+- **Settings**: what is changed often comes first, the rest is under "Advanced", and related settings link to each
+  other. Hold a setting to pin it to the first page. Search works without accents.
+- **On-screen controls**: own layouts with a gamepad, shortcut buttons and macros, a floating keyboard, and a floating
+  touchpad with the gestures of a Windows precision touchpad.
+- **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.
 
-1. Custom virtual buttons with import and export support.
-2. [Custom resolutions](https://github.com/moonlight-stream/moonlight-android/pull/1349).
-3. Custom bitrates.
-4. [Multiple mouse mode switching](https://github.com/moonlight-stream/moonlight-android/pull/1304) (normal mouse, [multi-touch](https://github.com/moonlight-stream/moonlight-android/pull/1364), touchpad, disabled, local cursor mode).
-5. Optimized virtual gamepad skins and free joystick.
-6. External monitor mode.
-7. Joycon D-pad support.
-8. Simplified performance information display.
-9. [Game back menu](https://github.com/moonlight-stream/moonlight-android/pull/1171).
-10. Custom shortcut commands.
-11. Easy soft keyboard switching.
-12. Portrait mode.
-13. Display on top mode, useful for foldable phones.
-14. [Virtual touchpad space and sensitivity adjustment](https://github.com/moonlight-stream/moonlight-android/issues/1348#issuecomment-2236344729) for playing right-click view games, such as Warcraft.
-15. Force use device's own vibration motor (in case your gamepad's vibration is not effective).
-16. Gamepad debugging page to view gamepad vibration and gyroscope information, as well as Android kernel version information.
-17. Trackpad tap/scrolling support
-18. Natural track pad mode with touch screen
-19. Non-QWERTY keyboard layout support
-20. Quick Meta key with physical BACK button
-21. Frame rate lock fix for some devices
-22. Video scale mode: Fit/Fill/Stretch
-23. View pan/zoom support
-24. Rotate screen in-game
-25. Add option to quit app directly
-26. Samsung DeX scrolling support
-27. Proper click/scroll/right-click for trackpad on generic Android tablet when using local cursor
-28. Virtual Display integration with [Apollo](https://github.com/ClassicOldSong/Apollo)
-29. Server Command integration with [Apollo](https://github.com/ClassicOldSong/Apollo)
-30. Clipboard sync (requires Apollo)
-31. SBS 3D for external Displays (Using AI MiDaS v2 Lite)
+Interface texts of the new parts are in English and Vietnamese.
 
-# Disclaimer
+## Install
 
-This is the `go away` version of Moonlight Android.
+Take an APK from [Releases](https://github.com/Kuan2vn/Asteria/releases). They are for 64-bit ARM devices (arm64-v8a).
+Pair as with Moonlight: open the app, tap your PC and enter the PIN in the web page of Apollo or Sunshine.
 
-I got kicked from Moonlight and Sunshine's Discord server literally for helping people out.
+## Build
 
-This is what I got for finding a bug, opened an issue, getting no response, troubleshoot myself, fixed the issue myself, shared it by PR to the main repo hoping my efforts can help someone else during the maintainance gap.
+Android SDK 36, NDK 27.0.12077973 and JDK 17 are needed.
 
-Yes, I'm going away. Fixes and improvements on this fork are not necessarily be merged to the main repo either. I have also started [a fork of Sunshine called Apollo](https://github.com/ClassicOldSong/Apollo) and will add useful features that will never get merged by the main repo shortly. [Apollo](https://github.com/ClassicOldSong/Apollo) and [Moonlight Noir](https://github.com/ClassicOldSong/moonlight-android) will no longer be compatible with OG Sunshine and OG Moonlight eventually, but they'll work even better with much more carefully designed features.
+```
+git clone --recursive https://github.com/Kuan2vn/Asteria.git
+cd Asteria
+./gradlew assembleNonRoot_gameRelease -Pabis=arm64-v8a                  # Asteria
+./gradlew assembleNonRoot_gameRelease -Pabis=arm64-v8a -Pbrand=athena   # Athena
+```
 
-The main repo had stayed silent for 5 months, with nobody actually responding to issues, and people are getting totally no help besides the limited FAQ in their Discord server. I tried to answer issues and questions, solve problems within my ablilty but I got kicked out just for helping others.
+## Credits and license
 
-**PRs for feature improvements are welcomed here unlike the main repo, your ideas are more likely to be appreciated and your efforts are actually being respected. We welcome people who can and willing to share their efforts, helping yourselves and other people in need.**
+Streaming itself is the work of the [Moonlight](https://github.com/moonlight-stream) team and of
+[ClassicOldSong](https://github.com/ClassicOldSong), who made Artemis and Apollo. This is an independent build, please
+don't report its problems to them. Changes in this fork by [Kuan2vn](https://github.com/Kuan2vn).
 
-**Update**: They have contacted me and apologized for this incident, but the fact it **happened** still motivated me to start my own fork.
+[GNU General Public License v3.0](LICENSE.txt), like the projects it comes from.
 
-## Downloads
-* [Download APK directly](https://github.com/ClassicOldSong/moonlight-android/releases)
-* [Use Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.limelight.noir%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FClassicOldSong%2Fmoonlight-android%22%2C%22author%22%3A%22ClassicOldSong%22%2C%22name%22%3A%22Artemis%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22nonRoot%5C%22%2C%5C%22matchGroutToUse%5C%22%3A%5C%22%241%5C%22%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22v(.%2B)%5C%22%7D%22%7D) (recommended)
+---
 
-## Building
-* Install Android Studio and the Android NDK
-* Run ‘git submodule update --init --recursive’ from within moonlight-android/
-* In moonlight-android/, create a file called ‘local.properties’. Add an ‘ndk.dir=’ property to the local.properties file and set it equal to your NDK directory.
-* Build the APK using Android Studio or gradle
+## Tiếng Việt
 
-## Authors
+Asteria và Athena là **cùng một app**, chỉ khác tên và logo. Đây là bản Artemis/Moonlight làm lại giao diện và chỉnh
+riêng cho OPPO Pad Pro và OnePlus 15. Tải APK ở [Releases](https://github.com/Kuan2vn/Asteria/releases). Hai bản dùng
+chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguyên PC đã ghép cùng cài đặt.
 
-* [Cameron Gutman](https://github.com/cgutman)  
-* [Diego Waxemberg](https://github.com/dwaxemberg)  
-* [Aaron Neyer](https://github.com/Aaronneyer)  
-* [Andrew Hennessy](https://github.com/yetanothername)
-
-Moonlight is the work of students at [Case Western](http://case.edu) and was
-started as a project at [MHacks](http://mhacks.org).
+- Bấm Back hoặc chạm 3 ngón để mở menu nhanh, giữ một ô để chỉnh hoặc chuyển chỗ.
+- Giữ một mục trong Cài đặt để ghim ra trang đầu hoặc cất vào Nâng cao.

@@ -1078,6 +1078,12 @@
             android:title="@string/title_debug_info"
             app:iconSpaceReserved="false" />
         <com.limelight.preferences.WebLauncherPreference
+            android:key="option_own_page"
+            android:summary="@string/summary_own_page"
+            android:title="@string/title_own_page"
+            app:iconSpaceReserved="false"
+            url="https://github.com/Kuan2vn/Asteria/releases" />
+        <com.limelight.preferences.WebLauncherPreference
             android:key="option_software_release"
             android:summary="@string/summary_software_update"
             android:title="@string/title_software_update"

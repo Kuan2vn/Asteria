@@ -16,8 +16,13 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -36,6 +41,13 @@ final class Backdrop extends View implements Choreographer.FrameCallback {
         Bitmap picture;
         Scene scene;
         Behind behind;
+
+        /** At once, a picture this large should not wait for the garbage collector. */
+        void free() {
+            if (picture != null) picture.recycle();
+            picture = null;
+            scene.free();
+        }
     }
 
     private static final Executor worker = Executors.newSingleThreadExecutor();
@@ -44,9 +56,13 @@ final class Backdrop extends View implements Choreographer.FrameCallback {
     /** Runs on while pages change, so nothing jumps. */
     private static double seconds;
 
+    private static final List<WeakReference<Backdrop>> all = new ArrayList<>();
+
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF box = new RectF();
     private Still still;
+    /** Stands in while the large picture is made again. */
+    private Bitmap small;
     private String wanted;
     private Palette palette;
     private long lastFrame, lastTouch;
@@ -56,6 +72,35 @@ final class Backdrop extends View implements Choreographer.FrameCallback {
     Backdrop(Context context) {
         super(context);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        all.add(new WeakReference<>(this));
+    }
+
+    /** The pages below a stream need no large pictures. They are made again when a page is seen again. */
+    static void release() {
+        Set<Still> unused = new HashSet<>(), used = new HashSet<>();
+        if (shared != null) unused.add(shared);
+        for (int i = all.size() - 1; i >= 0; i--) {
+            Backdrop view = all.get(i).get();
+            if (view == null) {
+                all.remove(i);
+            } else if (view.still != null && view.getWindowVisibility() == VISIBLE) {
+                used.add(view.still);
+            } else if (view.still != null) {
+                unused.add(view.still);
+                view.small = view.still.behind.sharp;
+                view.still = null;
+                view.wanted = null;
+            }
+        }
+        unused.removeAll(used);
+        if (unused.contains(shared)) shared = null;
+        for (Still still : unused) still.free();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE && still == null) prepare();
     }
 
     void refresh() {
@@ -99,6 +144,7 @@ final class Backdrop extends View implements Choreographer.FrameCallback {
 
     private void use(Still made) {
         still = made;
+        small = null;
         Behind.page = made.behind;
         Behind.redraw();
         invalidate();
@@ -118,6 +164,9 @@ final class Backdrop extends View implements Choreographer.FrameCallback {
         if (palette == null) return;
         if (still == null || still.picture == null) {
             canvas.drawColor(palette.ground);
+            if (small == null) return;
+            box.set(0, 0, getWidth(), getHeight());
+            canvas.drawBitmap(small, null, box, paint);
             return;
         }
         // The picture keeps its size when the keyboard makes the page shorter

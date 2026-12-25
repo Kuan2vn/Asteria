@@ -851,6 +851,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         //streamContainer.getHolder().addCallback(this);
 
         streamContainer.setOnSurfaceAvailable(() -> {
+            // Once the page before has gone
+            streamContainer.postDelayed(Look::rest, 3000);
             if (BuildConfig.DEBUG && getIntent().hasExtra("TestStream")) {
                 playTestStream();
                 return;

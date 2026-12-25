@@ -185,4 +185,6 @@
     <string name="tap_keyboard">Bàn phím của máy</string>
     <string name="tap_full_keyboard">Bàn phím PC đầy đủ</string>
     <string name="tap_none">Không làm gì</string>
+    <string name="title_own_page">Bản mới và mã nguồn</string>
+    <string name="summary_own_page">Trang GitHub của app này. Asteria và Athena là cùng một app với hai tên.</string>
 </resources>

@@ -87,13 +87,18 @@ public final class Look {
         return block;
     }
 
+    /** Gives back the memory of pages that are out of sight, for as long as they are. */
+    public static void rest() {
+        Backdrop.release();
+    }
+
     static boolean wantsCopies() {
         return block == Block.GLASS && !streamGlass.equals("off");
     }
 
     /** Milliseconds between two pictures of the stream behind glass, 0 for a single one. */
     public static int streamGlassPause() {
-        return streamGlass.equals("live") ? 66 : 0;
+        return streamGlass.equals("live") ? 100 : 0;
     }
 
     static int ripple() {

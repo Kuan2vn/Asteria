@@ -315,6 +315,12 @@ final class Scene {
         }
     }
 
+    /** Nothing may be drawn afterwards. */
+    void free() {
+        for (Bitmap picture : pictures) picture.recycle();
+        pictures.clear();
+    }
+
     /** Draws what stands still and lays out what moves. Slow, so not on the main thread. */
     void build(Canvas c, int w, int h, boolean withDrawing) {
         ground(c, w, h);

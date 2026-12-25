@@ -1,5 +1,21 @@
 apply plugin: 'com.android.application'
 
+// The same app under two names. -Pbrand=athena builds it with the name and the logo of src/athena, all else is shared.
+def brand = project.findProperty("brand") ?: "asteria"
+def brandName = brand.capitalize()
+def brandRes = []
+if (brand != "asteria") {
+    def texts = file("$buildDir/generated/brand/$brand/res")
+    fileTree("src/main/res") { include "values*/strings*.xml" }.each { source ->
+        def named = source.getText("UTF-8").findAll(~/(?s)<string name=(?!"summary_own_page")(?:(?!<\/string>).)*?Asteria.*?<\/string>/)
+        def target = new File(texts, "${source.parentFile.name}/${source.name}")
+        target.parentFile.mkdirs()
+        target.setText('<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">\n' +
+                named.join("\n").replace("Asteria", brandName) + "\n</resources>\n", "UTF-8")
+    }
+    brandRes = ["src/$brand/res", texts]
+}
+
 android {
     ndkVersion "27.0.12077973"
     buildToolsVersion "36.0.0"
@@ -8,12 +24,17 @@ android {
 
     namespace 'com.limelight'
 
+    sourceSets {
+        debug.res.srcDirs += brandRes
+        release.res.srcDirs += brandRes
+    }
+
     defaultConfig {
         minSdk 21
         targetSdk 34
 
-        versionName "20.2.6-plus6"
-        versionCode = 62
+        versionName "20.2.6-plus7"
+        versionCode = 63
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'
@@ -97,7 +118,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix ".noirdebug"
-            resValue "string", "app_label", "Asteria (thử)"
+            resValue "string", "app_label", "$brandName (thử)"
             resValue "string", "app_label_root", "Diana (Root)"
             resValue "string", "app_label_game", "Diana (Game)"
 
@@ -136,9 +157,9 @@ android {
             //
             // TL;DR: Leave the following line alone!
             applicationIdSuffix ".noir"
-            resValue "string", "app_label", "Asteria"
-            resValue "string", "app_label_root", "Asteria (Root)"
-            resValue "string", "app_label_game", "Asteria"
+            resValue "string", "app_label", brandName
+            resValue "string", "app_label_root", "$brandName (Root)"
+            resValue "string", "app_label_game", brandName
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

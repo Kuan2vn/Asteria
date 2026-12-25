@@ -168,4 +168,6 @@
     <string name="tap_keyboard">Phone keyboard</string>
     <string name="tap_full_keyboard">Full PC keyboard</string>
     <string name="tap_none">Nothing</string>
+    <string name="title_own_page">New versions and source code</string>
+    <string name="summary_own_page">This app on GitHub. Asteria and Athena are the same app under two names.</string>
 </resources>
