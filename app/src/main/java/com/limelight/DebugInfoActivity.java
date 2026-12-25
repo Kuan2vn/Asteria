@@ -22,6 +22,8 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.limelight.look.Look;
+import com.limelight.look.LookDialog;
 import com.limelight.utils.DeviceUtils;
 
 import java.util.ArrayList;
@@ -39,8 +41,10 @@ public class DebugInfoActivity extends AppCompatActivity implements View.OnClick
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        Look.prepare(this, R.style.AppTheme, R.style.AppTheme_Light);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_axitest);
+        Look.dress(this);
 
         tx_gamepad_info = findViewById(R.id.tx_game_pad_info);
         TextView tx_content = findViewById(R.id.tx_content);
@@ -87,7 +91,7 @@ public class DebugInfoActivity extends AppCompatActivity implements View.OnClick
         // Device Vibration
         if (v.getId() == R.id.bt_vibrator) {
             String[] titles = new String[]{getString(R.string.debug_info_simple_vibration), getString(R.string.debug_info_continuous_hd_vibration)};
-            new AlertDialog.Builder(this).setItems(titles, new DialogInterface.OnClickListener() {
+            new LookDialog(this).setItems(titles, new DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
                     dialog.dismiss();
@@ -114,13 +118,13 @@ public class DebugInfoActivity extends AppCompatActivity implements View.OnClick
             for (int i = 0; i < ids.size(); i++) {
                 strings[i] = ids.get(i).getName();
             }
-            new AlertDialog.Builder(this).setItems(strings, new DialogInterface.OnClickListener() {
+            new LookDialog(this).setItems(strings, new DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
                     dialog.dismiss();
                     if (ids.get(which).getVibrator().hasVibrator()) {
                         String[] titles = new String[]{getString(R.string.debug_info_simple_vibration), getString(R.string.debug_info_continuous_hd_vibration)};
-                        new AlertDialog.Builder(DebugInfoActivity.this).setItems(titles, new DialogInterface.OnClickListener() {
+                        new LookDialog(DebugInfoActivity.this).setItems(titles, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int which2) {
                                 dialog.dismiss();
@@ -152,7 +156,7 @@ public class DebugInfoActivity extends AppCompatActivity implements View.OnClick
 
         if (v.getId() == R.id.bt_vibrator_value) {
             SeekBar mSeekBar = getSeekBar();
-            AlertDialog.Builder editDialog = new AlertDialog.Builder(this);
+            AlertDialog.Builder editDialog = new LookDialog(this);
             editDialog.setTitle(getString(R.string.debug_info_set_amplitude));
             editDialog.setView(mSeekBar);
             editDialog.create().show();

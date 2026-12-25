@@ -8,6 +8,10 @@ import java.util.Collections;
 import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
 
+import com.limelight.look.Look;
+import com.limelight.look.LookDialog;
+import com.limelight.look.Page;
+import com.limelight.overlay.Ui;
 import com.limelight.AppView;
 import com.limelight.Game;
 import com.limelight.PcView;
@@ -277,7 +281,13 @@ public class AddComputerManually extends AppCompatActivity {
     }
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiHelper.withLanguage(base));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Look.prepare(this, R.style.AppTheme, R.style.AppTheme_Light);
         super.onCreate(savedInstanceState);
 
         String action = getIntent().getAction();
@@ -325,6 +335,12 @@ public class AddComputerManually extends AppCompatActivity {
         setContentView(R.layout.activity_add_computer_manually);
 
         UiHelper.notifyNewRootView(this);
+        Look.dress(this);
+        Page.back(this, findViewById(R.id.pageBack));
+        Page.card(findViewById(R.id.addPcCard), false);
+        Page.field(findViewById(R.id.hostTextView));
+        ((TextView) findViewById(R.id.manuallyAddPcText)).setTextColor(Look.now.text);
+        ((TextView) findViewById(R.id.addPcHint)).setTextColor(Look.now.text2);
 
         this.hostText = findViewById(R.id.hostTextView);
         hostText.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -348,12 +364,8 @@ public class AddComputerManually extends AppCompatActivity {
             }
         });
 
-        findViewById(R.id.addPcButton).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                handleDoneEvent();
-            }
-        });
+        ((android.view.ViewGroup) findViewById(R.id.addPcButton)).addView(
+                new Ui(this).button(R.drawable.ic_ov_add, getString(R.string.home_add), true, this::handleDoneEvent));
 
         // Bind to the ComputerManager service
         bindService(new Intent(AddComputerManually.this,
@@ -375,7 +387,7 @@ public class AddComputerManually extends AppCompatActivity {
                 hostName = server;
             }
 
-            AlertDialog.Builder builder = new AlertDialog.Builder(this);
+            AlertDialog.Builder builder = new LookDialog(this);
             builder.setTitle(R.string.pair_pc_confirm_title);
             builder.setMessage(getString(R.string.pair_pc_confirm_message, hostName));
 

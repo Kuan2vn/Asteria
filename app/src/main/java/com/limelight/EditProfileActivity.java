@@ -1,5 +1,6 @@
 package com.limelight;
 
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -10,13 +11,14 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceManager;
 
+import com.limelight.look.Look;
+import com.limelight.overlay.Ui;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
 import com.limelight.profiles.ProfilesManager;
@@ -36,8 +38,15 @@ public class EditProfileActivity extends AppCompatActivity {
     private String pendingProfileName; // Holds new name for unsaved profiles
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiHelper.withLanguage(base));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        // The settings fragment can't be restored by the system and is always built anew below
+        Look.prepare(this, R.style.SettingsTheme, R.style.SettingsTheme_Light);
+        super.onCreate(null);
         setContentView(R.layout.activity_edit_profile);
 
         UiHelper.setLocale(this);
@@ -46,6 +55,7 @@ public class EditProfileActivity extends AppCompatActivity {
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        toolbar.setTitleTextColor(Look.now.text);
 
         // Get profile UUID from intent
         profileUuid = getIntent().getStringExtra("profileUuid");
@@ -83,11 +93,15 @@ public class EditProfileActivity extends AppCompatActivity {
             .commit();
 
         UiHelper.notifyNewRootView(this);
+        Look.dress(this);
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.edit_profile_menu, menu);
+        for (int i = 0; i < menu.size(); i++) {
+            if (menu.getItem(i).getIcon() != null) menu.getItem(i).getIcon().mutate().setTint(Look.now.text);
+        }
         return true;
     }
 
@@ -96,7 +110,9 @@ public class EditProfileActivity extends AppCompatActivity {
         int id = item.getItemId();
 
         if (id == android.R.id.home) {
-            finish();
+            if (!prefsFragment.goBack()) {
+                finish();
+            }
             return true;
         } else if (id == R.id.action_save) {
             saveProfile();
@@ -110,7 +126,9 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     void reloadSettings() {
+        String page = prefsFragment.page();
         prefsFragment = new ProfilePreferenceFragment(this, prefsFragment.getPrefs());
+        prefsFragment.page = page;
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.preferences_container, prefsFragment
         ).commitAllowingStateLoss();
@@ -159,33 +177,23 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     private void showRenameDialog() {
-        final android.widget.EditText input = new android.widget.EditText(this);
         String initial = currentProfile != null ? currentProfile.getName() : (pendingProfileName != null ? pendingProfileName : "");
-        input.setText(initial);
-        input.setSelection(initial.length());
+        new Ui(this).askText(getString(R.string.profile_manager_edit_profile_name), initial, "", newName -> {
+            if (newName.isEmpty()) {
+                Toast.makeText(this, R.string.profile_manager_name_cannot_be_blank, Toast.LENGTH_SHORT).show();
+                return;
+            }
 
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.profile_manager_edit_profile_name)
-                .setView(input)
-                .setPositiveButton("OK", (dialog, which) -> {
-                    String newName = input.getText().toString().trim();
-                    if (newName.isEmpty()) {
-                        Toast.makeText(this, R.string.profile_manager_name_cannot_be_blank, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (currentProfile != null) {
-                        currentProfile.setName(newName);
-                        currentProfile.setModifiedUtc(System.currentTimeMillis());
-                        ProfilesManager.getInstance().update(currentProfile);
-                        setTitle(getString(R.string.profile_manager_edit_profile_with, newName));
-                    } else {
-                        pendingProfileName = newName;
-                        setTitle(getString(R.string.profile_manager_new_profile_with, newName));
-                    }
-                })
-                .setNegativeButton(getString(R.string.cancel), null)
-                .show();
+            if (currentProfile != null) {
+                currentProfile.setName(newName);
+                currentProfile.setModifiedUtc(System.currentTimeMillis());
+                ProfilesManager.getInstance().update(currentProfile);
+                setTitle(getString(R.string.profile_manager_edit_profile_with, newName));
+            } else {
+                pendingProfileName = newName;
+                setTitle(getString(R.string.profile_manager_new_profile_with, newName));
+            }
+        });
     }
 
     public SharedPreferences getInMemoryPrefs() {
@@ -277,23 +285,42 @@ public class EditProfileActivity extends AppCompatActivity {
             // We can't separate keyboard files and special button files in profiles
             // Shitty code written by previous implementations, too much to fix
             // Hide the import options for now
-            Preference _pref = findPreference("option_reset_osc_preference");
+            Preference _pref = findPreference("device_preset_apply");
+            if (_pref != null) {
+                // Belongs to the global settings
+                _pref.setVisible(false);
+            }
+            _pref = findPreference("option_reset_osc_preference");
             if (_pref != null) {
                 _pref.setVisible(false);
             }
-            _pref = findPreference("import_keyboard_file");
+            _pref = findPreference("overlay.file");
             if (_pref != null) {
                 _pref.setVisible(false);
             }
-            _pref = findPreference("export_keyboard_file");
+            // Layouts are shared by all profiles
+            _pref = findPreference("edit_screen_controls");
             if (_pref != null) {
                 _pref.setVisible(false);
             }
+
+            // One menu for all profiles too
+            _pref = findPreference("arrange_quick_menu");
+            if (_pref != null) {
+                _pref.setVisible(false);
+            }
+
             _pref = findPreference("import_special_button_file");
             if (_pref != null) {
                 _pref.setVisible(false);
             }
             _pref = findPreference("option_help_custom_keys");
+            if (_pref != null) {
+                _pref.setVisible(false);
+            }
+
+            // One look for the whole app
+            _pref = findPreference("open.look");
             if (_pref != null) {
                 _pref.setVisible(false);
             }
@@ -333,6 +360,7 @@ public class EditProfileActivity extends AppCompatActivity {
      */
     private static class InMemorySharedPreferences implements SharedPreferences {
         private final Map<String, Object> values;
+        private final java.util.Set<OnSharedPreferenceChangeListener> listeners = new java.util.HashSet<>();
 
         public InMemorySharedPreferences(Map<String, ?> initialValues) {
             this.values = new HashMap<>(initialValues != null ? initialValues : new HashMap<>());
@@ -397,10 +425,12 @@ public class EditProfileActivity extends AppCompatActivity {
 
         @Override
         public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener listener) {
+            listeners.add(listener);
         }
 
         @Override
         public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener listener) {
+            listeners.remove(listener);
         }
 
         private class InMemoryEditor implements Editor {
@@ -467,6 +497,11 @@ public class EditProfileActivity extends AppCompatActivity {
                         values.remove(entry.getKey());
                     } else {
                         values.put(entry.getKey(), entry.getValue());
+                    }
+                }
+                for (String key : changes.keySet()) {
+                    for (OnSharedPreferenceChangeListener listener : new java.util.ArrayList<>(listeners)) {
+                        listener.onSharedPreferenceChanged(InMemorySharedPreferences.this, key);
                     }
                 }
                 changes.clear();

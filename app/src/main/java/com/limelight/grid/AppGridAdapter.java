@@ -8,6 +8,9 @@ import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
+import androidx.cardview.widget.CardView;
+
+import com.limelight.look.Look;
 import com.limelight.AppView;
 import com.limelight.LimeLog;
 import com.limelight.R;
@@ -169,6 +172,8 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
 
     @Override
     public void populateView(View parentView, ImageView imgView, RelativeLayout gridMask, ProgressBar prgView, TextView txtView, ImageView overlayView, AppView.AppObject obj) {
+        ((CardView) parentView.findViewById(R.id.app_card)).setCardBackgroundColor(Look.now.raised);
+        txtView.setTextColor(Look.now.text);
         // Let the cached asset loader handle it
         loader.populateImageView(obj.app, imgView, txtView);
 
@@ -176,7 +181,7 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
             // Show the play button overlay
             overlayView.setImageResource(R.drawable.ic_play);
             overlayView.setVisibility(View.VISIBLE);
-            gridMask.setBackgroundColor(0x66000000);
+            gridMask.setBackgroundColor(0x80000000);
         }
         else {
             overlayView.setVisibility(View.GONE);

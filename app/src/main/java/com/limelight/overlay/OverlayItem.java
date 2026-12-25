@@ -1,0 +1,221 @@
+package com.limelight.overlay;
+
+import android.content.Context;
+
+import com.limelight.R;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** One button, stick or d-pad of a layout. */
+final class OverlayItem {
+    static final String BUTTON = "button", STICK = "stick", DPAD = "dpad";
+    // What a stick or d-pad controls
+    static final String PAD_LEFT = "left", PAD_RIGHT = "right", PAD_DPAD = "dpad", WASD = "wasd", ARROWS = "arrows";
+
+    /** Keys pressed together, or a pause when wait is above zero. */
+    static final class Step {
+        final List<Integer> codes = new ArrayList<>();
+        int wait;
+
+        Step(Integer... codes) {
+            Collections.addAll(this.codes, codes);
+        }
+
+        static Step pause(int ms) {
+            Step step = new Step();
+            step.wait = ms;
+            return step;
+        }
+    }
+
+    /** Place and size in millimetres, measured from the nearest edge so it survives another screen size. */
+    static final class Placement {
+        // 0 left/top, 0.5 center, 1 right/bottom; the offsets point to the center of the item
+        float anchorX, anchorY, dx, dy, width, height;
+
+        Placement(float anchorX, float anchorY, float dx, float dy, float width, float height) {
+            this.anchorX = anchorX;
+            this.anchorY = anchorY;
+            this.dx = dx;
+            this.dy = dy;
+            this.width = width;
+            this.height = height;
+        }
+
+        Placement copy() {
+            return new Placement(anchorX, anchorY, dx, dy, width, height);
+        }
+
+        /** Remembers a center given in millimetres, held by the edge it is closest to. */
+        void moveTo(float x, float y, float areaWidth, float areaHeight) {
+            anchorX = x < areaWidth * 0.4f ? 0 : x > areaWidth * 0.6f ? 1 : 0.5f;
+            anchorY = y < areaHeight * 0.4f ? 0 : y > areaHeight * 0.6f ? 1 : 0.5f;
+            dx = x - anchorX * areaWidth;
+            dy = y - anchorY * areaHeight;
+        }
+
+        /** Same place, held by the edges of another placement. */
+        void holdBy(Placement other, android.graphics.RectF r, float areaWidth, float areaHeight) {
+            anchorX = other.anchorX;
+            anchorY = other.anchorY;
+            dx = r.centerX() - anchorX * areaWidth;
+            dy = r.centerY() - anchorY * areaHeight;
+        }
+
+        private JSONArray toJson() throws JSONException {
+            JSONArray a = new JSONArray();
+            for (float v : new float[]{anchorX, anchorY, dx, dy, width, height}) {
+                a.put(Math.round(v * 100) / 100.0);
+            }
+            return a;
+        }
+
+        private static Placement fromJson(JSONArray a) throws JSONException {
+            if (a == null) return null;
+            Placement p = new Placement((float) a.getDouble(0), (float) a.getDouble(1), (float) a.getDouble(2),
+                    (float) a.getDouble(3), (float) a.getDouble(4), (float) a.getDouble(5));
+            p.width = Math.max(3, Math.min(200, p.width));
+            p.height = Math.max(3, Math.min(200, p.height));
+            return p;
+        }
+    }
+
+    String type = BUTTON;
+    String target = "";
+    final List<Step> steps = new ArrayList<>();
+    /** Empty for the name of the keys. */
+    String label = "";
+    /** Null to follow the opacity of the layout. */
+    Integer opacity;
+    /** One press holds, the next one releases. */
+    boolean toggle;
+    /** Presses again and again while held. */
+    boolean repeat;
+    /** The center of a stick is where the finger lands. */
+    boolean free;
+    Placement landscape, portrait;
+
+    static OverlayItem button(Integer... codes) {
+        OverlayItem item = new OverlayItem();
+        item.steps.add(new Step(codes));
+        return item;
+    }
+
+    static OverlayItem control(String type, String target) {
+        OverlayItem item = new OverlayItem();
+        item.type = type;
+        item.target = target;
+        return item;
+    }
+
+    OverlayItem at(float anchorX, float anchorY, float dx, float dy, float width, float height) {
+        landscape = new Placement(anchorX, anchorY, dx, dy, width, height);
+        return this;
+    }
+
+    /** The only code of a plain button, or 0. */
+    int singleCode() {
+        return type.equals(BUTTON) && steps.size() == 1 && steps.get(0).codes.size() == 1 ? steps.get(0).codes.get(0) : 0;
+    }
+
+    /** Part of the virtual gamepad rather than a shortcut. */
+    boolean isGamepad() {
+        if (!type.equals(BUTTON)) {
+            return !target.equals(WASD) && !target.equals(ARROWS);
+        }
+        for (Step step : steps) {
+            for (int code : step.codes) {
+                if (!InputCodes.isPad(code)) return false;
+            }
+        }
+        return !steps.isEmpty();
+    }
+
+    boolean isMacro() {
+        return steps.size() > 1;
+    }
+
+    String title(Context context) {
+        if (!label.isEmpty()) return label;
+        switch (type) {
+            case STICK:
+                return context.getString(target.equals(PAD_LEFT) ? R.string.ov_left_stick :
+                        target.equals(PAD_RIGHT) ? R.string.ov_right_stick :
+                        target.equals(WASD) ? R.string.ov_stick_wasd : R.string.ov_stick_arrows);
+            case DPAD:
+                return context.getString(target.equals(PAD_DPAD) ? R.string.ov_dpad :
+                        target.equals(WASD) ? R.string.ov_dpad_wasd : R.string.ov_dpad_arrows);
+            default:
+                return steps.size() == 1 ? InputCodes.chord(context, steps.get(0).codes) : context.getString(R.string.ov_macro);
+        }
+    }
+
+    OverlayItem copy() {
+        try {
+            return fromJson(toJson());
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    JSONObject toJson() throws JSONException {
+        JSONObject o = new JSONObject().put("type", type);
+        if (!target.isEmpty()) o.put("target", target);
+        if (!steps.isEmpty()) {
+            JSONArray list = new JSONArray();
+            for (Step step : steps) {
+                list.put(step.wait > 0 ? new JSONObject().put("wait", step.wait) :
+                        new JSONObject().put("keys", new JSONArray(step.codes)));
+            }
+            o.put("steps", list);
+        }
+        if (!label.isEmpty()) o.put("label", label);
+        if (opacity != null) o.put("opacity", opacity.intValue());
+        if (toggle) o.put("toggle", true);
+        if (repeat) o.put("repeat", true);
+        if (free) o.put("free", true);
+        if (landscape != null) o.put("landscape", landscape.toJson());
+        if (portrait != null) o.put("portrait", portrait.toJson());
+        return o;
+    }
+
+    static OverlayItem fromJson(JSONObject o) throws JSONException {
+        OverlayItem item = new OverlayItem();
+        item.type = o.getString("type");
+        if (!item.type.equals(BUTTON) && !item.type.equals(STICK) && !item.type.equals(DPAD)) {
+            throw new JSONException("Unknown type " + item.type);
+        }
+        item.target = o.optString("target");
+        JSONArray list = o.optJSONArray("steps");
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject s = list.getJSONObject(i);
+            Step step = new Step();
+            step.wait = Math.max(0, Math.min(10000, s.optInt("wait")));
+            JSONArray keys = s.optJSONArray("keys");
+            for (int k = 0; keys != null && k < keys.length(); k++) {
+                step.codes.add(keys.getInt(k));
+            }
+            if (step.wait > 0 || !step.codes.isEmpty()) item.steps.add(step);
+        }
+        if (item.type.equals(BUTTON) && item.steps.isEmpty()) {
+            throw new JSONException("Button without keys");
+        }
+        item.label = o.optString("label");
+        item.opacity = o.has("opacity") ? Math.max(0, Math.min(100, o.getInt("opacity"))) : null;
+        item.toggle = o.optBoolean("toggle");
+        item.repeat = o.optBoolean("repeat");
+        item.free = o.optBoolean("free");
+        item.landscape = Placement.fromJson(o.optJSONArray("landscape"));
+        item.portrait = Placement.fromJson(o.optJSONArray("portrait"));
+        if (item.landscape == null && item.portrait == null) {
+            throw new JSONException("Item without a place");
+        }
+        return item;
+    }
+}

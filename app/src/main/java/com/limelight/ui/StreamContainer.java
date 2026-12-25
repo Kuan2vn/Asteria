@@ -52,6 +52,7 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
 
     private double desiredAspectRatio;
     private boolean fillDisplay = false;
+    private int reservedHeight;
 
     private boolean isSurfaceReady = false;
 
@@ -110,8 +111,18 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
         requestLayout();
     }
 
+    /** Room at the bottom that is not for the picture, besides the margin. */
+    public void setReservedHeight(int pixels) {
+        reservedHeight = pixels;
+        requestLayout();
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (reservedHeight > 0) {
+            heightMeasureSpec = MeasureSpec.makeMeasureSpec(Math.max(0, MeasureSpec.getSize(heightMeasureSpec) - reservedHeight),
+                    MeasureSpec.EXACTLY);
+        }
         if (renderMode != StreamMode.MODE_2D) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             return;

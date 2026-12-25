@@ -37,6 +37,26 @@ public class KeyConfigHelper {
         }
     }
 
+    /** Windows keys of a shortcut, given as "0x.." or as the name of a constant in KeyMapper. */
+    public static short[] toCodes(Shortcut shortcut) {
+        short[] codes = new short[shortcut.keys.size()];
+        for (int i = 0; i < codes.length; i++) {
+            String key = shortcut.keys.get(i);
+            if (key.startsWith("0x")) {
+                codes[i] = (short) Integer.parseInt(key.substring(2), 16);
+            } else if (key.startsWith("VK_")) {
+                try {
+                    codes[i] = (short) KeyMapper.class.getDeclaredField(key).getInt(null);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalArgumentException("Unknown key code: " + key, e);
+                }
+            } else {
+                throw new IllegalArgumentException("Unknown key code: " + key);
+            }
+        }
+        return codes;
+    }
+
     public static ShortcutFile parseShortcutFile(String json) {
         Gson gson = new Gson();
         return gson.fromJson(json, ShortcutFile.class);

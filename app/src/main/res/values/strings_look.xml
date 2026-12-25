@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_pinned">Pinned</string>
+    <string name="set_common">Used most</string>
+    <string name="set_found">Found</string>
+    <string name="set_advanced">Advanced</string>
+    <string name="set_advanced_sections">Advanced, rarely needed</string>
+    <string name="set_fold_out">show</string>
+    <string name="set_fold_in">hide</string>
+    <string name="set_related">Related</string>
+    <string name="set_hold_tip">Hold any setting to pin it to the first page, tuck it away, add it to the Back menu or reset it.</string>
+    <string name="set_pin">Pin to the first page</string>
+    <string name="set_pin_hint">It also stays in its usual place.</string>
+    <string name="set_put_away">Keep under Advanced</string>
+    <string name="set_put_away_hint">Turn off to have it in front all the time.</string>
+    <string name="set_in_menu">Show in the Back menu</string>
+    <string name="set_in_menu_hint">As “%1$s”, while streaming.</string>
+    <string name="set_reset">Back to the default</string>
+    <string name="set_show_place">Show where it lives</string>
+    <string name="set_state_on">On</string>
+    <string name="set_state_off">Off</string>
+    <string name="set_type_range">From %1$s to %2$s</string>
+    <string name="set_page_look">Appearance</string>
+    <string name="set_page_look_summary">Colours, blocks, moving backgrounds</string>
+    <string name="set_cat_look_colors">Colours</string>
+    <string name="set_cat_look_blocks">Blocks</string>
+    <string name="set_cat_look_backdrop">Background</string>
+    <string name="set_cat_look_stream">Menus on top of the stream</string>
+    <string name="look_palette">Colour scheme</string>
+    <string name="look_follow">Follow the light and dark mode of the device</string>
+    <string name="look_follow_hint">Pick one light and one dark scheme.</string>
+    <string name="look_accent">Accent colour</string>
+    <string name="look_accent_own">Colour of the scheme</string>
+    <string name="look_chosen">selected</string>
+    <string name="look_day">Day</string>
+    <string name="look_night">Night</string>
+    <string name="look_tab_drawn">With drawings</string>
+    <string name="look_tab_light">Light</string>
+    <string name="look_tab_dark">Dark</string>
+    <string name="look_block">Style of the blocks</string>
+    <string name="look_block_hint">Applies to every page, window and menu.</string>
+    <string name="look_block_glass">Liquid glass</string>
+    <string name="look_block_solid">Solid</string>
+    <string name="look_block_clay">Clay</string>
+    <string name="look_block_comic">Comic</string>
+    <string name="look_block_line">Outline</string>
+    <string name="look_block_flat">Flat</string>
+    <string name="look_clear">Clarity of the glass</string>
+    <string name="look_clear_hint">The clearer it is, the more of the background shows.</string>
+    <string name="look_bend">Bend light at the edges</string>
+    <string name="look_bend_hint">Like looking through real glass. Android 13 or later.</string>
+    <string name="look_deco">Draw the background</string>
+    <string name="look_deco_hint">Petals, stars, snow and more, for schemes that come with a drawing.</string>
+    <string name="look_move">Let it drift</string>
+    <string name="look_move_hint">Rests after 8 seconds without a touch, and never runs while streaming.</string>
+    <string name="look_smooth">60 frames per second</string>
+    <string name="look_smooth_hint">Smoother drifting, uses more battery. Off means 24.</string>
+    <string name="look_stream">Colours while streaming</string>
+    <string name="look_stream_hint">Dark is easier on the eyes next to a dark game.</string>
+    <string name="look_stream_glass">Picture behind the glass</string>
+    <string name="look_stream_glass_hint">Only while a menu is open, so it costs the stream nothing otherwise.</string>
+    <string name="qm_quality">Picture quality</string>
+    <string name="qm_quality_hint">Bitrate, frame rate, resolution</string>
+    <string name="pal_hanami">Hanami</string>
+    <string name="pal_hoamai">Apricot blossom</string>
+    <string name="pal_oaihuong">Lavender field</string>
+    <string name="pal_mayhong">Pink clouds</string>
+    <string name="pal_dongco">Daisy meadow</string>
+    <string name="pal_songbien">Seaside</string>
+    <string name="pal_sakuradem">Night sakura</string>
+    <string name="pal_ngansao">Starry sky</string>
+    <string name="pal_neon">Neon</string>
+    <string name="pal_domdom">Fireflies</string>
+    <string name="pal_tuyetdem">Night snow</string>
+    <string name="pal_cucquang">Aurora</string>
+    <string name="pal_muapho">City rain</string>
+    <string name="pal_laphong">Maple</string>
+    <string name="pal_denlong">Lanterns</string>
+    <string name="pal_daybien">Deep sea</string>
+    <string name="pal_light">Warm paper</string>
+    <string name="pal_snow">Snow</string>
+    <string name="pal_sky">Sky</string>
+    <string name="pal_cobalt">Cobalt</string>
+    <string name="pal_lagoon">Lagoon</string>
+    <string name="pal_mint">Mint</string>
+    <string name="pal_sakura">Sakura</string>
+    <string name="pal_peach">Peach</string>
+    <string name="pal_lavender">Lavender</string>
+    <string name="pal_passion">Passion fruit</string>
+    <string name="pal_salt">Salted caramel</string>
+    <string name="pal_redwhite">Red and white</string>
+    <string name="pal_nordlight">Nord Light</string>
+    <string name="pal_coral">Coral night</string>
+    <string name="pal_warm">Warm dark</string>
+    <string name="pal_oled">Pure black</string>
+    <string name="pal_mono">Monochrome</string>
+    <string name="pal_artemis">Violet night</string>
+    <string name="pal_leaf">Leaf</string>
+    <string name="pal_amber">Amber</string>
+    <string name="pal_redblack">Red and black</string>
+    <string name="pal_cinema">Cinema</string>
+    <string name="pal_ocean">Ocean</string>
+    <plurals name="set_count">
+        <item quantity="one">%d setting</item>
+        <item quantity="other">%d settings</item>
+    </plurals>
+    <string-array name="look_stream_names">
+        <item>Same as the app</item>
+        <item>Dark</item>
+    </string-array>
+    <string-array name="look_stream_glass_names">
+        <item>Live</item>
+        <item>Still</item>
+        <item>None</item>
+    </string-array>
+    <string-array name="look_stream_values" translatable="false">
+        <item>same</item>
+        <item>dark</item>
+    </string-array>
+    <string-array name="look_stream_glass_values" translatable="false">
+        <item>live</item>
+        <item>still</item>
+        <item>off</item>
+    </string-array>
+    <string name="aspect_scaling">Fit on this screen</string>
+    <string name="aspect_fit">Fit</string>
+    <string name="aspect_fill">Fill, crop edges</string>
+    <string name="aspect_stretch">Stretch</string>
+    <string name="aspect_shape">Shape of the picture</string>
+    <string name="aspect_shape_hint">The stream reconnects for a moment.</string>
+    <string name="qm_quality_note">Changes apply together when you press the button; the stream reconnects for a moment.</string>
+    <string name="qm_bitrate">Bitrate</string>
+    <string name="qm_fps">Frames per second</string>
+    <string name="qm_resolution">Resolution</string>
+    <string name="qm_apply">Apply</string>
+    <string name="qm_stats_always">Show when a stream starts</string>
+    <string name="qm_floating_always">Show when a stream starts</string>
+    <string name="qm_shown_at_start">Show when a stream starts</string>
+    <string name="qm_hold_hint">Hold an item for its own settings, or to move it.</string>
+    <string name="qm_open">Open</string>
+    <string name="qm_moved_other">%s is now in More settings</string>
+    <string name="qm_moved_quick">%s is now in the quick menu</string>
+    <string name="qm_earlier">Earlier</string>
+    <string name="qm_later">Later</string>
+    <string name="qm_position">Position %1$d of %2$d</string>
+    <string name="qm_all_options">All its settings</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_searching">Looking for PCs on your network…</string>
+    <string name="home_searching_hint">Start Sunshine or Vibepollo on the PC, or tap + to add it by its address.</string>
+    <string name="home_more">More options</string>
+    <string name="home_pc_checking">Checking…</string>
+    <string name="home_pc_offline">Off or not reachable</string>
+    <string name="home_pc_unpaired">Tap to pair</string>
+    <string name="home_pc_running">An app is running</string>
+    <string name="home_pc_ready">Ready</string>
+    <string name="home_edit_profile">Edit profile</string>
+    <string name="home_add">Add PC</string>
+    <string name="home_add_hint">PCs on the same network are found by themselves. For others, type the IP address or name.</string>
+    <string name="qm_is_on">It is on</string>
+    <string name="qm_is_off">It is off</string>
+    <string name="set_cat_touch_tap">Tap with several fingers</string>
+    <string name="title_tap_three">Three-finger tap</string>
+    <string name="summary_tap_three">On the picture, in every touch mode. The floating touchpad has gestures of its own.</string>
+    <string name="title_tap_four">Four-finger tap</string>
+    <string name="summary_tap_four">Off unless you choose something.</string>
+    <string name="tap_menu">Open the quick menu</string>
+    <string name="tap_middle">Middle click</string>
+    <string name="tap_keyboard">Phone keyboard</string>
+    <string name="tap_full_keyboard">Full PC keyboard</string>
+    <string name="tap_none">Nothing</string>
+</resources>

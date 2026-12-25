@@ -1,5 +1,7 @@
 package com.limelight.grid;
 
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
 import android.content.Context;
 import android.view.View;
 import android.widget.ImageView;
@@ -7,6 +9,10 @@ import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
+import com.limelight.look.Block;
+import com.limelight.look.Look;
+import com.limelight.look.Page;
+import com.limelight.look.Palette;
 import com.limelight.PcView;
 import com.limelight.R;
 import com.limelight.nvstream.http.ComputerDetails;
@@ -17,6 +23,12 @@ import java.util.Collections;
 import java.util.Comparator;
 
 public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
+    public interface OnMore {
+        void accept(PcView.ComputerObject computer);
+    }
+
+    /** The button with the dots, for everybody who does not think of holding the card. */
+    public OnMore onMore;
 
     public PcGridAdapter(Context context, PreferenceConfiguration prefs) {
         super(context, getLayoutIdForPreferences(prefs));
@@ -51,44 +63,45 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
 
     @Override
     public void populateView(View parentView, ImageView imgView, RelativeLayout gridMask, ProgressBar prgView, TextView txtView, ImageView overlayView, PcView.ComputerObject obj) {
+        ComputerDetails details = obj.details;
+        boolean online = details.state == ComputerDetails.State.ONLINE;
+        boolean paired = details.pairState != PairingManager.PairState.NOT_PAIRED;
+        float dp = context.getResources().getDisplayMetrics().density;
+        Palette look = Look.now;
+
+        View card = parentView.findViewById(R.id.pc_card);
+        if (card.getBackground() == null) Page.card(card, false);
         imgView.setImageResource(R.drawable.ic_computer);
-        if (obj.details.state == ComputerDetails.State.ONLINE) {
-            imgView.setAlpha(1.0f);
-        }
-        else {
-            imgView.setAlpha(0.4f);
-        }
+        imgView.setImageTintList(ColorStateList.valueOf(online ? look.onFill : look.hint));
+        imgView.setBackground(Block.round(online ? look.fill : look.raised, 16 * dp));
+        prgView.setVisibility(details.state == ComputerDetails.State.UNKNOWN ? View.VISIBLE : View.INVISIBLE);
+        prgView.setIndeterminateTintList(ColorStateList.valueOf(look.accent));
+        txtView.setText(details.name);
+        txtView.setTextColor(look.text);
 
-        if (obj.details.state == ComputerDetails.State.UNKNOWN) {
-            prgView.setVisibility(View.VISIBLE);
-        }
-        else {
-            prgView.setVisibility(View.INVISIBLE);
-        }
+        int status;
+        if (details.state == ComputerDetails.State.UNKNOWN) status = R.string.home_pc_checking;
+        else if (!online) status = R.string.home_pc_offline;
+        else if (!paired) status = R.string.home_pc_unpaired;
+        else if (details.runningGameId != 0) status = R.string.home_pc_running;
+        else status = R.string.home_pc_ready;
+        TextView statusView = parentView.findViewById(R.id.pc_status);
+        statusView.setText(status);
+        statusView.setTextColor(look.text2);
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(online && paired ? look.light ? 0xFF1C9A5B : 0xFF56D798 : online ? look.accent : look.hint);
+        dot.setBounds(0, 0, Math.round(8 * dp), Math.round(8 * dp));
+        statusView.setCompoundDrawablesRelative(dot, null, null, null);
 
-        txtView.setText(obj.details.name);
-        if (obj.details.state == ComputerDetails.State.ONLINE) {
-            txtView.setAlpha(1.0f);
-        }
-        else {
-            txtView.setAlpha(0.4f);
-        }
+        // Exactly online and unpaired, so that it never meets the spinner
+        overlayView.setVisibility(online && !paired ? View.VISIBLE : View.GONE);
+        overlayView.setImageResource(R.drawable.ic_lock);
+        overlayView.setImageTintList(ColorStateList.valueOf(look.text));
+        overlayView.setBackground(Block.round(look.card, 11 * dp));
 
-        if (obj.details.state == ComputerDetails.State.OFFLINE) {
-            overlayView.setImageResource(R.drawable.ic_pc_offline);
-            overlayView.setAlpha(0.4f);
-            overlayView.setVisibility(View.VISIBLE);
-        }
-        // We must check if the status is exactly online and unpaired
-        // to avoid colliding with the loading spinner when status is unknown
-        else if (obj.details.state == ComputerDetails.State.ONLINE &&
-                obj.details.pairState == PairingManager.PairState.NOT_PAIRED) {
-            overlayView.setImageResource(R.drawable.ic_lock);
-            overlayView.setAlpha(1.0f);
-            overlayView.setVisibility(View.VISIBLE);
-        }
-        else {
-            overlayView.setVisibility(View.GONE);
-        }
+        ImageView more = parentView.findViewById(R.id.pc_more);
+        Page.icons(more);
+        more.setOnClickListener(view -> onMore.accept(obj));
     }
 }

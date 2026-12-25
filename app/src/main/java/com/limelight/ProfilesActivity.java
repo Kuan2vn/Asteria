@@ -1,5 +1,6 @@
 package com.limelight;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
@@ -8,9 +9,11 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import android.widget.ImageButton;
+import android.widget.TextView;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.limelight.look.Look;
+import com.limelight.look.Page;
 import com.limelight.profiles.ProfilesAdapter;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.utils.UiHelper;
@@ -21,7 +24,13 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
     private View emptyState;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiHelper.withLanguage(base));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Look.prepare(this, R.style.AppTheme, R.style.AppTheme_Light);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_profiles);
 
@@ -48,6 +57,18 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
         updateUI();
 
         UiHelper.notifyNewRootView(this);
+        Look.dress(this);
+        Page.back(this, findViewById(R.id.pageBack));
+        Page.round(fab);
+        Page.card(emptyState, false);
+        for (int id : new int[]{R.id.pageTitle, R.id.emptyTitle}) ((TextView) findViewById(id)).setTextColor(Look.now.text);
+        for (int id : new int[]{R.id.profilesDescription, R.id.emptyHint}) ((TextView) findViewById(id)).setTextColor(Look.now.text2);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Look.renew(this);
     }
 
     @Override

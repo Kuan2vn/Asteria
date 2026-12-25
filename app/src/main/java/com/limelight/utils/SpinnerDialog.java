@@ -8,6 +8,9 @@ import android.app.ProgressDialog;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnCancelListener;
 
+import com.limelight.look.Look;
+import com.limelight.look.LookDialog;
+
 public class SpinnerDialog implements Runnable,OnCancelListener {
     private final String title;
     private final String message;
@@ -75,7 +78,9 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
 
         if (progress == null)
         {
-            progress = new ProgressDialog(activity);
+            progress = new ProgressDialog(activity, LookDialog.theme(activity));
+            Look.dress(progress);
+            progress.setOnShowListener(shown -> LookDialog.paint(progress));
 
             progress.setTitle(title);
             progress.setMessage(message);

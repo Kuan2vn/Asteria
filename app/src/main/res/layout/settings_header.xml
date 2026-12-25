@@ -1,0 +1,50 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:defaultFocusHighlightEnabled="false"
+    android:focusableInTouchMode="true"
+    android:gravity="center_vertical"
+    android:minHeight="60dp"
+    android:orientation="horizontal"
+    android:paddingLeft="8dp"
+    android:paddingRight="16dp">
+
+    <ImageButton
+        android:id="@+id/settings_back"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/set_back"
+        android:src="@drawable/ic_set_back" />
+
+    <TextView
+        android:id="@+id/settings_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="8dp"
+        android:layout_marginRight="12dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#FFFFFF"
+        android:textSize="20sp" />
+
+    <EditText
+        android:id="@+id/settings_search"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:layout_weight="1.2"
+        android:background="@drawable/settings_search_bg"
+        android:drawableLeft="@drawable/ic_set_search"
+        android:drawablePadding="8dp"
+        android:hint="@string/set_search"
+        android:imeOptions="actionDone|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#A0A0A0"
+        android:textSize="15sp" />
+</LinearLayout>

@@ -1,5 +1,7 @@
 package com.limelight.utils;
 
+import androidx.preference.PreferenceManager;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.GameManager;
@@ -22,6 +24,7 @@ import android.view.WindowManager;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.limelight.look.LookDialog;
 import com.limelight.AppView;
 import com.limelight.Game;
 import com.limelight.LimeLog;
@@ -72,6 +75,23 @@ public class UiHelper {
 
     public static void notifyStreamEnded(Context context) {
         setGameModeStatus(context, false, false);
+    }
+
+    /**
+     * The context with the language chosen in the app. Unlike {@link #setLocale} it lasts when the system changes
+     * the configuration, for example after turning the screen.
+     */
+    public static Context withLanguage(Context base) {
+        String language = PreferenceManager.getDefaultSharedPreferences(base)
+                .getString("list_languages", PreferenceConfiguration.DEFAULT_LANGUAGE);
+        if (language.equals(PreferenceConfiguration.DEFAULT_LANGUAGE)) {
+            return base;
+        }
+        Configuration config = new Configuration();
+        // Zero leaves the font size to the system
+        config.fontScale = 0;
+        config.setLocale(Locale.forLanguageTag(language));
+        return base.createConfigurationContext(config);
     }
 
     public static void setLocale(Activity activity)
@@ -234,7 +254,7 @@ public class UiHelper {
             }
         };
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(parent);
+        AlertDialog.Builder builder = new LookDialog(parent);
         builder.setMessage(Html.fromHtml(message));
         if (title != null) {
             builder.setTitle(title);

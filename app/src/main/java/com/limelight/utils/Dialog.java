@@ -8,6 +8,7 @@ import android.content.DialogInterface;
 import android.widget.Button;
 
 import com.limelight.R;
+import com.limelight.look.LookDialog;
 
 public class Dialog implements Runnable {
     private final String title;
@@ -63,7 +64,7 @@ public class Dialog implements Runnable {
         if (activity.isFinishing())
             return;
 
-        alert = new AlertDialog.Builder(activity).create();
+        alert = new LookDialog(activity).create();
 
         alert.setTitle(title);
         alert.setMessage(message);
@@ -96,6 +97,7 @@ public class Dialog implements Runnable {
 
             @Override
             public void onShow(DialogInterface dialog) {
+                LookDialog.paint(alert);
                 // Set focus to the OK button by default
                 Button button = alert.getButton(AlertDialog.BUTTON_POSITIVE);
                 button.setFocusable(true);

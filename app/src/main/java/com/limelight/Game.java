@@ -21,9 +21,6 @@ import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.binding.input.evdev.EvdevListener;
 import com.limelight.binding.input.touch.TouchContext;
 import com.limelight.binding.input.touch.TrackpadContext;
-import com.limelight.binding.input.virtual_controller.VirtualController;
-import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardController;
-import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
 import com.limelight.binding.video.CrashListener;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
 import com.limelight.binding.video.MediaCodecHelper;
@@ -38,14 +35,17 @@ import com.limelight.nvstream.input.KeyboardPacket;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
+import com.limelight.overlay.OverlayManager;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.ExternalControllerView;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamContainer;
 import com.limelight.utils.Dialog;
+import com.limelight.utils.DisplayTuning;
+import com.limelight.look.Look;
+import com.limelight.overlay.Ui;
 import com.limelight.utils.ExternalDisplayControlActivity;
-import com.limelight.utils.MouseModeOption;
 import com.limelight.utils.PanZoomHandler;
 import com.limelight.utils.PerformanceDataTracker;
 import com.limelight.utils.ServerHelper;
@@ -94,6 +94,7 @@ import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.View.OnGenericMotionListener;
 import android.view.View.OnSystemUiVisibilityChangeListener;
 import android.view.View.OnTouchListener;
@@ -112,7 +113,9 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.preference.PreferenceManager;
 
 import android.os.Looper;
+import android.os.PowerManager;
 import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -140,7 +143,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         OnGenericMotionListener, OnTouchListener, NvConnectionListener, EvdevListener,
         OnSystemUiVisibilityChangeListener, GameGestures, StreamContainer.InputCallbacks,
         ExternalControllerView.InputCallbacks,
-        PerfOverlayListener, UsbDriverService.UsbDriverStateListener, View.OnKeyListener {
+        PerfOverlayListener, UsbDriverService.UsbDriverStateListener, View.OnKeyListener, Look.OnStream {
     public static Game instance;
 
     private int lastButtonState = 0;
@@ -149,9 +152,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private final TouchContext[] touchContextMap = new TouchContext[2];
     private final TouchContext[] trackpadContextMap = new TouchContext[2];
     private PanZoomHandler panZoomHandler;
-    private long threeFingerDownTime = 0;
-    private long fourFingerDownTime = 0;
-    private long fiveFingerDownTime = 0;
+    private FingerTap fingerTap;
 
     private static final int REFERENCE_HORIZ_RES = 1280;
     private static final int REFERENCE_VERT_RES = 720;
@@ -162,19 +163,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private static final int STYLUS_UP_DEAD_ZONE_DELAY = 150;
     private static final int STYLUS_UP_DEAD_ZONE_RADIUS = 50;
 
-    private static final int THREE_FINGER_TAP_THRESHOLD = 300;
-    private static final int FOUR_FINGER_TAP_THRESHOLD = 300;
-    private static final int FIVE_FINGER_TAP_THRESHOLD = 300;
 
     private Handler timerHandler;
 
     private ControllerHandler controllerHandler;
     private KeyboardTranslator keyboardTranslator;
-    private VirtualController virtualController;
-
-    private KeyBoardController keyBoardController;
-
-    private KeyBoardLayoutController keyBoardLayoutController;
+    /** Buttons, keyboard and touchpad on this screen. */
+    private StreamControls controls;
+    private boolean gamepadShown;
+    /** Height taken by the lower half in keyboard and touchpad mode. */
+    private int bottomInset;
+    /** The stream was given the shape of the part above it. */
+    private boolean fittedAboveInset;
 
     private PreferenceConfiguration prefConfig;
     private SharedPreferences tombstonePrefs;
@@ -267,6 +267,22 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public static final String EXTRA_VDISPLAY = "VirtualDisplay";
     public static final String EXTRA_SERVER_COMMANDS = "ServerCommands";
     public static final String EXTRA_DISPLAY_ID = "DisplayID";
+    private static final String EXTRA_STREAM_WIDTH = "StreamWidth";
+    private static final String EXTRA_STREAM_HEIGHT = "StreamHeight";
+    private static final String EXTRA_REFRAME_RETRIES = "ReframeRetries";
+    private static final String EXTRA_SHOWN_CONTROLS = "ShownControls";
+    private static final String EXTRA_FITTED_ABOVE_INSET = "FittedAboveInset";
+
+    // Resolution chosen in the settings, before any aspect ratio change made while streaming
+    private int baseWidth, baseHeight;
+    private boolean sizeOverridden;
+    private boolean reframing;
+    private boolean scaleModeChosenInStream;
+
+    private Display streamDisplay;
+    private int pinnedModeId;
+    private float pinnedRefreshRate;
+    private int pinAttempts;
 
     public static final String CLIPBOARD_IDENTIFIER = "ArtemisStreaming";
 
@@ -294,7 +310,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     public GameMenuCallbacks gameMenuCallbacks;
 
-    public boolean isInputOnly = true;
+    public boolean isInputOnly;
     public boolean allowChangeMouseMode = true;
     private boolean onExternelDisplay = false;
     private ImageButton floatingMenuButton;
@@ -337,6 +353,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     };
 
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiHelper.withLanguage(base));
+    }
+
     @SuppressLint({"MissingInflatedId", "ClickableViewAccessibility"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -352,6 +373,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
+        baseWidth = prefConfig.width;
+        baseHeight = prefConfig.height;
+        int streamWidth = getIntent().getIntExtra(EXTRA_STREAM_WIDTH, 0);
+        int streamHeight = getIntent().getIntExtra(EXTRA_STREAM_HEIGHT, 0);
+        if (streamWidth > 0 && streamHeight > 0) {
+            sizeOverridden = true;
+            prefConfig.width = streamWidth;
+            prefConfig.height = streamHeight;
+        }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         if (prefConfig.fullScreen) {
@@ -419,14 +449,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 prefConfig.videoScaleMode = PreferenceConfiguration.ScaleMode.STRETCH;
             }
 
-            if (prefConfig.autoOrientation) {
+            if (sizeOverridden) {
+                currentOrientation = prefConfig.width >= prefConfig.height ?
+                        Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
+            } else if (prefConfig.autoOrientation) {
                 currentOrientation = getResources().getConfiguration().orientation;
             } else {
                 currentOrientation = Configuration.ORIENTATION_LANDSCAPE;
             }
 
             boolean portraitMode = currentOrientation == Configuration.ORIENTATION_PORTRAIT;
-            shouldInvertDecoderResolution = portraitMode && prefConfig.autoInvertVideoResolution;
+            shouldInvertDecoderResolution = portraitMode && prefConfig.autoInvertVideoResolution && !sizeOverridden;
 
             displayWidth = shouldInvertDecoderResolution ? prefConfig.height : prefConfig.width;
             displayHeight = shouldInvertDecoderResolution ? prefConfig.width : prefConfig.height;
@@ -670,39 +703,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 glPrefs.glRenderer,
                 this);
 
-// --- Force tight thresholds (prefConfig.forceTightThresholds) ---
-        try {
-            boolean forceTight = false;
-            if (prefConfig != null) {
-                try {
-                    java.lang.reflect.Field f = prefConfig.getClass().getDeclaredField("forceTightThresholds");
-                    f.setAccessible(true);
-                    Object v = f.get(prefConfig);
-                    if (v instanceof Boolean) forceTight = (Boolean) v;
-                } catch (Throwable ignored) {}
-            }
-            try { decoderRenderer.setForceTightThresholds(forceTight); } catch (Throwable ignored) {}
-            if (forceTight) {
-                LimeLog.info("ForceTightThresholds enabled: using vsync-based thresholds on all devices");
-            }
-        } catch (Throwable ignored) {}
-
-// --- latency profile selection ---
-        try {
-            if (prefConfig != null && prefConfig.preferLowerDelays) {
-                // Intermediate: more responsive than Balanced but not 0 µs
-                decoderRenderer.setPreferLowerDelays(true);
-                decoderRenderer.setPreferLowerDelaysTimeoutUs(500);  // 0.5 ms
-                prefConfig.framePacing = PreferenceConfiguration.FRAME_PACING_BALANCED;
-                LimeLog.info("PreferLowerDelays: preferLowerDelays=true, timeout=500us, pacing=BALANCED");
-            } else {
-                // Balanced default
-                decoderRenderer.setPreferLowerDelays(false);
-                decoderRenderer.setPreferLowerDelaysTimeoutUs(2000); // 2 ms
-                prefConfig.framePacing = PreferenceConfiguration.FRAME_PACING_BALANCED;
-                LimeLog.info("Balanced: preferLowerDelays=false, timeout=2000us, pacing=BALANCED");
-            }
-        } catch (Throwable ignored) {}
 
 // Don't stream HDR if the decoder can't support it
         if (willStreamHdr && !decoderRenderer.isHevcMain10Hdr10Supported() && !decoderRenderer.isAv1Main10Supported()) {
@@ -833,21 +833,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             initMouseMode();
         }
 
-        if (prefConfig.onscreenController) {
-            // create virtual onscreen controller
-            if (prefConfig.hideOSCWhenHasGamepad) {
-                if (!controllerHandler.hasController()) {
-                    initVirtualController();
-                }
-            } else {
-                initVirtualController();
-            }
-        }
-
-        //特殊按键屏幕布局
-        if(prefConfig.enableKeyboard){
-            initKeyboardController();
-        }
+        initControls();
 
         if (!decoderRenderer.isAvcSupported()) {
             if (spinner != null) {
@@ -865,6 +851,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         //streamContainer.getHolder().addCallback(this);
 
         streamContainer.setOnSurfaceAvailable(() -> {
+            if (BuildConfig.DEBUG && getIntent().hasExtra("TestStream")) {
+                playTestStream();
+                return;
+            }
+            if (BuildConfig.DEBUG && getIntent().hasExtra("TestVideo")) {
+                playTestVideo();
+                return;
+            }
             if (!attemptedConnection) {
                 LimeLog.info("Surface is available, starting connection...");
                 attemptedConnection = true;
@@ -893,11 +887,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             // Niente getIdentifier: troviamo la prima SurfaceView nel layout
             SurfaceView streamSurfaceView = findFirstSurfaceViewFrom(root);
 
-            if (streamSurfaceView != null) {
-                // Avoid resizes/glitches that break the compositor
-                int vw = (prefConfig != null && prefConfig.width > 0) ? prefConfig.width : displayWidth;
-                int vh = (prefConfig != null && prefConfig.height > 0) ? prefConfig.height : displayHeight;
-                try { streamSurfaceView.getHolder().setFixedSize(vw, vh); } catch (Throwable ignored) {}
+            // Only needed on the MediaTek devices it was added for. MediaCodec sets the buffer size itself.
+            if (streamSurfaceView != null && isMediaTekDevice()) {
+                try { streamSurfaceView.getHolder().setFixedSize(displayWidth, displayHeight); } catch (Throwable ignored) {}
                 try { streamSurfaceView.setZOrderOnTop(false); } catch (Throwable ignored) {}
                 try { streamSurfaceView.setZOrderMediaOverlay(false); } catch (Throwable ignored) {}
 
@@ -914,16 +906,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                     float targetFps = (prefConfig != null && prefConfig.fps > 0) ? prefConfig.fps : displayHz;
 
-                    boolean isMTKDevice;
-                    try {
-                        String sum = (android.os.Build.MANUFACTURER + " " + android.os.Build.HARDWARE + " " + android.os.Build.BOARD)
-                                .toLowerCase(java.util.Locale.US);
-                        isMTKDevice = sum.contains("mtk") || sum.contains("mediatek");
-                    } catch (Throwable t) { isMTKDevice = false; }
-
-                    int compat = isMTKDevice
-                            ? Surface.FRAME_RATE_COMPATIBILITY_DEFAULT
-                            : Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE;
+                    int compat = Surface.FRAME_RATE_COMPATIBILITY_DEFAULT;
 
                     try {
                         java.lang.reflect.Method m = SurfaceView.class.getMethod("setFrameRate", float.class, int.class);
@@ -1088,60 +1071,156 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    private void initKeyboardController(){
-        keyBoardController = new KeyBoardController(conn,(FrameLayout)rootView, this);
-        keyBoardController.refreshLayout();
-        keyBoardController.show();
-    }
+    private void initControls() {
+        controls = new StreamControls(this, (FrameLayout) rootView, prefConfig) {
+            @Override
+            public void setBottomInset(int pixels) {
+                Game.this.setBottomInset(pixels);
+            }
 
-    public Boolean isKeyboardLayoutVisible() {
-        return keyBoardLayoutController != null && keyBoardLayoutController.shown;
-    }
+            @Override
+            public boolean canFitStream() {
+                return !isInputOnly && !isOnExternalDisplay();
+            }
 
-    private void initVirtualController(){
-        virtualController = new VirtualController(controllerHandler, (FrameLayout)rootView, this);
-        virtualController.refreshLayout();
-        virtualController.show();
-    }
+            @Override
+            public void fitStream() {
+                fittedAboveInset = true;
+                int[] size = sizeForWindow();
+                changeStreamSize(size[0], size[1]);
+            }
 
-    private void initkeyBoardLayoutController(){
-        keyBoardLayoutController = new KeyBoardLayoutController((FrameLayout)rootView, this, prefConfig);
-        keyBoardLayoutController.refreshLayout();
-        keyBoardLayoutController.show();
-    }
-
-    //显示隐藏虚拟特殊按键
-    public void toggleKeyboardController(){
-        if (keyBoardController==null) {
-            initKeyboardController();
+            @Override
+            public void onControlsChanged() {
+                boolean gamepad = overlay.isShown(OverlayManager.GAMEPAD);
+                if (gamepad != gamepadShown) {
+                    // Also decides whether the PC sees a gamepad and whether the phone rumbles
+                    gamepadShown = gamepad;
+                    prefConfig.onscreenController = gamepad;
+                }
+            }
+        };
+        if (isOnExternalDisplay()) {
             return;
         }
-        keyBoardController.toggleVisibility();
+        if (getIntent().hasExtra(EXTRA_SHOWN_CONTROLS)) {
+            // Back after the stream changed its size
+            fittedAboveInset = getIntent().getBooleanExtra(EXTRA_FITTED_ABOVE_INSET, false);
+            controls.overlay.show(getIntent().getIntExtra(EXTRA_SHOWN_CONTROLS, 0));
+            return;
+        }
+        if (prefConfig.onscreenController && !(prefConfig.hideOSCWhenHasGamepad && controllerHandler.hasController())) {
+            controls.overlay.show(OverlayManager.GAMEPAD, true);
+        }
+        if (prefConfig.enableKeyboard) {
+            controls.overlay.show(OverlayManager.SHORTCUTS, true);
+        }
+    }
+
+    /** The controls in use, which are on the phone while the picture is on another display. Null when there are none. */
+    public OverlayManager getControls() {
+        if (isOnExternalDisplay()) {
+            return ExternalDisplayControlActivity.getControls();
+        }
+        return controls == null ? null : controls.overlay;
     }
 
     public void toggleFullKeyboard() {
-        if (isOnExternalDisplay()) {
-            ExternalDisplayControlActivity.toggleFullKeyboard();
+        OverlayManager overlay = getControls();
+        if (overlay == null) {
             return;
         }
-        if (keyBoardLayoutController == null) {
-            initkeyBoardLayoutController();
-            return;
+        if (overlay.isShown(OverlayManager.DOCK)) {
+            overlay.show(OverlayManager.DOCK, false);
+        } else {
+            overlay.toggle(OverlayManager.KEYBOARD);
         }
-        keyBoardLayoutController.toggleVisibility();
     }
 
-    //显示隐藏虚拟手柄控制器
-    public void toggleVirtualController(){
-        if (virtualController==null) {
-            initVirtualController();
-            prefConfig.onscreenController=true;
+    private void setBottomInset(int pixels) {
+        bottomInset = pixels;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) streamContainer.getLayoutParams();
+        // Half as margin keeps the picture in the middle of what is left, the other half makes it smaller
+        params.bottomMargin = pixels / 2;
+        streamContainer.setReservedHeight(pixels - params.bottomMargin);
+        streamContainer.setLayoutParams(params);
+        if (pixels == 0 && fittedAboveInset && connected && !reframing && !isInPip()) {
+            fittedAboveInset = false;
+            int[] size = isWindowed() ? sizeForWindow() : new int[]{baseWidth, baseHeight};
+            changeStreamSize(size[0], size[1]);
+        }
+    }
+
+    public void sendVirtualKey(int virtualKey, boolean down) {
+        if (!connected) {
             return;
         }
-        prefConfig.onscreenController= virtualController.switchShowHide() != 0;
+        int modifier;
+        switch (virtualKey) {
+            case 0xA0: case 0xA1: modifier = KeyboardPacket.MODIFIER_SHIFT; break;
+            case 0xA2: case 0xA3: modifier = KeyboardPacket.MODIFIER_CTRL; break;
+            case 0xA4: case 0xA5: modifier = KeyboardPacket.MODIFIER_ALT; break;
+            case 0x5B: case 0x5C: modifier = KeyboardPacket.MODIFIER_META; break;
+            default: modifier = 0; break;
+        }
+        if (down) {
+            modifierFlags |= modifier;
+        } else {
+            modifierFlags &= ~modifier;
+        }
+        conn.sendKeyboardInput((short) virtualKey, down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, getModifierState(), (byte) 0);
+    }
+
+    public void sendVirtualMouseButton(int button, boolean down) {
+        if (!connected) {
+            return;
+        }
+        if (down) {
+            conn.sendMouseButtonDown((byte) button);
+        } else {
+            conn.sendMouseButtonUp((byte) button);
+        }
+    }
+
+    public void sendVirtualScroll(int vertical, int horizontal) {
+        if (!connected) {
+            return;
+        }
+        if (vertical != 0) {
+            conn.sendMouseHighResScroll((short) vertical);
+        }
+        if (horizontal != 0) {
+            conn.sendMouseHighResHScroll((short) horizontal);
+        }
+    }
+
+    public void sendVirtualGamepad(int buttons, byte leftTrigger, byte rightTrigger,
+                                   short leftX, short leftY, short rightX, short rightY) {
+        if (connected) {
+            controllerHandler.reportOscState(buttons, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger);
+        }
+    }
+
+    private static boolean isMediaTekDevice() {
+        String sum = (Build.MANUFACTURER + " " + Build.HARDWARE + " " + Build.BOARD).toLowerCase(Locale.US);
+        return sum.contains("mtk") || sum.contains("mediatek");
+    }
+
+    private boolean isWindowed() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode();
+    }
+
+    private boolean isInPip() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode();
     }
 
     private void setPreferredOrientationForActivity() {
+        // An orientation lock keeps a floating window from being resized to other aspect ratios
+        if (isWindowed()) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            return;
+        }
+
         Display display = getActiveDisplay(Game.this, prefConfig);
 
         // For semi-square displays, we use more complex logic to determine which orientation to use (if any)
@@ -1190,19 +1269,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Set requested orientation for possible new screen size
         setPreferredOrientationForActivity();
-
-        if (virtualController != null) {
-            // Refresh layout of OSC for possible new screen size
-            virtualController.refreshLayout();
-        }
-
-        if(keyBoardController != null){
-            keyBoardController.refreshLayout();
-        }
-
-        if(keyBoardLayoutController != null){
-            keyBoardLayoutController.refreshLayout();
-        }
+        updateVideoScaling();
+        scheduleFollowWindow();
 
         // Hide on-screen overlays in PiP mode
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1221,16 +1289,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     overlayToggleButton.setVisibility(View.GONE);
                 }
 
-                if (virtualController != null) {
-                    virtualController.hide();
-                }
-
-                if (keyBoardController != null && keyBoardController.shown) {
-                    keyBoardController.hide(true);
-                }
-
-                if (keyBoardLayoutController!=null && keyBoardLayoutController.shown) {
-                    keyBoardLayoutController.hide(true);
+                if (controls != null) {
+                    controls.overlay.suspend(true);
                 }
 
                 hideGameMenu();
@@ -1257,16 +1317,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 // Restore overlays to previous state when leaving PiP
 
-                if (virtualController != null) {
-                    virtualController.show();
-                }
-
-                if (keyBoardController != null && keyBoardController.shown) {
-                    keyBoardController.show();
-                }
-
-                if(keyBoardLayoutController!=null && keyBoardLayoutController.shown){
-                    keyBoardLayoutController.show();
+                if (controls != null) {
+                    controls.overlay.suspend(false);
                 }
 
                 if (prefConfig.enablePerfOverlay) {
@@ -1455,9 +1507,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private float prepareDisplayForRendering(Display currentDisplay) {
         WindowManager.LayoutParams windowLayoutParams = getWindow().getAttributes();
         float displayRefreshRate;
+        boolean pinned = false;
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isOnExternalDisplay() &&
+                (prefConfig.enforceDisplayMode || DisplayTuning.isColorOsFamily()) &&
+                !getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+            displayRefreshRate = pinRefreshRate(currentDisplay, windowLayoutParams);
+            pinned = true;
+        }
         // On M, we can explicitly set the optimal display mode
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode bestMode = currentDisplay.getMode();
             boolean isNativeResolutionStream = PreferenceConfiguration.isNativeResolution(prefConfig.width, prefConfig.height);
             boolean refreshRateIsGood = isRefreshRateGoodMatch(bestMode.getRefreshRate());
@@ -1616,12 +1675,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         // Don't do setFixedSize since it might not update the view dimensions correctly when entering PiP mode
-        if (!(prefConfig.videoScaleMode == PreferenceConfiguration.ScaleMode.STRETCH || aspectRatioMatch)) {
-            // Set the surface to scale based on the aspect ratio of the stream
-            streamContainer.setDesiredAspectRatio((double)displayWidth / (double)displayHeight);
-            streamContainer.setFillDisplay(prefConfig.videoScaleMode == PreferenceConfiguration.ScaleMode.FILL);
-            LimeLog.info("surfaceChanged-->"+(double)displayWidth / (double)displayHeight);
-            LimeLog.info("scaleMode-->"+prefConfig.videoScaleMode);
+        if (!aspectRatioMatch) {
+            updateVideoScaling();
         }
 
         // Set the desired refresh rate that will get passed into setFrameRate() later
@@ -1635,11 +1690,219 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             // TODO: Improve this
             return displayRefreshRate;
         }
+        else if (pinned && !getSystemService(PowerManager.class).isPowerSaveMode()) {
+            // The switch happens after we return. Reporting the old rate would make the
+            // frame pacing drop half of the frames of a 120 FPS stream.
+            return displayRefreshRate;
+        }
         else {
             // Use the lower of the current refresh rate and the selected refresh rate.
             // The preferred refresh rate may not actually be applied (ex: Battery Saver mode).
             return Math.min(currentDisplay.getRefreshRate(), displayRefreshRate);
         }
+    }
+
+    /**
+     * Requests a refresh rate at the current panel resolution, even when the display is already
+     * running at it: ColorOS ignores Surface.setFrameRate() and lowers the rate again once the
+     * touch boost that was active when the stream was opened wears off.
+     */
+    @TargetApi(Build.VERSION_CODES.S)
+    private float pinRefreshRate(Display display, WindowManager.LayoutParams params) {
+        Display.Mode now = display.getMode();
+        List<DisplayTuning.Mode> modes = new ArrayList<>();
+        for (Display.Mode m : display.getSupportedModes()) {
+            LimeLog.info("Display mode " + m.getModeId() + ": " + m.getPhysicalWidth() + "x" +
+                    m.getPhysicalHeight() + " @ " + m.getRefreshRate());
+            modes.add(new DisplayTuning.Mode(m.getModeId(), m.getPhysicalWidth(), m.getPhysicalHeight(), m.getRefreshRate()));
+        }
+        DisplayTuning.Mode best = DisplayTuning.pickMode(modes,
+                new DisplayTuning.Mode(now.getModeId(), now.getPhysicalWidth(), now.getPhysicalHeight(), now.getRefreshRate()),
+                prefConfig.fps, mayReduceRefreshRate());
+        LimeLog.info("Pinning display mode " + best.id + " @ " + best.hz + " (now " + now.getModeId() + " @ " + now.getRefreshRate() + ")");
+
+        streamDisplay = display;
+        pinnedModeId = best.id;
+        pinnedRefreshRate = best.hz;
+        params.preferredDisplayModeId = best.id;
+        getWindow().setAttributes(params);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            getWindow().setFrameRatePowerSavingsBalanced(false);
+        }
+        return best.hz;
+    }
+
+    // Asks again a few times if the system dropped the refresh rate during the stream
+    private final Runnable checkRefreshRate = new Runnable() {
+        @Override
+        public void run() {
+            if (!connected || pinnedModeId == 0) {
+                return;
+            }
+            if (streamDisplay.getMode().getRefreshRate() >= pinnedRefreshRate - 2) {
+                pinAttempts = 0;
+            } else if (pinAttempts < 5 && !getSystemService(PowerManager.class).isPowerSaveMode()) {
+                pinAttempts++;
+                LimeLog.warning("Display is at " + streamDisplay.getMode().getRefreshRate() + " Hz, asking for " +
+                        pinnedRefreshRate + " again (" + pinAttempts + ")");
+                WindowManager.LayoutParams params = getWindow().getAttributes();
+                params.preferredDisplayModeId = 0;
+                getWindow().setAttributes(params);
+                timerHandler.postDelayed(() -> {
+                    params.preferredDisplayModeId = pinnedModeId;
+                    getWindow().setAttributes(params);
+                }, 100);
+            }
+            timerHandler.postDelayed(this, 3000);
+        }
+    };
+
+    private void updateVideoScaling() {
+        if (streamContainer == null || displayWidth == 0 || displayHeight == 0) {
+            return;
+        }
+        PreferenceConfiguration.ScaleMode mode = prefConfig.videoScaleMode;
+        // Stretching is meant for a full screen that nearly matches; it distorts the picture in a window
+        // or with an aspect ratio picked while streaming
+        if (mode == PreferenceConfiguration.ScaleMode.STRETCH && prefConfig.renderMode == 0 &&
+                !isOnExternalDisplay() && !scaleModeChosenInStream && (isWindowed() || sizeOverridden)) {
+            mode = PreferenceConfiguration.ScaleMode.FIT;
+        }
+        streamContainer.setFillDisplay(mode == PreferenceConfiguration.ScaleMode.FILL);
+        streamContainer.setDesiredAspectRatio(mode == PreferenceConfiguration.ScaleMode.STRETCH ? 0 :
+                (double) displayWidth / displayHeight);
+    }
+
+    public void setVideoScaleMode(PreferenceConfiguration.ScaleMode mode) {
+        prefConfig.videoScaleMode = mode;
+        scaleModeChosenInStream = true;
+        updateVideoScaling();
+    }
+
+    public PreferenceConfiguration.ScaleMode getVideoScaleMode() {
+        return prefConfig.videoScaleMode;
+    }
+
+    @Override
+    public SurfaceView streamPicture() {
+        return streamContainer == null ? null : findFirstSurfaceViewFrom(streamContainer);
+    }
+
+    public PreferenceConfiguration getPrefConfig() {
+        return prefConfig;
+    }
+
+    /** Settings belong to the active profile, or to the app when there is none. */
+    public SharedPreferences getStoredSettings() {
+        return ProfilesManager.getInstance().getOverlayingSharedPreferences(this);
+    }
+
+    /** Bitrate and frame rate are agreed on when connecting, so new ones need a new connection. */
+    public void changeQuality(int width, int height, float fps, int bitrateKbps) {
+        if (reframing || !connected) {
+            return;
+        }
+        boolean sameSize = width == displayWidth && height == displayHeight;
+        SharedPreferences.Editor editor = getStoredSettings().edit()
+                .putString(PreferenceConfiguration.FPS_PREF_STRING, fps == Math.round(fps) ? String.valueOf(Math.round(fps)) : String.valueOf(fps))
+                .putInt(PreferenceConfiguration.BITRATE_PREF_STRING, bitrateKbps);
+        if (!sameSize) {
+            // The size chosen here becomes the usual one
+            editor.putString(PreferenceConfiguration.RESOLUTION_PREF_STRING, Math.max(width, height) + "x" + Math.min(width, height));
+        }
+        editor.apply();
+        getIntent().putExtra(EXTRA_REFRAME_RETRIES, 2);
+        reconnectWithSize(width, height, 700, true);
+    }
+
+    public int[] getStreamSize() {
+        return new int[]{displayWidth, displayHeight};
+    }
+
+    /** Stream size of the given aspect ratio, within the resolution chosen in the settings. */
+    public int[] sizeForAspect(double ratio) {
+        int longSide = Math.max(baseWidth, baseHeight), shortSide = Math.min(baseWidth, baseHeight);
+        return ratio >= 1 ? DisplayTuning.fitAspect(longSide, shortSide, ratio) :
+                DisplayTuning.fitAspect(shortSide, longSide, ratio);
+    }
+
+    /** Stream size matching the panel in full screen, or the part of the window left for the picture. */
+    public int[] sizeForWindow() {
+        View content = (View) rootView;
+        if ((isWindowed() || bottomInset > 0) && content.getWidth() > 0 && content.getHeight() > bottomInset) {
+            return DisplayTuning.fitWindow(baseWidth, baseHeight, content.getWidth(), content.getHeight() - bottomInset);
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return new int[]{baseWidth, baseHeight};
+        }
+        Display.Mode mode = getActiveDisplay(this, prefConfig).getMode();
+        int panelLong = Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+        int panelShort = Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+        int[] size = DisplayTuning.sizeForHeight(panelLong, panelShort, Math.min(baseWidth, baseHeight));
+        return currentOrientation == Configuration.ORIENTATION_PORTRAIT ? new int[]{size[1], size[0]} : size;
+    }
+
+    private final Runnable followWindow = () -> {
+        if (!connected || reframing || isInPip() || isOnExternalDisplay()) {
+            return;
+        }
+        int[] size = isWindowed() || fittedAboveInset ? sizeForWindow() : new int[]{baseWidth, baseHeight};
+        double now = (double) displayWidth / displayHeight, want = (double) size[0] / size[1];
+        if ((isWindowed() || sizeOverridden) && Math.abs(want / now - 1) > 0.03) {
+            changeStreamSize(size[0], size[1]);
+        }
+    };
+
+    private void scheduleFollowWindow() {
+        if (prefConfig.followWindow && timerHandler != null) {
+            timerHandler.removeCallbacks(followWindow);
+            timerHandler.postDelayed(followWindow, 1500);
+        }
+    }
+
+    /**
+     * Reconnects with another resolution. The host resizes its virtual display when the session is
+     * resumed, and recreating the activity keeps a floating window where it is.
+     */
+    public void changeStreamSize(int width, int height) {
+        if (reframing || !connected || (width == displayWidth && height == displayHeight)) {
+            return;
+        }
+        getIntent().putExtra(EXTRA_REFRAME_RETRIES, 2);
+        reconnectWithSize(width, height, 700, true);
+    }
+
+    private void reconnectWithSize(int width, int height, int delayMs, boolean started) {
+        LimeLog.info("Reconnecting at " + width + "x" + height);
+        reframing = true;
+        displayedFailureDialog = true;
+        getIntent().putExtra(EXTRA_STREAM_WIDTH, width);
+        getIntent().putExtra(EXTRA_STREAM_HEIGHT, height);
+        if (controls != null) {
+            controls.overlay.releaseAll();
+            getIntent().putExtra(EXTRA_SHOWN_CONTROLS, controls.overlay.shown());
+            getIntent().putExtra(EXTRA_FITTED_ABOVE_INSET, fittedAboveInset);
+        }
+        notificationOverlayView.setText(getString(R.string.reframe_in_progress, width, height));
+        notificationOverlayView.setVisibility(View.VISIBLE);
+
+        connecting = connected = false;
+        controllerHandler.stop();
+        setInputGrabState(false);
+        decoderRenderer.prepareForStop();
+        new Thread(() -> {
+            // NvConnection cleans up by itself when it failed to start
+            if (started) {
+                conn.stop();
+            }
+            // The host only resizes its display once the old session is completely gone
+            try { Thread.sleep(delayMs); } catch (InterruptedException ignored) {}
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    recreate();
+                }
+            });
+        }).start();
     }
 
     @SuppressLint("InlinedApi")
@@ -1696,12 +1959,19 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Correct the system UI visibility flags
         hideSystemUi(50);
+
+        setPreferredOrientationForActivity();
+        updateVideoScaling();
+        scheduleFollowWindow();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
 
+        if (controls != null) {
+            controls.overlay.destroy();
+        }
         instance = null;
         timerHandler.removeCallbacksAndMessages(null);
 
@@ -1764,15 +2034,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
 
-        if (virtualController != null) {
-            virtualController.hide();
-        }
-        if (keyBoardController != null) {
-            keyBoardController.hide();
-        }
-
-        if(keyBoardLayoutController!=null){
-            keyBoardLayoutController.hide();
+        if (controls != null) {
+            controls.overlay.releaseAll();
         }
 
         if (conn != null) {
@@ -1852,13 +2115,91 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         }
 
-        finish();
+        // Changing the stream size recreates this activity
+        if (!(reframing && isChangingConfigurations())) {
+            finish();
+        }
     }
 
     public static String formatCurrentTime(long currentTimeMillis) {
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm");
         Date date = new Date(currentTimeMillis);
         return dateFormat.format(date);
+    }
+
+    // Debug builds only: feeds a raw H.264 file (one slice per frame, no B frames) to the stream decoder at the
+    // selected frame rate, to check the render loop without a host
+    private void playTestStream() {
+        if (connected) {
+            return;
+        }
+        connected = true;
+        if (spinner != null) {
+            spinner.dismiss();
+            spinner = null;
+        }
+        decoderRenderer.setRenderTarget(streamContainer.getSurface());
+        String[] size = getIntent().getStringExtra("TestSize").split("x");
+        decoderRenderer.setup(MoonBridge.VIDEO_FORMAT_H264, Integer.parseInt(size[0]), Integer.parseInt(size[1]), (int) prefConfig.fps);
+        decoderRenderer.start();
+        new Thread(() -> {
+            try {
+                byte[] data = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(getIntent().getStringExtra("TestStream")));
+                java.util.List<byte[]> units = new java.util.ArrayList<>();
+                int start = -1;
+                for (int i = 0; i + 3 < data.length; i++) {
+                    if (data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 0 && data[i + 3] == 1) {
+                        if (start >= 0) {
+                            units.add(java.util.Arrays.copyOfRange(data, start, i));
+                        }
+                        start = i;
+                    }
+                }
+                units.add(java.util.Arrays.copyOfRange(data, start, data.length));
+                int frame = 1;
+                long begin = System.nanoTime();
+                for (byte[] unit : units) {
+                    int nal = unit[4] & 0x1f;
+                    int type = nal == 7 ? MoonBridge.BUFFER_TYPE_SPS : nal == 8 ? MoonBridge.BUFFER_TYPE_PPS : MoonBridge.BUFFER_TYPE_PICDATA;
+                    if (nal != 7 && nal != 8 && nal != 5 && nal != 1) {
+                        continue;
+                    }
+                    long due = begin + (long) ((frame - 1) * 1e9 / prefConfig.fps);
+                    java.util.concurrent.locks.LockSupport.parkNanos(due - System.nanoTime());
+                    long now = android.os.SystemClock.uptimeMillis();
+                    decoderRenderer.submitDecodeUnit(unit, unit.length, type, frame,
+                            nal == 1 ? MoonBridge.FRAME_TYPE_PFRAME : MoonBridge.FRAME_TYPE_IDR, (char) 0, now, now);
+                    if (type == MoonBridge.BUFFER_TYPE_PICDATA) {
+                        frame++;
+                    }
+                }
+                LimeLog.info("Test stream: " + (frame - 1) + " frames sent in " + (System.nanoTime() - begin) / 1000000 + " ms");
+            } catch (IOException e) {
+                LimeLog.warning("Test stream: " + e);
+            }
+        }).start();
+    }
+
+    // Debug builds only: plays a local file through the stream surface, to check scaling without a host
+    private void playTestVideo() {
+        if (connected) {
+            return;
+        }
+        connected = true;
+        if (spinner != null) {
+            spinner.dismiss();
+            spinner = null;
+        }
+        try {
+            android.media.MediaPlayer player = new android.media.MediaPlayer();
+            player.setDataSource(getIntent().getStringExtra("TestVideo"));
+            player.setSurface(streamContainer.getSurface());
+            player.setLooping(true);
+            player.prepare();
+            player.start();
+        } catch (IOException e) {
+            LimeLog.warning("Test video: " + e);
+        }
     }
 
     private void setInputGrabState(boolean grab) {
@@ -3080,39 +3421,20 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 if (eventSource == InputDevice.SOURCE_TOUCHPAD) {
                     return handleTouchInput(event, trackpadContextMap, false);
                 } else {
-                    if (virtualController != null &&
-                            (virtualController.getControllerMode() == VirtualController.ControllerMode.MoveButtons ||
-                                    virtualController.getControllerMode() == VirtualController.ControllerMode.ResizeButtons)) {
-                        // Ignore presses when the virtual controller is being configured
-                        return true;
-                    }
-
                     if (isPanZoomMode) {
                         // panning the streamView
                         panZoomHandler.handleTouchEvent(event);
                         return true;
                     }
 
-                    // If touch is disabled or not initialized, we'll try panning the streamView
-                    if (touchContextMap[0] == null) {
+                    // Works with touch turned off too, it is meant for the app and not for the PC
+                    if (handleFingerTap(event, view)) {
                         return true;
                     }
 
-                    if (prefConfig.enableMultiTouchGestures || !prefConfig.enableMultiTouchScreen) {
-                        int pointerCount = event.getPointerCount();
-                        if (pointerCount > 2) {
-                            int eventAction = event.getActionMasked();
-                            if (
-                                    (
-                                            eventAction == MotionEvent.ACTION_POINTER_DOWN
-                                                    || eventAction == MotionEvent.ACTION_POINTER_UP
-                                                    || eventAction == MotionEvent.ACTION_UP
-                                    )
-                                            && handleMultiTouchGesture(event, eventAction, pointerCount, view)
-                            ) {
-                                return true;
-                            }
-                        }
+                    // If touch is disabled or not initialized, we'll try panning the streamView
+                    if (touchContextMap[0] == null) {
+                        return true;
                     }
 
                     if (prefConfig.enableMultiTouchScreen && !prefConfig.touchscreenTrackpad && trySendTouchEvent(view, event)) {
@@ -3242,26 +3564,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 break;
             case MotionEvent.ACTION_POINTER_UP:
             case MotionEvent.ACTION_UP:
-                if (prefConfig.touchscreenTrackpad) {
-                    if (pointerCount == 1 &&
-                            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || (event.getFlags() & MotionEvent.FLAG_CANCELED) == 0)) {
-                        // All fingers up
-                        long currentEventTime = event.getEventTime();
-                        if (currentEventTime - threeFingerDownTime < THREE_FINGER_TAP_THRESHOLD) {
-                            // This is a 3 finger tap to bring up the keyboard
-                            toggleKeyboard();
-                            return true;
-                        } else if (currentEventTime - fourFingerDownTime < FOUR_FINGER_TAP_THRESHOLD) {
-                            toggleFullKeyboard();
-                            return true;
-                        } else if (currentEventTime - fiveFingerDownTime < FIVE_FINGER_TAP_THRESHOLD) {
-                            if(prefConfig.enableBackMenu) {
-                                showGameMenu(null);
-                            }
-                            return true;
-                        }
-                    }
-                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0) {
                     context.cancelTouch();
                 }
@@ -3300,52 +3602,41 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return true;
     }
 
-    private boolean handleMultiTouchGesture(MotionEvent event, int eventAction, int pointerCount, View view) {
-
-        if (eventAction == MotionEvent.ACTION_POINTER_DOWN) {
-            if (pointerCount == 3) {
-                threeFingerDownTime = event.getEventTime();
-            } else if (pointerCount == 4) {
-                threeFingerDownTime = 0;
-                fourFingerDownTime = event.getEventTime();
-            } else if (pointerCount == 5) {
-                threeFingerDownTime = 0;
-                fourFingerDownTime = 0;
-                fiveFingerDownTime = event.getEventTime();
+    /** A tap with three or four fingers does what the settings say, in every touch mode. */
+    private boolean handleFingerTap(MotionEvent event, View view) {
+        if (fingerTap == null) {
+            fingerTap = new FingerTap(2 * ViewConfiguration.get(this).getScaledTouchSlop());
+        }
+        int fingers = fingerTap.read(event);
+        if (fingers != 0) {
+            String action = fingers == 3 ? prefConfig.tapThreeFingers : prefConfig.tapFourFingers;
+            if (!PreferenceConfiguration.TAP_NONE.equals(action)) {
+                // The PC already saw the fingers come down
+                cancelStaleTouchState(event, view);
+                fingerTap.swallow();
+                doTapAction(action);
+                return true;
             }
         }
+        return fingerTap.isSwallowing() && event.getActionMasked() != MotionEvent.ACTION_CANCEL;
+    }
 
-        switch (eventAction) {
-            case MotionEvent.ACTION_POINTER_UP:
-            case MotionEvent.ACTION_UP:
-                long currentEventTime = event.getEventTime();
-                if (pointerCount >= 5 && fiveFingerDownTime > 0 && currentEventTime - fiveFingerDownTime < FIVE_FINGER_TAP_THRESHOLD) {
-                    if(prefConfig.enableBackMenu) {
-                        showGameMenu(null);
-                    }
-                    fiveFingerDownTime = 0;
-                    break;
-                } else if (pointerCount == 4 && fourFingerDownTime > 0 && currentEventTime - fourFingerDownTime < FOUR_FINGER_TAP_THRESHOLD) {
-                    toggleFullKeyboard();
-                    fourFingerDownTime = 0;
-                    break;
-                } else if (pointerCount == 3 && threeFingerDownTime > 0 && currentEventTime - threeFingerDownTime < THREE_FINGER_TAP_THRESHOLD) {
-                    toggleKeyboard();
-                    threeFingerDownTime = 0;
-                    break;
-                }
-                threeFingerDownTime = 0;
-                fourFingerDownTime = 0;
-                fiveFingerDownTime = 0;
-
-                cancelStaleTouchState(event, view);
-                return false;
-            default:
-                return false;
+    private void doTapAction(String action) {
+        switch (action) {
+            case PreferenceConfiguration.TAP_MENU:
+                showGameMenu(null);
+                break;
+            case PreferenceConfiguration.TAP_MIDDLE_CLICK:
+                conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_MIDDLE);
+                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_MIDDLE);
+                break;
+            case PreferenceConfiguration.TAP_KEYBOARD:
+                toggleKeyboard();
+                break;
+            case PreferenceConfiguration.TAP_FULL_KEYBOARD:
+                toggleFullKeyboard();
+                break;
         }
-
-        cancelStaleTouchState(event, view);
-        return true;
     }
 
     private void cancelStaleTouchState(MotionEvent event, View view) {
@@ -3354,6 +3645,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         view.dispatchTouchEvent(cancelEvent);
         cancelEvent.recycle();
         for (TouchContext aTouchContext : touchContextMap) {
+            if (aTouchContext == null) continue;
             aTouchContext.cancelTouch();
             aTouchContext.setPointerCount(0);
         }
@@ -3497,6 +3789,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                int retries = getIntent().getIntExtra(EXTRA_REFRAME_RETRIES, 0);
+                if (sizeOverridden && retries > 0 && !reframing && !isFinishing()) {
+                    // The host may still be tearing down the previous session
+                    getIntent().putExtra(EXTRA_REFRAME_RETRIES, retries - 1);
+                    reconnectWithSize(prefConfig.width, prefConfig.height, 2000, false);
+                    return;
+                }
+
                 if (spinner != null) {
                     spinner.dismiss();
                     spinner = null;
@@ -3683,8 +3983,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     spinner = null;
                 }
 
+                if (isFinishing() || isDestroyed()) {
+                    // The user left while we were still connecting
+                    new Thread(conn::stop).start();
+                    return;
+                }
                 connected = true;
                 connecting = false;
+                getIntent().removeExtra(EXTRA_REFRAME_RETRIES);
+                timerHandler.postDelayed(checkRefreshRate, 2000);
                 updatePipAutoEnter();
 
                 // Hide the mouse cursor now after a short delay.
@@ -3943,10 +4250,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     @Override
-    public void onPerfUpdate(final String text) {
+    public void onPerfUpdate(final String perfText) {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                String text = pinnedModeId == 0 ? perfText : perfText + "\n" + getString(R.string.perf_display_rate,
+                        Math.round(streamDisplay.getMode().getRefreshRate()), Math.round(pinnedRefreshRate));
                 if(prefConfig.enablePerfOverlayLite){
                     performanceOverlayLite.setText(text);
                 }else{
@@ -3986,6 +4295,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void onBackPressed() {
+        if (controls != null && controls.overlay.onBackPressed()) {
+            return;
+        }
         if(prefConfig.enableBackMenu){
             showGameMenu(null);
             return;
@@ -4088,71 +4400,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    /**
-     * Displays a dialog allowing the user to select a mouse input mode.
-     *
-     * Behavior:
-     * - On regular displays, all available mouse modes are shown.
-     * - On secondary displays (e.g. Samsung DeX), only a limited set of modes are allowed:
-     *   "Trackpad Natural", "Trackpad Gaming", and "Disabled".
-     * - An additional option to toggle the local mouse cursor is always included.
-     *
-     * When the user selects a mode:
-     * - If it's the toggle option, the local mouse cursor mode is toggled.
-     * - Otherwise, the selected mode is applied and saved to shared preferences.
-     *
-     * @param context The context to use to decide where to show the dialog.
-     */
-    public void selectMouseMode(Context context){
-        String[] allModes = getResources().getStringArray(R.array.mouse_mode_names);
-
-        Set<String> allowedLabels = new HashSet<>(Arrays.asList(
-                getString(R.string.mouse_mode_track_pad_natural),
-                getString(R.string.mouse_mode_track_pad_gaming),
-                getString(R.string.mouse_mode_disabled)
-        ));
-
-        List<MouseModeOption> options = new ArrayList<>();
-
-        for (int i = 0; i < allModes.length; i++) {
-            String label = allModes[i];
-            boolean isAllowed = !isOnExternalDisplay() || allowedLabels.contains(label);
-            if (isAllowed) {
-                options.add(new MouseModeOption(i, label));
-            }
-        }
-
-        options.add(new MouseModeOption(-1, getString(R.string.toggle_local_mouse_cursor)));
-
-        String[] labels = new String[options.size()];
-        for (int i = 0; i < options.size(); i++) {
-            labels[i] = options.get(i).label;
-        }
-        final MouseModeOption[] optionArray = options.toArray(new MouseModeOption[0]);
-
-        new AlertDialog.Builder(context)
-                .setTitle(getString(R.string.game_menu_select_mouse_mode))
-                .setItems(labels, (dialog, which) -> {
-                    dialog.dismiss();
-                    MouseModeOption selected = optionArray[which];
-                    if (selected.index == -1) {
-                        toggleMouseLocalCursor();
-                    } else {
-                        applyMouseMode(selected.index);
-                        if (prefConfig.rememberMouseMode) {
-                            ProfilesManager.getInstance().getOverlayingSharedPreferences(this)
-                                    .edit()
-                                    .putString("mouse_mode_list", String.valueOf(selected.index))
-                                    .apply();
-                        }
-                    }
-                })
-                .create()
-                .show();
+    public boolean isLocalCursorShown() {
+        return cursorVisible;
     }
 
     //本地鼠标光标切换
-    private void toggleMouseLocalCursor(){
+    public void toggleMouseLocalCursor(){
         if (!grabbedInput) {
             inputCaptureProvider.enableCapture();
             grabbedInput = true;
@@ -4166,6 +4419,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     private void applyMouseMode(int mode) {
+        mouseMode = mode;
         switch (mode) {
             case 0: // Multi-touch
                 prefConfig.enableMultiTouchScreen = true;
@@ -4207,17 +4461,53 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         updateZoomButtonAppearance();
     }
 
+    /** Which of {@link R.array#mouse_mode_names} is in use. */
+    private int mouseMode;
+
+    public int getMouseMode() {
+        return mouseMode;
+    }
+
+    public boolean canUseMouseMode(int mode) {
+        return !isOnExternalDisplay() || mode >= 2 && mode <= 4;
+    }
+
+    public void useMouseMode(int mode) {
+        applyMouseMode(mode);
+        if (prefConfig.rememberMouseMode) {
+            getStoredSettings().edit().putString("mouse_mode_list", String.valueOf(mode)).apply();
+        }
+    }
+
+    public boolean isHudShown() {
+        return prefConfig.enablePerfOverlay;
+    }
+
+    public boolean isTouchSensitivityOn() {
+        return prefConfig.enableTouchSensitivity;
+    }
+
+    public boolean isFloatingButtonShown() {
+        return floatingMenuButton != null && floatingMenuButton.getVisibility() == View.VISIBLE;
+    }
+
     public void toggleHUD() {
         prefConfig.enablePerfOverlay = !prefConfig.enablePerfOverlay;
-        if (prefConfig.enablePerfOverlay) {
-            performanceOverlayView.setVisibility(View.VISIBLE);
-            if(prefConfig.enablePerfOverlayLite){
-                performanceOverlayLite.setVisibility(View.VISIBLE);
-            }else{
-                performanceOverlayBig.setVisibility(View.VISIBLE);
-            }
-        } else {
-            performanceOverlayView.setVisibility(View.GONE);
+        applyHud();
+    }
+
+    /** Shows the table of numbers the way the settings say. */
+    public void applyHud() {
+        performanceOverlayView.setVisibility(prefConfig.enablePerfOverlay ? View.VISIBLE : View.GONE);
+        performanceOverlayLite.setVisibility(prefConfig.enablePerfOverlayLite ? View.VISIBLE : View.GONE);
+        performanceOverlayBig.setVisibility(prefConfig.enablePerfOverlayLite ? View.GONE : View.VISIBLE);
+        performanceOverlayLite.setOnClickListener(prefConfig.enablePerfOverlayLiteDialog ? v -> showGameMenu(null) : null);
+        performanceOverlayLite.setClickable(prefConfig.enablePerfOverlayLiteDialog);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) performanceOverlayView.getLayoutParams();
+        int gravity = prefConfig.enablePerfOverlayBottom ? Gravity.BOTTOM : Gravity.TOP;
+        if (params.gravity != gravity) {
+            params.gravity = gravity;
+            performanceOverlayView.setLayoutParams(params);
         }
     }
 
@@ -4240,20 +4530,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         } else {
             context = this;
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(R.string.game_dialog_title_quit_confirm);
-        builder.setMessage(R.string.game_dialog_message_quit_confirm);
-
-        builder.setPositiveButton(getString(R.string.yes), (dialog, which) -> {
+        new Ui(context).confirm(getString(R.string.game_dialog_message_quit_confirm), getString(R.string.game_menu_quit_session), () -> {
             quitOnStop = true;
-            dialog.dismiss();
             finish();
         });
-
-        builder.setNegativeButton(getString(R.string.no), (dialog, which) -> dialog.dismiss());
-
-        AlertDialog dialog = builder.create();
-        dialog.show();
     }
 
     @Override

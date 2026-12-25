@@ -2,11 +2,13 @@ package com.limelight.preferences;
 
 import static com.limelight.utils.ServerHelper.getActiveDisplay;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.content.res.XmlResourceParser;
 import android.media.MediaCodecInfo;
 import android.net.Uri;
 import android.os.Build;
@@ -15,11 +17,10 @@ import android.app.Activity;
 import android.os.Handler;
 import android.os.Vibrator;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
-import androidx.fragment.app.DialogFragment;
-import androidx.preference.CheckBoxPreference;
 import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
@@ -27,8 +28,8 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 import androidx.preference.PreferenceScreen;
+import androidx.preference.TwoStatePreference;
 
-import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
@@ -40,29 +41,38 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.widget.EditText;
 import android.widget.Toast;
 
 import com.google.gson.Gson;
 import com.limelight.DebugInfoActivity;
 import com.limelight.BuildConfig;
 import com.limelight.GameMenu;
+import com.limelight.QuickMenuArranger;
 import com.limelight.LimeLog;
 import com.limelight.PcView;
 import com.limelight.R;
-import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardControllerConfigurationLoader;
+import com.limelight.look.Look;
+import com.limelight.overlay.LayoutImport;
+import com.limelight.overlay.OverlayEditorActivity;
+import com.limelight.overlay.Ui;
 import com.limelight.binding.video.MediaCodecHelper;
-import com.limelight.utils.Dialog;
+import com.limelight.utils.DisplayTuning;
 import com.limelight.utils.FileUriUtils;
 import com.limelight.utils.PerformanceDataTracker;
 import com.limelight.utils.UiHelper;
-import org.json.JSONObject;
+import org.json.JSONException;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.Arrays;
-import java.util.Iterator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class StreamSettings extends AppCompatActivity {
@@ -75,6 +85,7 @@ public class StreamSettings extends AppCompatActivity {
     static DisplayCutout displayCutoutP;
 
     void reloadSettings() {
+        String page = prefsFragment != null ? prefsFragment.page() : SettingsBoard.MAIN_PAGE;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode mode = getActiveDisplay(StreamSettings.this, previousPrefs).getMode();
             previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
@@ -83,23 +94,29 @@ public class StreamSettings extends AppCompatActivity {
                 this,
                 PreferenceManager.getDefaultSharedPreferences(this)
         ));
+        prefsFragment.page = page;
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.stream_settings, prefsFragment
         ).commitAllowingStateLoss();
     }
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiHelper.withLanguage(base));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
-//        setTheme(R.style.AppTheme);
-        super.onCreate(savedInstanceState);
+        Look.prepare(this, R.style.SettingsTheme, R.style.SettingsTheme_Light);
+        // The fragment is always built anew in onAttachedToWindow(), and can't be restored by the system
+        super.onCreate(null);
 
         previousPrefs = PreferenceConfiguration.readPreferences(this);
 
         UiHelper.setLocale(this);
 
         setContentView(R.layout.activity_stream_settings);
-
-//        UiHelper.notifyNewRootView(this);
+        Look.dress(this);
     }
 
     @Override
@@ -123,6 +140,8 @@ public class StreamSettings extends AppCompatActivity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        // Day and night may have changed places
+        if (prefsFragment != null) prefsFragment.lookChanged();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode mode = getActiveDisplay(StreamSettings.this, previousPrefs).getMode();
@@ -141,6 +160,9 @@ public class StreamSettings extends AppCompatActivity {
     @Override
     // NOTE: This will NOT be called on Android 13+ with android:enableOnBackInvokedCallback="true"
     public void onBackPressed() {
+        if (prefsFragment != null && prefsFragment.goBack()) {
+            return;
+        }
         finish();
 
         // Language changes are handled via configuration changes in Android 13+,
@@ -162,10 +184,28 @@ public class StreamSettings extends AppCompatActivity {
     }
 
     public static class SettingsFragment extends PreferenceFragmentCompat {
-        private int nativeResolutionStartIndex = Integer.MAX_VALUE;
-        private boolean nativeFramerateShown = false;
-
         private PreferenceConfiguration prevPrefConfig;
+
+        // Last entry of the resolution and frame rate lists, never stored
+        private static final String ENTER_VALUE = "enter";
+        /** The page to begin with: the part of the category keys in front of the dot. */
+        public String page = SettingsBoard.MAIN_PAGE;
+        private SettingsBoard board;
+        private OnBackPressedCallback backCallback;
+        private Map<String, String> usualValues;
+        private String look;
+        // Once per batch of changes
+        private final Runnable refresh = () -> {
+            if (getView() == null) return;
+            showStates();
+            if (!lookChanged()) board.show();
+        };
+        private final SharedPreferences.OnSharedPreferenceChangeListener changeListener = (prefs, key) -> {
+            if (getView() != null) {
+                getView().removeCallbacks(refresh);
+                getView().post(refresh);
+            }
+        };
 
         public SettingsFragment(PreferenceConfiguration prefCfg) {
             prevPrefConfig = prefCfg;
@@ -226,10 +266,38 @@ public class StreamSettings extends AppCompatActivity {
                 }
             }
 
-            if (pref.getEntryValues().length < nativeResolutionStartIndex) {
-                nativeResolutionStartIndex = pref.getEntryValues().length;
-            }
             appendPreferenceEntry(pref, newName, newValue);
+        }
+
+        /**
+         * Puts the usual line counts in the shape of the panel first, then the plain 16:9 sizes, then the
+         * rest (without the notch area, custom).
+         */
+        private void arrangeResolutions(Display display) {
+            ListPreference pref = findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING);
+            Map<String, String> entries = new LinkedHashMap<>();
+            int[] panel = DevicePreset.panelSize(display);
+            String recommended = DevicePreset.resolution(requireActivity());
+            for (int[] size : DisplayTuning.panelSizes(panel[0], panel[1])) {
+                String value = size[0] + "x" + size[1];
+                String name = size[0] == panel[0] ? getString(R.string.resolution_panel, value) :
+                        getString(R.string.resolution_lines, size[1], value);
+                entries.put(value, value.equals(recommended) ? getString(R.string.resolution_recommended, name) : name);
+            }
+            CharSequence[] names = pref.getEntries(), values = pref.getEntryValues();
+            for (int i = 0; i < values.length; i++) {
+                String value = values[i].toString();
+                boolean wide = Arrays.asList("1280x720", "1920x1080", "2560x1440", "3840x2160").contains(value);
+                boolean tiny = value.equals("640x360") || value.equals("854x480");
+                if (!entries.containsKey(value) && (!tiny || value.equals(pref.getValue()))) {
+                    entries.put(value, wide || tiny ? getString(R.string.resolution_16_9, names[i], value) : names[i].toString());
+                }
+            }
+            if (pref.getValue() != null && !entries.containsKey(pref.getValue())) {
+                entries.put(pref.getValue(), getString(R.string.resolution_current, pref.getValue()));
+            }
+            pref.setEntries(entries.values().toArray(new CharSequence[0]));
+            pref.setEntryValues(entries.keySet().toArray(new CharSequence[0]));
         }
 
         private void addNativeResolutionEntries(int nativeWidth, int nativeHeight, boolean insetsRemoved, boolean is_custom) {
@@ -248,7 +316,7 @@ public class StreamSettings extends AppCompatActivity {
             }
 
             ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.FPS_PREF_STRING);
-            String fpsValue = is_custom ? Float.toString(framerate) : Integer.toString(Math.round(framerate));
+            String fpsValue = is_custom && framerate != Math.round(framerate) ? Float.toString(framerate) : Integer.toString(Math.round(framerate));
             String fpsName = (is_custom ? getResources().getString(R.string.resolution_prefix_custom) : getResources().getString(R.string.resolution_prefix_native)) +
                     " (" + fpsValue + " " + getResources().getString(R.string.fps_suffix_fps) + ")";
 
@@ -256,13 +324,11 @@ public class StreamSettings extends AppCompatActivity {
             for (CharSequence value : pref.getEntryValues()) {
                 if (fpsValue.equals(value.toString())) {
                     // It is present in the default list, so don't add it again
-                    nativeFramerateShown = false;
                     return;
                 }
             }
 
             appendPreferenceEntry(pref, fpsName, fpsValue);
-            nativeFramerateShown = true;
         }
 
         private void removeValue(String preferenceKey, String value, Runnable onMatched) {
@@ -309,27 +375,283 @@ public class StreamSettings extends AppCompatActivity {
                 fps = prefs.getString(PreferenceConfiguration.FPS_PREF_STRING, PreferenceConfiguration.DEFAULT_FPS);
             }
 
-            prefs.edit()
-                    .putInt(PreferenceConfiguration.BITRATE_PREF_STRING,
-                            PreferenceConfiguration.getDefaultBitrate(res, fps))
-                    .apply();
+            // Same rule as the device preset: sharp, but within what Wi-Fi 5 and the PC can keep up with
+            int bitrate = DisplayTuning.suggestBitrateKbps(PreferenceConfiguration.getWidthFromResolutionString(res),
+                    PreferenceConfiguration.getHeightFromResolutionString(res), Float.parseFloat(fps));
+            prefs.edit().putInt(PreferenceConfiguration.BITRATE_PREF_STRING, bitrate).apply();
         }
 
         @NonNull
         @Override
         public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-            View view = super.onCreateView(inflater, container, savedInstanceState);
-            UiHelper.applyStatusBarPadding(view);
-            return view;
+            return onCreateView(inflater, container, savedInstanceState, true);
         }
 
         public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState, boolean unused) {
-            return super.onCreateView(inflater, container, savedInstanceState);
+            // The library insists on a list of its own. It is never shown.
+            super.onCreateView(inflater, container, savedInstanceState);
+            look = Look.signature(requireContext());
+            board = new SettingsBoard(this, page);
+            board.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            return board;
+        }
+
+        @Override
+        public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
+            super.onViewCreated(view, savedInstanceState);
+            forEachPreference((category, preference) -> {
+                if (preference.getKey().startsWith(SettingsBoard.LINK)) {
+                    preference.setOnPreferenceClickListener(p -> {
+                        board.open(p.getKey().substring(SettingsBoard.LINK.length()));
+                        return true;
+                    });
+                }
+            });
+            backCallback = new OnBackPressedCallback(false) {
+                @Override
+                public void handleOnBackPressed() {
+                    goBack();
+                }
+            };
+            requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), backCallback);
+        }
+
+        void setBackEnabled(boolean enabled) {
+            backCallback.setEnabled(enabled);
+        }
+
+        public String page() {
+            return board != null ? board.page() : page;
+        }
+
+        /** Puts on a look that has been chosen meanwhile. */
+        boolean lookChanged() {
+            if (board == null || look.equals(Look.signature(requireContext()))) return false;
+            look = Look.signature(requireContext());
+            Look.load(requireContext());
+            requireActivity().setTheme(Look.now.light ? R.style.SettingsTheme_Light : R.style.SettingsTheme);
+            Look.dress(requireActivity());
+            board.rebuild();
+            return true;
+        }
+
+        private interface PreferenceAction {
+            void run(PreferenceCategory category, Preference preference);
+        }
+
+        private void forEachPreference(PreferenceAction action) {
+            forEachCategory(category -> {
+                for (int i = 0; i < category.getPreferenceCount(); i++) {
+                    action.run(category, category.getPreference(i));
+                }
+            });
+        }
+
+        interface CategoryAction {
+            void run(PreferenceCategory category);
+        }
+
+        void forEachCategory(CategoryAction action) {
+            PreferenceScreen screen = getPreferenceScreen();
+            for (int i = 0; i < screen.getPreferenceCount(); i++) {
+                action.run((PreferenceCategory) screen.getPreference(i));
+            }
+        }
+
+        static String pageOf(PreferenceCategory category) {
+            return category.getKey().substring(0, category.getKey().indexOf('.'));
+        }
+
+        /** Lower case without accents, so that "do tre" finds "Độ trễ". */
+        static String searchable(CharSequence text) {
+            return text == null ? "" : Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
+                    .replace('đ', 'd').replace('Đ', 'd').replace('_', ' ').toLowerCase(Locale.ROOT);
+        }
+
+        /** The setting this one is a detail of, or null. */
+        Preference masterOf(Preference preference) {
+            switch (preference.getKey()) {
+                case "parallax_depth":
+                case "convergence_ratio":
+                case "balance_shift":
+                    return findPreference("render_mode_list");
+                case "checkbox_reduce_refresh_rate":
+                    return findPreference(PreferenceConfiguration.FRAME_PACING_PREF_STRING);
+                default:
+                    return preference.getDependency() == null ? null : findPreference(preference.getDependency());
+            }
+        }
+
+        private boolean isOn(String key) {
+            Preference preference = findPreference(key);
+            return preference instanceof TwoStatePreference && ((TwoStatePreference) preference).isChecked();
+        }
+
+        /** Whether the setting does anything with the main settings as they are now. */
+        boolean applies(Preference preference) {
+            Preference master = masterOf(preference);
+            if (master == null) {
+                return true;
+            }
+            if (master instanceof ListPreference) {
+                String value = ((ListPreference) master).getValue();
+                return master.getKey().equals("render_mode_list") ? !"0".equals(value) : "balanced".equals(value);
+            }
+            return !master.shouldDisableDependents() && applies(master);
+        }
+
+        // ---- What the rows do ----
+
+        @SuppressLint("RestrictedApi")
+        void click(Preference preference) {
+            preference.performClick();
+        }
+
+        void choose(ListPreference list, int index) {
+            String value = list.getEntryValues()[index].toString();
+            if (list.callChangeListener(value)) list.setValue(value);
+        }
+
+        @Override
+        public void onDisplayPreferenceDialog(@NonNull Preference preference) {
+            Ui ui = new Ui(requireActivity());
+            if (preference instanceof ListPreference) {
+                ListPreference list = (ListPreference) preference;
+                CharSequence note = list.getSummary();
+                ui.pick(list.getTitle().toString(), note == null ? null : note.toString(), list.getEntries(), list.findIndexOfValue(list.getValue()),
+                        index -> choose(list, index));
+            } else if (preference instanceof EditTextPreference) {
+                EditTextPreference field = (EditTextPreference) preference;
+                CharSequence note = field.getDialogMessage() != null ? field.getDialogMessage() : field.getSummary();
+                boolean size = field.getKey().equals(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING);
+                ui.askText(field.getTitle().toString(), note == null ? null : note.toString(), field.getText(), "",
+                        size ? InputType.TYPE_CLASS_TEXT : InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, text -> {
+                            if (field.callChangeListener(text)) field.setText(text);
+                        });
+            } else {
+                super.onDisplayPreferenceDialog(preference);
+            }
+        }
+
+        /** Values from the XML file. Resolution, frame rate and bitrate depend on the device and have a button of their own. */
+        private String usual(String key) {
+            if (usualValues == null) {
+                usualValues = new HashMap<>();
+                String android = "http://schemas.android.com/apk/res/android";
+                try (XmlResourceParser xml = getResources().getXml(R.xml.preferences)) {
+                    while (xml.next() != XmlPullParser.END_DOCUMENT) {
+                        if (xml.getEventType() != XmlPullParser.START_TAG) continue;
+                        int text = xml.getAttributeResourceValue(android, "defaultValue", 0);
+                        String value = text == 0 ? xml.getAttributeValue(android, "defaultValue") :
+                                getResources().getResourceTypeName(text).equals("bool") ? String.valueOf(getResources().getBoolean(text)) : getString(text);
+                        if (value != null) usualValues.put(xml.getAttributeValue(android, "key"), value);
+                    }
+                } catch (XmlPullParserException | IOException e) {
+                    LimeLog.warning("Can't read the usual values: " + e);
+                }
+            }
+            return usualValues.get(key);
+        }
+
+        /** The usual value in words, or null when there is none or it is in use already. */
+        String usualValue(Preference preference) {
+            String value = usual(preference.getKey());
+            if (value == null) return null;
+            if (preference instanceof TwoStatePreference) {
+                boolean on = Boolean.parseBoolean(value);
+                return on == ((TwoStatePreference) preference).isChecked() ? null : getString(on ? R.string.set_state_on : R.string.set_state_off);
+            }
+            if (preference instanceof ListPreference) {
+                ListPreference list = (ListPreference) preference;
+                int index = list.findIndexOfValue(value);
+                return index < 0 || value.equals(list.getValue()) ? null : list.getEntries()[index].toString();
+            }
+            if (preference instanceof SeekBarPreference) {
+                SeekBarPreference number = (SeekBarPreference) preference;
+                return number.getValue() == number.defaultValue ? null : number.format(number.defaultValue);
+            }
+            return null;
+        }
+
+        void reset(Preference preference) {
+            String value = usual(preference.getKey());
+            if (preference instanceof TwoStatePreference) {
+                if (preference.callChangeListener(Boolean.parseBoolean(value))) ((TwoStatePreference) preference).setChecked(Boolean.parseBoolean(value));
+            } else if (preference instanceof ListPreference) {
+                choose((ListPreference) preference, ((ListPreference) preference).findIndexOfValue(value));
+            } else if (preference instanceof SeekBarPreference) {
+                ((SeekBarPreference) preference).choose(((SeekBarPreference) preference).defaultValue);
+            }
+        }
+
+        /** Keeps the texts that depend on several settings up to date. */
+        private void showStates() {
+            showPresetState();
+            Preference touch = findPreference("open.touch");
+            ListPreference touchMode = findPreference("mouse_mode_list");
+            if (touch != null && touchMode != null && touchMode.getEntry() != null) {
+                touch.setSummary(getString(R.string.set_in_use, touchMode.getEntry()));
+            }
+            Preference overlay = findPreference("open.overlay");
+            if (overlay != null) {
+                overlay.setSummary(getString(R.string.set_overlay_state,
+                        getString(isOn("checkbox_show_onscreen_controls") ? R.string.set_on : R.string.set_off),
+                        getString(isOn("checkbox_enable_keyboard") ? R.string.set_on : R.string.set_off)));
+            }
+        }
+
+        /** Opens the text field of another setting, once the list or slider that led there has closed. */
+        private void openCustomValue(String key) {
+            requireView().post(() -> onDisplayPreferenceDialog(findPreference(key)));
+        }
+
+        private void showPresetState() {
+            Preference preset = findPreference("device_preset_apply");
+            if (preset != null && getActivity() != null) {
+                preset.setSummary(getString(DevicePreset.isInUse(getPrefs(), requireActivity()) ? R.string.device_preset_in_use :
+                        R.string.device_preset_tap, DevicePreset.describe(requireActivity())));
+            }
+        }
+
+        @Override
+        public void onStart() {
+            super.onStart();
+            getPrefs().registerOnSharedPreferenceChangeListener(changeListener);
+            showStates();
+        }
+
+        @Override
+        public void onStop() {
+            super.onStop();
+            getPrefs().unregisterOnSharedPreferenceChangeListener(changeListener);
+        }
+
+        /** Leaves the search or the page. Returns false on the main page. */
+        public boolean goBack() {
+            return board != null && board.goBack();
+        }
+
+        private void remove(String key) {
+            Preference preference = findPreference(key);
+            if (preference != null) {
+                preference.getParent().removePreference(preference);
+            }
+        }
+
+        /** The chosen value of a list has a line of its own, so the summary is the description alone. */
+        private void keepDescriptions() {
+            forEachPreference((category, preference) -> {
+                if (preference instanceof ListPreference) {
+                    CharSequence description = preference.getSummary();
+                    preference.setSummaryProvider(p -> description);
+                }
+            });
         }
 
         @Override
         public void onCreatePreferences(Bundle bundle, String s) {
             initializePreferences();
+            keepDescriptions();
         }
 
         public void initializePreferences() {
@@ -341,48 +663,34 @@ public class StreamSettings extends AppCompatActivity {
 
             // hide on-screen controls category on non touch screen devices
             if (!pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
-                PreferenceCategory category = findPreference("category_onscreen_controls");
-                if (category != null) {
-                    screen.removePreference(category);
-                }
-                category = findPreference("category_special_key_layout");
-                if (category != null) {
-                    screen.removePreference(category);
-                }
+                findPreference("open.overlay").setVisible(false);
+                findPreference("open.touch").setVisible(false);
             }
 
             // Hide remote desktop mouse mode on pre-Oreo (which doesn't have pointer capture)
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     getActivity().getPackageManager().hasSystemFeature("com.nvidia.feature.shield")) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_input_settings");
-                category.removePreference(findPreference("checkbox_absolute_mouse_mode"));
+                remove("checkbox_absolute_mouse_mode");
             }
 
             // Hide gamepad motion sensor option when running on OSes before Android 12.
             // Support for motion, LED, battery, and other extensions were introduced in S.
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_gamepad_settings");
-                category.removePreference(findPreference("checkbox_gamepad_motion_sensors"));
+                remove("checkbox_gamepad_motion_sensors");
             }
 
             // Hide gamepad motion sensor fallback option if the device has no gyro or accelerometer
             if (!pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER) &&
                     !activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE)) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_gamepad_settings");
-                category.removePreference(findPreference("checkbox_force_device_motion"));
-                category.removePreference(findPreference("checkbox_gamepad_motion_fallback"));
+                remove("checkbox_force_device_motion");
+                remove("checkbox_gamepad_motion_fallback");
             }
 
             // Hide USB driver options on devices without USB host support
             if (!pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_gamepad_settings");
-                category.removePreference(findPreference("checkbox_usb_bind_all"));
-                category.removePreference(findPreference("checkbox_usb_driver"));
+                remove("checkbox_usb_bind_all");
+                remove("checkbox_usb_driver");
             }
 
             // Remove PiP mode on devices pre-Oreo, where the feature is not available (some low RAM devices),
@@ -390,41 +698,21 @@ public class StreamSettings extends AppCompatActivity {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     !pm.hasSystemFeature("android.software.picture_in_picture") ||
                     pm.hasSystemFeature("com.amazon.software.fireos")) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_ui_settings");
-                category.removePreference(findPreference("checkbox_enable_pip"));
+                remove("checkbox_enable_pip");
             }
 
-            // Fire TV apps are not allowed to use WebViews or browsers, so hide the Help category
-            /*if (getActivity().getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_help");
-                screen.removePreference(category);
-            }*/
-            PreferenceCategory category_gamepad_settings =
-                    (PreferenceCategory) findPreference("category_gamepad_settings");
             // Remove the vibration options if the device can't vibrate
             if (!((Vibrator)getActivity().getSystemService(Context.VIBRATOR_SERVICE)).hasVibrator()) {
-                category_gamepad_settings.removePreference(findPreference("checkbox_vibrate_fallback"));
-                category_gamepad_settings.removePreference(findPreference("seekbar_vibrate_fallback_strength"));
-                // The entire OSC category may have already been removed by the touchscreen check above
-                PreferenceCategory category = findPreference("category_onscreen_controls");
-                if (category != null) {
-                    category.removePreference(findPreference("checkbox_vibrate_osc"));
-                }
-                category = findPreference("category_special_key_layout");
-                if (category != null) {
-                    category.removePreference(findPreference("checkbox_vibrate_keyboard"));
-                }
-                category = findPreference("category_gamepad_settings");
-                if (category != null) {
-                    category.removePreference(findPreference("checkbox_enable_device_rumble"));
-                }
+                remove("checkbox_vibrate_fallback");
+                remove("seekbar_vibrate_fallback_strength");
+                remove("checkbox_vibrate_osc");
+                remove("checkbox_vibrate_keyboard");
+                remove("checkbox_enable_device_rumble");
             }
             else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     !((Vibrator)getActivity().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) {
                 // Remove the vibration strength selector of the device doesn't have amplitude control
-                category_gamepad_settings.removePreference(findPreference("seekbar_vibrate_fallback_strength"));
+                remove("seekbar_vibrate_fallback_strength");
             }
 
             // Check custom resolution
@@ -602,6 +890,8 @@ public class StreamSettings extends AppCompatActivity {
                 addNativeResolutionEntries(width, height, false, false);
             }
 
+            arrangeResolutions(display);
+
             if (!PreferenceConfiguration.readPreferences(this.getActivity()).unlockFps) {
                 // We give some extra room in case the FPS is rounded down
                 if (maxSupportedFps < 118) {
@@ -632,9 +922,7 @@ public class StreamSettings extends AppCompatActivity {
             // Remove HDR preference for devices below Nougat
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
                 LimeLog.info("Excluding HDR toggle based on OS");
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_video_settings");
-                category.removePreference(findPreference("checkbox_enable_hdr"));
+                remove("checkbox_enable_hdr");
             }
             else {
                 Display.HdrCapabilities hdrCaps = display.getHdrCapabilities();
@@ -653,20 +941,21 @@ public class StreamSettings extends AppCompatActivity {
 
                 if (!foundHdr10) {
                     LimeLog.info("Excluding HDR toggle based on display capabilities");
-                    PreferenceCategory category =
-                            (PreferenceCategory) findPreference("category_video_settings");
-                    category.removePreference(findPreference("checkbox_enable_hdr"));
+                        remove("checkbox_enable_hdr");
                 }
                 else if (PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr()) {
                     LimeLog.info("Disabling HDR toggle on old broken SHIELD TV firmware");
-                    PreferenceCategory category =
-                            (PreferenceCategory) findPreference("category_video_settings");
-                    CheckBoxPreference hdrPref = (CheckBoxPreference) category.findPreference("checkbox_enable_hdr");
+                        TwoStatePreference hdrPref = findPreference("checkbox_enable_hdr");
                     hdrPref.setEnabled(false);
                     hdrPref.setChecked(false);
                     hdrPref.setSummary("Update the firmware on your NVIDIA SHIELD Android TV to enable HDR");
                 }
             }
+
+            appendPreferenceEntry(findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING), getString(R.string.set_enter_value), ENTER_VALUE);
+            appendPreferenceEntry(findPreference(PreferenceConfiguration.FPS_PREF_STRING), getString(R.string.set_enter_value), ENTER_VALUE);
+            ((SeekBarPreference) findPreference(PreferenceConfiguration.BITRATE_PREF_STRING)).typing =
+                    () -> openCustomValue(PreferenceConfiguration.CUSTOM_BITRATE_PREF_STRING);
 
             // Add a listener to the FPS and resolution preference
             // so the bitrate can be auto-adjusted
@@ -675,24 +964,9 @@ public class StreamSettings extends AppCompatActivity {
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
                     SharedPreferences prefs = getPrefs();
                     String valueStr = (String) newValue;
-
-                    // Detect if this value is the native resolution option
-                    CharSequence[] values = ((ListPreference)preference).getEntryValues();
-                    boolean isNativeRes = true;
-                    for (int i = 0; i < values.length; i++) {
-                        // Look for a match prior to the start of the native resolution entries
-                        if (valueStr.equals(values[i].toString()) && i < nativeResolutionStartIndex) {
-                            isNativeRes = false;
-                            break;
-                        }
-                    }
-
-                    // If this is native resolution, show the warning dialog
-                    if (isNativeRes) {
-                        Dialog.displayDialog(getActivity(),
-                                getResources().getString(R.string.title_native_res_dialog),
-                                getResources().getString(R.string.text_native_res_dialog),
-                                false);
+                    if (valueStr.equals(ENTER_VALUE)) {
+                        openCustomValue(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING);
+                        return false;
                     }
 
                     // Write the new bitrate value
@@ -707,14 +981,9 @@ public class StreamSettings extends AppCompatActivity {
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
                     SharedPreferences prefs = getPrefs();
                     String valueStr = (String) newValue;
-
-                    // If this is native frame rate, show the warning dialog
-                    CharSequence[] values = ((ListPreference)preference).getEntryValues();
-                    if (nativeFramerateShown && values[values.length - 1].toString().equals(newValue.toString())) {
-                        Dialog.displayDialog(getActivity(),
-                                getResources().getString(R.string.title_native_fps_dialog),
-                                getResources().getString(R.string.text_native_res_dialog),
-                                false);
+                    if (valueStr.equals(ENTER_VALUE)) {
+                        openCustomValue(PreferenceConfiguration.CUSTOM_REFRESH_RATE_PREF_STRING);
+                        return false;
                     }
 
                     // Write the new bitrate value
@@ -740,6 +1009,22 @@ public class StreamSettings extends AppCompatActivity {
             });
 
             Preference _pref;
+            _pref = findPreference("edit_screen_controls");
+            if (_pref != null) {
+                _pref.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireActivity(), OverlayEditorActivity.class));
+                    return true;
+                });
+            }
+
+            _pref = findPreference("arrange_quick_menu");
+            if (_pref != null) {
+                _pref.setOnPreferenceClickListener(preference -> {
+                    QuickMenuArranger.show(requireActivity(), null);
+                    return true;
+                });
+            }
+
             _pref = findPreference("import_keyboard_file");
             if (_pref != null) {
                 _pref.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
@@ -828,7 +1113,7 @@ public class StreamSettings extends AppCompatActivity {
                         if(!file.exists()){
                             file.mkdir();
                         }
-                        File file1= getJsonContent(requireActivity(),file);
+                        File file1= getLayoutFile(file);
                         if(file1==null){
                             Toast.makeText(requireActivity(),getString(R.string.pref_error_occurred),Toast.LENGTH_SHORT).show();
                             return false;
@@ -860,33 +1145,41 @@ public class StreamSettings extends AppCompatActivity {
 
             EditTextPreference bitrateEditPref = findPreference(PreferenceConfiguration.CUSTOM_BITRATE_PREF_STRING);
             if (bitrateEditPref != null) {
-                bitrateEditPref.setOnBindEditTextListener((EditText editText) -> {
-                    editText.setInputType(InputType.TYPE_NUMBER_FLAG_DECIMAL);
-                    editText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
-                });
-
                 bitrateEditPref.setOnPreferenceChangeListener((preference, newValue) -> {
                     String value = (String) newValue;
                     if (TextUtils.isEmpty(value)) {
                         Toast.makeText(getActivity(), getString(R.string.pref_enter_value_0_9999), Toast.LENGTH_SHORT).show();
                         return false;
                     }
-                    float bitrateValue = Float.parseFloat(value) * 1000;
-                    int bitrate = (int) bitrateValue;
-                    SharedPreferences prefs = getPrefs();
-                    prefs.edit().putInt(PreferenceConfiguration.BITRATE_PREF_STRING, bitrate).apply();
+                    int bitrate;
+                    try {
+                        bitrate = (int) (Float.parseFloat(value) * 1000);
+                    } catch (NumberFormatException e) {
+                        bitrate = 0;
+                    }
+                    if (bitrate <= 0) {
+                        Toast.makeText(getActivity(), getString(R.string.pref_enter_value_0_9999), Toast.LENGTH_SHORT).show();
+                        return false;
+                    }
+                    getPrefs().edit().putInt(PreferenceConfiguration.BITRATE_PREF_STRING, bitrate).apply();
                     Toast.makeText(getActivity(), getString(R.string.pref_set_success), Toast.LENGTH_SHORT).show();
+                    return true;
+                });
+            }
+
+            Preference presetPref = findPreference("device_preset_apply");
+            if (presetPref != null) {
+                presetPref.setOnPreferenceClickListener(preference -> {
+                    DevicePreset.apply(requireActivity());
+                    Toast.makeText(getActivity(), getString(R.string.device_preset_applied,
+                            DevicePreset.describe(requireActivity())), Toast.LENGTH_LONG).show();
+                    reloadSettings();
                     return true;
                 });
             }
 
             EditTextPreference resolutionEditPref = findPreference(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING);
             if (resolutionEditPref != null) {
-                resolutionEditPref.setOnBindEditTextListener((EditText editText) -> {
-                    editText.setInputType(InputType.TYPE_CLASS_TEXT);
-                    editText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(11)});
-                });
-
                 resolutionEditPref.setOnPreferenceChangeListener((preference, newValue) -> {
                     String value = (String) newValue;
                     if (TextUtils.isEmpty(value)) {
@@ -910,10 +1203,20 @@ public class StreamSettings extends AppCompatActivity {
                             return false;
                         }
 
-                        // Save the value and reload settings
-                        editAndReload(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING, value);
+                        // Nearly the shape of the panel: make it exact, so there are no thin bars
+                        int[] exact = DevicePreset.snapToPanel(getActivity(), width, height);
+                        String snapped = exact[0] + "x" + exact[1];
+                        if (!snapped.equals(value)) {
+                            Toast.makeText(getActivity(), getString(R.string.custom_resolution_snapped, snapped), Toast.LENGTH_LONG).show();
+                        }
 
-                        return true;
+                        // Use the value right away and reload settings
+                        getPrefs().edit().putString(PreferenceConfiguration.RESOLUTION_PREF_STRING, snapped).apply();
+                        resetBitrateToDefault(getPrefs(), snapped, null);
+                        editAndReload(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING, snapped);
+
+                        // The preference would store the text that was typed
+                        return snapped.equals(value);
                     } catch (NumberFormatException e) {
                         Toast.makeText(getActivity(), getString(R.string.pref_error_occurred), Toast.LENGTH_SHORT).show();
                         return false;
@@ -923,11 +1226,6 @@ public class StreamSettings extends AppCompatActivity {
 
             EditTextPreference customRefreshRatePref = findPreference(PreferenceConfiguration.CUSTOM_REFRESH_RATE_PREF_STRING);
             if (customRefreshRatePref != null) {
-                customRefreshRatePref.setOnBindEditTextListener((EditText editText) -> {
-                    editText.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-                    editText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});
-                });
-
                 customRefreshRatePref.setOnPreferenceChangeListener((preference, newValue) -> {
                     String value = (String) newValue;
                     if (TextUtils.isEmpty(value)) {
@@ -943,10 +1241,14 @@ public class StreamSettings extends AppCompatActivity {
                         }
                         
                         // Format to max 3 decimal places
-                        String formattedValue = String.format("%.3f", refreshRate);
+                        String formattedValue = String.format(Locale.ROOT, "%.3f", refreshRate);
                         // Remove trailing zeros
                         formattedValue = formattedValue.replaceAll("0+$", "").replaceAll("\\.$", "");
 
+                        // Use the value right away, written like the entry of the list
+                        String fps = refreshRate == Math.round(refreshRate) ? Integer.toString(Math.round(refreshRate)) : Float.toString(Float.parseFloat(formattedValue));
+                        getPrefs().edit().putString(PreferenceConfiguration.FPS_PREF_STRING, fps).apply();
+                        resetBitrateToDefault(getPrefs(), null, fps);
                         editAndReload(PreferenceConfiguration.CUSTOM_REFRESH_RATE_PREF_STRING, formattedValue);
 
                         return true;
@@ -1006,18 +1308,8 @@ public class StreamSettings extends AppCompatActivity {
                         Toast.makeText(getActivity(), getString(R.string.pref_empty_file), Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    String name = getPrefs().getString(KeyBoardControllerConfigurationLoader.OSC_PREFERENCE, KeyBoardControllerConfigurationLoader.OSC_PREFERENCE_VALUE);
-                    SharedPreferences.Editor prefEditor = requireActivity().getSharedPreferences(name, Activity.MODE_PRIVATE).edit();
-                    JSONObject object = new JSONObject(json);
-                    Iterator it = object.keys();
-                    prefEditor.clear();
-                    while (it.hasNext()) {
-                        String key = (String) it.next();// 获得key
-                        String value = object.getString(key);// 获得value
-                        prefEditor.putString(key, value);
-                    }
-                    prefEditor.apply();
-                    Toast.makeText(getActivity(), getString(R.string.pref_import_success), Toast.LENGTH_SHORT).show();
+                    String name = LayoutImport.importFile(requireActivity(), json);
+                    Toast.makeText(getActivity(), getString(R.string.set_layout_imported, name), Toast.LENGTH_SHORT).show();
                 } catch (Exception e) {
                     e.printStackTrace();
                     Toast.makeText(getActivity(), getString(R.string.pref_error_occurred) + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -1044,29 +1336,15 @@ public class StreamSettings extends AppCompatActivity {
             }
         }
 
-        @Override
-        public void onDisplayPreferenceDialog(@NonNull Preference preference) {
-            if (preference instanceof ConfirmDeleteOscPreference) {
-                DialogFragment dialogFragment = ConfirmDeleteOscPreference.DialogFragmentCompat.newInstance(preference.getKey());
-                dialogFragment.setTargetFragment(this, 0);
-                dialogFragment.show(getFragmentManager(), null);
-            } else if (preference instanceof ConfirmDeleteKeyboardPreference) {
-                DialogFragment dialogFragment = ConfirmDeleteKeyboardPreference.DialogFragmentCompat.newInstance(preference.getKey());
-                dialogFragment.setTargetFragment(this, 0);
-                dialogFragment.show(getFragmentManager(), null);
-            } else super.onDisplayPreferenceDialog(preference);
-        }
-
-        private File getJsonContent(Context context,File file){
-            String name = getPrefs().getString(KeyBoardControllerConfigurationLoader.OSC_PREFERENCE, KeyBoardControllerConfigurationLoader.OSC_PREFERENCE_VALUE);
-            SharedPreferences pref = context.getSharedPreferences(name, Activity.MODE_PRIVATE);
-            Map<String,?> map = pref.getAll();
-            File file1= new File(file,name+".json");
-            String jsonStr=new Gson().toJson(map);
-            if(!FileUriUtils.writerFileString(file1,jsonStr)){
+        /** The layout of the on-screen buttons in use as a file, or null. */
+        private File getLayoutFile(File folder) {
+            try {
+                String json = LayoutImport.export(requireActivity());
+                File file = new File(folder, "artemis_layout.json");
+                return FileUriUtils.writerFileString(file, json) ? file : null;
+            } catch (JSONException e) {
                 return null;
             }
-            return file1;
         }
 
         //获取所有设置项配置文件

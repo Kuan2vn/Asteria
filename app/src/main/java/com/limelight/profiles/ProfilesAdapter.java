@@ -3,6 +3,7 @@ package com.limelight.profiles;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,6 +16,9 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.limelight.look.Look;
+import com.limelight.look.LookDialog;
+import com.limelight.look.Page;
 import com.limelight.EditProfileActivity;
 import com.limelight.R;
 
@@ -34,7 +38,13 @@ public class ProfilesAdapter extends RecyclerView.Adapter<ProfilesAdapter.Profil
     @Override
     public ProfileViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(context).inflate(R.layout.row_profile, parent, false);
-        return new ProfileViewHolder(view);
+        ProfileViewHolder holder = new ProfileViewHolder(view);
+        Page.card(holder.card, true);
+        Page.icons(holder.editProfile, holder.deleteProfile);
+        holder.profileName.setTextColor(Look.now.text);
+        holder.profileTimestamp.setTextColor(Look.now.text2);
+        holder.profileActive.setButtonTintList(ColorStateList.valueOf(Look.now.accent));
+        return holder;
     }
 
     @Override
@@ -69,7 +79,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<ProfilesAdapter.Profil
         });
 
         holder.deleteProfile.setOnClickListener(v -> {
-            new AlertDialog.Builder(context)
+            new LookDialog(context)
                 .setTitle(R.string.profile_manager_delete_profile)
                 .setMessage(context.getString(R.string.profile_manager_confirm_profile_deleteion, profile.getName()))
                 .setPositiveButton(R.string.profile_manager_delete, (dialog, which) -> {
@@ -82,7 +92,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<ProfilesAdapter.Profil
         });
 
         // Also make the whole row clickable to edit
-        holder.itemView.setOnClickListener(v -> holder.editProfile.performClick());
+        holder.card.setOnClickListener(v -> holder.editProfile.performClick());
     }
 
     @Override
@@ -91,6 +101,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<ProfilesAdapter.Profil
     }
 
     static class ProfileViewHolder extends RecyclerView.ViewHolder {
+        final View card;
         TextView profileName;
         TextView profileTimestamp;
         RadioButton profileActive;
@@ -99,6 +110,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<ProfilesAdapter.Profil
 
         ProfileViewHolder(@NonNull View itemView) {
             super(itemView);
+            card = itemView.findViewById(R.id.profileCard);
             profileName = itemView.findViewById(R.id.profileName);
             profileTimestamp = itemView.findViewById(R.id.profileTimestamp);
             profileActive = itemView.findViewById(R.id.profileActive);

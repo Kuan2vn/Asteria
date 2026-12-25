@@ -46,7 +46,8 @@ import com.limelight.GameMenu;
 import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.StartExternalDisplayControlReceiver;
-import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
+import com.limelight.StreamControls;
+import com.limelight.overlay.OverlayManager;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.ExternalControllerView;
 
@@ -54,7 +55,12 @@ import com.limelight.ui.ExternalControllerView;
  * A standalone Activity providing a full-screen touchpad controller for the secondary display.
  * It creates its own UI programmatically and hosts the GameMenu for in-game options.
  */
-public class ExternalDisplayControlActivity extends AppCompatActivity implements View.OnKeyListener, KeyBoardLayoutController.ViewCallbacks {
+public class ExternalDisplayControlActivity extends AppCompatActivity implements View.OnKeyListener, com.limelight.look.Look.OnStream {
+    @Override
+    public android.view.SurfaceView streamPicture() {
+        return null;
+    }
+
 
     public static String EXTRA_LAUNCH_INTENT = "launchIntent";
 
@@ -65,7 +71,7 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
 
     private ExternalControllerView rootLayout;
     private ImageButton zoomButton;
-    private KeyBoardLayoutController keyBoardLayoutController;
+    private StreamControls controls;
 
     private boolean isKeyboardVisible = false;
 
@@ -96,10 +102,9 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         }
     }
 
-    public static void toggleFullKeyboard() {
-        if (instance != null) {
-            instance._toggleFullKeyboard();
-        }
+    /** Null until the stream has started. */
+    public static OverlayManager getControls() {
+        return instance == null || instance.controls == null ? null : instance.controls.overlay;
     }
 
     public static void toggleGameMenu() {
@@ -109,6 +114,11 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
     }
 
     // --- Activity Lifecycle ---
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiHelper.withLanguage(base));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -170,7 +180,7 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
             WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (v, insets) -> {
                 boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
-                updateKeyboardVisibility(imeVisible || (keyBoardLayoutController != null && keyBoardLayoutController.isKeyboardVisible()));
+                updateKeyboardVisibility(imeVisible || areControlsShown());
                 return androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets);
             });
         }
@@ -214,12 +224,12 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (controls != null) controls.overlay.destroy();
         instance = null;
     }
 
-    @Override
-    public void onKeyboardControllerVisibilityChange(boolean visible) {
-        updateKeyboardVisibility(visible);
+    private boolean areControlsShown() {
+        return controls != null && controls.overlay.shown() != 0;
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -287,8 +297,11 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
 
     @Override
     public void onBackPressed() {
-        if (Game.instance != null && Game.instance.isKeyboardLayoutVisible()) {
-            toggleFullKeyboard();
+        if (controls != null && controls.overlay.onBackPressed()) {
+            return;
+        }
+        if (controls != null && controls.overlay.isShown(OverlayManager.KEYBOARD)) {
+            controls.overlay.show(OverlayManager.KEYBOARD, false);
         } else if (gameMenu != null && !gameMenu.isMenuOpen() && Game.instance != null)
             Game.instance.onBackPressed();
         else {
@@ -440,6 +453,14 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         bottomRightButton.setFocusable(false);
         bottomRightButton.addView(createImageButton(R.drawable.ic_fullscreen_keyboard, v -> _toggleFullKeyboard()));
         rootLayout.addView(bottomRightButton);
+
+        controls = new StreamControls(this, rootLayout, prefConfig) {
+            @Override
+            public void onControlsChanged() {
+                // The screen must not dim while something on it is in use
+                updateKeyboardVisibility(areControlsShown());
+            }
+        };
     }
 
     /**
@@ -451,22 +472,8 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         inputManager.toggleSoftInput(0, 0);
     }
 
-    private void initFullKeyboard(PreferenceConfiguration prefConfig) {
-        keyBoardLayoutController = new KeyBoardLayoutController(rootLayout, this, prefConfig);
-        keyBoardLayoutController.setViewCallbacks(this);
-        keyBoardLayoutController.refreshLayout();
-        keyBoardLayoutController.show();
-    }
-
-    /**
-     * Toggles the visibility of the full screen keyboard
-     */
     private void _toggleFullKeyboard() {
-        if (keyBoardLayoutController == null) {
-            initFullKeyboard(prefConfig);
-            return;
-        }
-        keyBoardLayoutController.toggleVisibility();
+        if (Game.instance != null) Game.instance.toggleFullKeyboard();
     }
 
     public void toggleZoomMode(boolean callGame) {

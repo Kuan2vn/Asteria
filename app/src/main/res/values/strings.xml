@@ -39,12 +39,12 @@
 
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Testing Network Connection</string>
-    <string name="nettest_text_waiting">Artemis is testing your network connection to determine if any required ports are blocked.\n\nThis may take a few seconds…</string>
+    <string name="nettest_text_waiting">Asteria is testing your network connection to determine if any required ports are blocked.\n\nThis may take a few seconds…</string>
     <string name="nettest_title_done">Network Test Complete</string>
-    <string name="nettest_text_success">Your network does not appear to be blocking Artemis. If you still have trouble connecting, check your PC\'s firewall settings.\n\nIf you are trying to stream over the Internet, install the Artemis Internet Hosting Tool on your PC and run the included Internet Streaming Tester to check your PC\'s Internet connection.</string>
-    <string name="nettest_text_inconclusive">The network test could not be performed because none of Artemis\'s connection testing servers were reachable. Check your Internet connection or try again later.</string>
-    <string name="nettest_text_failure">Your device\'s current network connection seems to be blocking Artemis. Streaming over the Internet may not work while connected to this network.\n\nThe following network ports were blocked:\n</string>
-    <string name="nettest_text_blocked">Your device\'s current network connection is blocking Artemis. Streaming over the Internet may not work while connected to this network.</string>
+    <string name="nettest_text_success">Your network does not appear to be blocking Asteria. If you still have trouble connecting, check your PC\'s firewall settings.\n\nIf you are trying to stream over the Internet, install the Asteria Internet Hosting Tool on your PC and run the included Internet Streaming Tester to check your PC\'s Internet connection.</string>
+    <string name="nettest_text_inconclusive">The network test could not be performed because none of Asteria\'s connection testing servers were reachable. Check your Internet connection or try again later.</string>
+    <string name="nettest_text_failure">Your device\'s current network connection seems to be blocking Asteria. Streaming over the Internet may not work while connected to this network.\n\nThe following network ports were blocked:\n</string>
+    <string name="nettest_text_blocked">Your device\'s current network connection is blocking Asteria. Streaming over the Internet may not work while connected to this network.</string>
 
     <!-- Pair messages -->
     <string name="pairing">Pairing…</string>
@@ -87,7 +87,7 @@
 	    Using remote desktop software can also cause this error. Try rebooting your machine or reinstalling GFE.
     </string>
     <string name="title_decoding_error">Video Decoder Crashed</string>
-    <string name="message_decoding_error">Artemis has crashed due to an incompatibility with this device\'s video decoder. Try adjusting the streaming settings if the crashes continue.</string>
+    <string name="message_decoding_error">Asteria has crashed due to an incompatibility with this device\'s video decoder. Try adjusting the streaming settings if the crashes continue.</string>
     <string name="title_decoding_reset">Video Settings Reset</string>
     <string name="message_decoding_reset">Your device\'s video decoder continues to crash at your selected streaming settings. Your streaming settings have been reset to default.</string>
     <string name="error_usb_prohibited">USB access is prohibited by your device administrator. Check your Knox or MDM settings.</string>
@@ -233,7 +233,7 @@
     <string name="title_checkbox_xb1_driver">Xbox 360/One/NintendoPro USB gamepad driver</string>
     <string name="summary_checkbox_xb1_driver">Enables a built-in USB driver for devices without native Xbox/Nintendo Pro controller support</string>
     <string name="title_checkbox_usb_bind_all">Override native Xbox gamepad support</string>
-    <string name="summary_checkbox_usb_bind_all">Use Artemis\'s USB driver for all supported gamepads, even if native Xbox/Nintendo Pro controller support is present</string>
+    <string name="summary_checkbox_usb_bind_all">Use Asteria\'s USB driver for all supported gamepads, even if native Xbox/Nintendo Pro controller support is present</string>
     <string name="title_checkbox_mouse_emulation">Mouse emulation via gamepad</string>
     <string name="summary_checkbox_mouse_emulation">Long-press the Start button to toggle between gamepad and mouse mode</string>
     <string name="title_checkbox_remember_mouse_mode">Remember mouse mode</string>
@@ -259,12 +259,12 @@
     <string name="summary_checkbox_mouse_nav_buttons">Enabling this option may break right clicking on some buggy devices</string>
 
     <string name="category_on_screen_controls_settings">On-screen Controls Settings</string>
-    <string name="title_checkbox_show_onscreen_controls">Show on-screen controls</string>
+    <string name="title_checkbox_show_onscreen_controls">Show the gamepad at the start</string>
     <string name="summary_checkbox_show_onscreen_controls">Show virtual controller overlay on touchscreen</string>
-    <string name="title_hide_osc_when_has_gamepad">Hide OSC when using Controller</string>
+    <string name="title_hide_osc_when_has_gamepad">Hide when a real gamepad is connected</string>
     <string name="summary_hide_osc_when_has_gamepad">Hide OSC when a physical controller is connected</string>
     <string name="title_checkbox_vibrate_osc">Enable vibration</string>
-    <string name="summary_checkbox_vibrate_osc">Vibrates your device to emulate rumble for the on-screen controls</string>
+    <string name="summary_checkbox_vibrate_osc">This device vibrates when the game asks for it and there is no real gamepad.</string>
     <string name="title_only_l3r3">Only show L3 and R3</string>
     <string name="summary_only_l3r3">Hide all virtual buttons except L3 and R3</string>
     <string name="title_show_guide_button">Show Guide Button</string>
@@ -276,14 +276,14 @@
     <string name="toast_reset_osc_success">On-screen controls reset to default</string>
     <string name="title_osc_opacity">Change opacity of on-screen controls</string>
     <string name="summary_osc_opacity">Make the on-screen controls more/less transparent</string>
-    <string name="dialog_title_osc_opacity">Change opacity</string>
+    <string name="dialog_title_osc_opacity">Button opacity</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">UI Settings</string>
     <string name="title_checkbox_enable_pip">Enable Picture-in-Picture observer mode</string>
     <string name="summary_checkbox_enable_pip">Allows the stream to be viewed (but not controlled) while multitasking</string>
     <string name="title_language_list">Language</string>
-    <string name="summary_language_list">Language to use for Artemis</string>
+    <string name="summary_language_list">Language to use for Asteria</string>
     <string name="title_checkbox_small_icon_mode">Use small box art</string>
     <string name="summary_checkbox_small_icon_mode">Smaller box art in the app grid allows more apps to be visible on screen</string>
 
@@ -296,7 +296,7 @@
     <string name="category_advanced_settings">Advanced Settings</string>
     <string name="title_unlock_fps">Unlock all possible frame rates</string>
     <string name="summary_unlock_fps">Streaming at 90 or 120 FPS may reduce latency on high-end devices but can cause lag or instability on devices that can\'t support it</string>
-    <string name="title_checkbox_reduce_refresh_rate">Allow refresh rate reduction</string>
+    <string name="title_checkbox_reduce_refresh_rate">Lower the refresh rate to save battery</string>
     <string name="summary_checkbox_reduce_refresh_rate">Lower display refresh rates can save power at the expense of some additional video latency</string>
     <string name="title_checkbox_disable_warnings">Disable warning messages</string>
     <string name="summary_checkbox_disable_warnings">Disable on-screen connection warning messages while streaming</string>
@@ -310,8 +310,8 @@
     <string name="summary_full_range">This will cause loss of detail in light and dark areas if your device doesn\'t properly display full range video content.</string>
     <string name="title_prevent_packet_loss">Prevent Packet Loss</string>
     <string name="summary_prevent_packet_loss">For devices that have packet loss for unknown reasons, you can try to enable this option.</string>
-    <string name="title_enable_perf_overlay">Show performance stats while streaming</string>
-    <string name="summary_enable_perf_overlay">Display real-time stream performance information while streaming</string>
+    <string name="title_enable_perf_overlay">Statistics (FPS, latency)</string>
+    <string name="summary_enable_perf_overlay">Shows live numbers on the picture while streaming.</string>
     <string name="title_enable_post_stream_toast">Show latency message after streaming</string>
     <string name="summary_enable_post_stream_toast">Display a latency information message after the stream ends</string>
 
@@ -362,8 +362,8 @@
     <string name="pacing_smoothness">Prefer smoothest video (may significantly increase latency)</string>
 
 
-    <string name="keyboard_service_label">Artemis Physical keyboard</string>
-    <string name="accessibility_description_text">Only used when physical keyboard shortcut were intercepted by system. In some systems, several keyboard shortcut are defind and used by the Android system, causing them not being able to be passed through to the host PC. Artemis will not look through your input, nor collecting your password, credit card number or any other private information.</string>
+    <string name="keyboard_service_label">Asteria Physical keyboard</string>
+    <string name="accessibility_description_text">Only used when physical keyboard shortcut were intercepted by system. In some systems, several keyboard shortcut are defind and used by the Android system, causing them not being able to be passed through to the host PC. Asteria will not look through your input, nor collecting your password, credit card number or any other private information.</string>
 
 
     <!-- In Game menu -->
@@ -427,10 +427,10 @@
     <string name="summary_import_keyboard_layout">This will overwrite the current layout.</string>
     <string name="summary_export_keyboard_layout">Export the current keyboard layout</string>
     <string name="title_manual_enter_bitrate">Custom bitrate</string>
-    <string name="summary_manual_enter_bitrate">Enter bitrate manually.\nCan exceed the maximum range of the seekbar.</string>
+    <string name="summary_manual_enter_bitrate">In Mbps. Can go above the slider.</string>
     <string name="dialog_manual_enter_bitrate">Enter bitrate in Mbps. Round to 0.5.</string>
     <string name="title_custom_refresh_rate">Custom refresh rate</string>
-    <string name="summary_custom_refresh_rate">Enter refresh rate manually. Only supports Apollo.</string>
+    <string name="summary_custom_refresh_rate">Decimals such as 59.94 work too. Needs Apollo.</string>
     <string name="dialog_custom_refresh_rate">Enter refresh rate in Hz. Can be fractional.</string>
     <string name="title_render_mode">Render Mode</string>
     <string name="title_render_mode_convergence_title">3D Convergence</string>
@@ -439,47 +439,45 @@
     <string name="title_render_mode_balance_shift_description">Reference: 50 - Both eyes share 50% depth far/pop depth effect / 0: Left (100% Pop) - Right (100% Far) /  100 - Left Far - Right Pop // 100 or 0 provide best sharpness as one pixel always exist unshifted on the other eye </string>
     <string name="title_render_mode_strength_title">3D Effect Strength</string>
     <string name="title_render_mode_strength_description">Reference: 50 - Higher more effect, but maybe strain on eyes and unnatural. Lower, easier on eyes and smoother expierence.</string>
-    <string name="title_touchscreen_mode">Touchscreen Mode</string>
+    <string name="title_touchscreen_mode">Touch mode</string>
     <string name="summary_render_mode">Default 2D or SBS 3D. 3D will simply double your width and add the effect automatically, no setup required. AI 2D to 3D conversion </string>
     <string name="summary_touchscreen_mode">Select between MultiTouch/SingleTouch/Trackpad/Disabled mode.\nPen/Stylus are still usable when Disabled is selected.\nForced to Track Pad(Natural) mode when useing external display.</string>
     <string name="title_checkbox_mouse_local_cursor">Use local mouse cursor</string>
     <string name="summary_checkbox_mouse_local_cursor">Default external physical mouse cursor will be captured, this option can display Android system cursor</string>
-    <string name="title_checkbox_multi_touch_gestures">Enable multi-touch gestures</string>
-    <string name="summary_checkbox_multi_touch_gestures">Enable 3 finger tap for keyboard, 4 finger tap for full keyboard, 5 finger tap for quick menu when using multi-touch mode.</string>
     <string name="title_checkbox_onscreen_style_official">Official Virtual Gamepad Skin</string>
     <string name="summary_checkbox_onscreen_style_official">If you still like the old style of official virtual gamepad buttons, you can select this option.\nButton shapes can be square if you selected the bottom virtual button [Normal buttons are square buttons]</string>
-    <string name="title_checkbox_enable_perf_overlay_lite">Enable Lite mode</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">Display simplified performance information: Network Speed / Latency / Decode / Packet Loss Rate / FPS</string>
-    <string name="title_checkbox_enable_perf_logging">Enable Performance Logging</string>
-    <string name="summary_checkbox_enable_perf_logging">"Stores performance data per configuration. (Offline only) "</string>
-    <string name="title_checkbox_enable_perf_overlay_lite_dialog">Lite mode click to pop up quick options</string>
+    <string name="title_checkbox_enable_perf_overlay_lite">One-line style</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">Network speed, latency, decoding, packet loss and FPS.</string>
+    <string name="title_checkbox_enable_perf_logging">Record statistics of every stream</string>
+    <string name="summary_checkbox_enable_perf_logging">Kept on this device only. Turning this off deletes them.</string>
+    <string name="title_checkbox_enable_perf_overlay_lite_dialog">Tap the line to open the quick menu</string>
     <string name="summary_checkbox_enable_perf_overlay_lite_dialog">Replace the back button logic, pop up the game quick menu.</string>
     <string name="title_show_overlay_zoom_toggle_button">Show overlay zoom toggle button</string>
     <string name="summary_show_overlay_zoom_toggle_button">Displays a draggable button at the top of the screen to toggle pan/zoom mode.</string>
     <string name="title_virtual_trackpad_settings">Virtual Trackpad Settings</string>
-    <string name="title_quit_dialog">Back Menu</string>
+    <string name="title_quit_dialog">Back button opens the quick menu</string>
     <string name="summary_quit_dialog">When enabled, clicking the physical back button on the streaming interface will show related options!\nSoft keyboard, performance information, touch mode switching, send special keys</string>
-    <string name="title_floating_button">Floating Button</string>
-    <string name="summary_floating_button">Enable floating button</string>
-    <string name="dialog_custom_resolution">Set the resolution and exit the settings page to take effect!</string>
-    <string name="summary_custom_resolution">Add a custom resolution, separated by x, strange resolutions may not work.\nFor example: 1920x1080\nIf it is a non-native resolution, it may not fill the notch area by default. If the aspect ratio is the same, you can manually set to stretch the screen to fill the full screen</string>
-    <string name="title_custom_resolution">Custom Resolution</string>
+    <string name="title_floating_button">Add a floating button</string>
+    <string name="summary_floating_button">Opens the quick menu from the screen.</string>
+    <string name="dialog_custom_resolution">Own resolution</string>
+    <string name="summary_custom_resolution">Width x height, for example 1920x1080. Values close to the shape of the screen are made exact.</string>
+    <string name="title_custom_resolution">Enter a resolution</string>
     <string name="title_auto_orientation">Auto Orientation</string>
     <string name="summary_auto_orientation">The streaming screen will be displayed according to the device\'s orientation when the stream begins.</string>
     <string name="title_import_special_button">Import Custom Keys</string>
     <string name="summary_import_special_button">Available in Back Menu and special keys.\nNote: Importing will overwrite current configuration, please backup accordingly.</string>
     <string name="summary_share_performance_logs">Share your performance with friends or the community</string>
     <string name="title_share_performance_logs_button">Share Performance Logs</string>
-    <string name="title_software_update">Software Update</string>
-    <string name="summary_software_update">Artemis Nior Version by ClassicOldSong - Visit GitHub Releases to get latest version</string>
+    <string name="title_software_update">Original Artemis page</string>
+    <string name="summary_software_update">ClassicOldSong\'s source code and releases. The app there is a separate one and does not update this build.</string>
     <string name="title_follow_update">Follow Update</string>
     <string name="summary_follow_update">Follow updates of Artemis with Obtainium</string>
     <string name="title_special_key_layout">Special Key Layout</string>
-    <string name="title_show_virtual_key">Display virtual keys on screen</string>
-    <string name="summary_show_virtual_key">Display a layer of virtual special keys on the touchscreen.\nKey opacity is shared with the virtual gamepad above.</string>
+    <string name="title_show_virtual_key">Show the shortcuts at the start</string>
+    <string name="summary_show_virtual_key">The keys and macros of your layout. Can be switched any time in the quick menu.</string>
     <string name="title_default_layout_scheme">Default layout profile</string>
     <string name="summary_default_layout_scheme">Each layout profile is initially the same (generated based on the keyboards.json file), you can delete and adjust it yourself</string>
-    <string name="summary_vibrate_keyboard">When you click the screen button, it will trigger the phone motor vibration. This option can also be used for virtual gamepad buttons.</string>
+    <string name="summary_vibrate_keyboard">For buttons and the on-screen keyboard.</string>
     <string name="title_square_buttons">Normal buttons are square buttons</string>
     <string name="summary_square_buttons">Virtual button shapes are square buttons, by default they are round.</string>
     <string name="title_reset_keyboard_layout">Reset virtual keyboard layout</string>
@@ -522,7 +520,7 @@
     <string name="title_touchpad_sensitivity_y">Touchpad Sensitivity Y Axis</string>
     <string name="summary_touchpad_sensitivity_y">For mouse touchpad mode and virtual special button touchpad control;\nBoth share a sensitivity value, but the sensitivity performance may be different.\nDoes anyone use both together?</string>
     <string name="title_device_rumble">Force vibration on device</string>
-    <string name="summary_device_rumble">If you are not satisfied with the vibration of the connected gamepad, you can enable this option.\nInvalid for forced use of Artemis\'s built-in USB driver</string>
+    <string name="summary_device_rumble">If you are not satisfied with the vibration of the connected gamepad, you can enable this option.\nInvalid for forced use of Asteria\'s built-in USB driver</string>
     <string name="title_clear_default_special_button">Disable default Special Keys</string>
     <string name="summary_clear_default_special_button">If you feel the built-in commands in the Back Menu are useless, you can disable them and use your imported ones.</string>
     <string name="title_trackpad_sensitivity_x">Trackpad Sensitivity X</string>
@@ -560,16 +558,16 @@
     <string name="summary_checkbox_gamepad_enable_battery_report">Report gamepad battery status when possible.\nDisable this option might help if you experience stutter with touch screen/touch pad/stylus/mouse input occasionally.</string>
     <string name="title_checkbox_enforce_display_mode">Enforce Display Mode</string>
     <string name="summary_checkbox_enforce_display_mode">Force surface to use the optimal display mode.\nRequired by some systems (such as ColorOS) to set refresh rate/resolution properly.\nDo not enable on ChromeCast 4K as it might lead to bugs.</string>
-    <string name="title_checkbox_ultra_low_latency">Ultra Low Latency (experimental)</string>
-    <string name="summary_checkbox_ultra_low_latency">Only effective for SD8Gen2/8(s)Gen3/8Elite and MTK devices.</string>
+    <string name="title_checkbox_ultra_low_latency">Fast decoding (Snapdragon / MediaTek)</string>
+    <string name="summary_checkbox_ultra_low_latency">Uses the decoder switches of Snapdragon 8 Gen 2 and newer, and of MediaTek. Turn off if the picture stutters or flickers.</string>
    	<string name="title_checkbox_forceTightThresholds">Tight Vsync (Experimental)</string>
     <string name="summary_checkbox_forceTightThresholds">Tighter VSYNC thresholds for lower latency; may increase drops.</string>
     <string name="title_checkbox_use_virtual_display">Use Virtual Display</string>
     <string name="summary_checkbox_use_virtual_display">Use Virtual Display by default.\nVirtual Display can automatically match your client side resolution and frame rate settings, giving you a seamless streaming experience.\nRequires Apollo as host streaming software.</string>
     <string name="title_checkbox_resume_without_confirm">Quick Resume</string>
     <string name="summary_checkbox_resume_without_confirm">Do not show resume menu when clicking resume button, resume the app immediately.</string>
-    <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Sticky modifier keys</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Use sticky modifier keys on virtual full keyboard and custom onscreen keyboard.</string>
+    <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Hold Shift, Ctrl and Alt after a tap</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">A tap holds it for the next key, a longer press locks it. Type Alt+Tab with one finger.</string>
     <string name="virtual_keyboard_hide">Hide\nKBD</string>
     <string name="mouse_mode_multi_touch">Multi touch</string>
     <string name="render_mode_2d">Default 2D</string>
@@ -698,7 +696,7 @@
     <string name="summary_enable_commit_text">Forward multi-character text from soft keyboards (gesture typing, predictions, voice dictation). May break games that rely on key-by-key input.</string>
     <string name="title_checkbox_remember_zoom_pan">Remember Zoom&amp;Pan</string>
     <string name="summary_checkbox_remember_zoom_pan">Save changes to zoom and pan position between sessions</string>
-    <string name="title_checkbox_enable_perf_overlay_bottom">Move overlay to bottom</string>
+    <string name="title_checkbox_enable_perf_overlay_bottom">Place at the bottom edge</string>
     <string name="summary_checkbox_enable_perf_overlay_bottom">Useful when Display in Top Center and Lite mode are enabled during non-native resolution streaming.</string>
     <string name="title_edit_profile">Edit Profile</string>
     <string name="profile_manager_new_profile">New Profile</string>
@@ -743,4 +741,99 @@
 
     <string name="title_checkbox_full_screen">Enable Full Screen</string>
     <string name="summary_checkbox_full_screen">Hide system bars with immersive mode</string>
+    <string name="title_device_preset">Best settings for this device</string>
+    <string name="summary_device_preset">%1$s</string>
+    <string name="device_preset_applied">Tuned for %1$s</string>
+    <string name="resolution_prefix_panel_ratio">Same shape as the screen</string>
+    <string name="custom_resolution_snapped">Adjusted to %1$s to match the shape of the screen</string>
+    <string name="title_follow_window">Follow the window shape</string>
+    <string name="summary_follow_window">When a floating window is resized, reconnect so that the virtual display gets the same shape. The picture stops for a few seconds each time.</string>
+    <string name="game_menu_aspect">Aspect Ratio</string>
+    <string name="aspect_match_window">Match screen / window</string>
+    <string name="aspect_custom">Custom…</string>
+    <string name="aspect_invalid">Enter something like 21:9, 2.35 or 2560x1600</string>
+    <string name="aspect_scale_fit">Display: fit, keep ratio</string>
+    <string name="aspect_scale_fill">Display: fill, crop edges</string>
+    <string name="aspect_scale_stretch">Display: stretch</string>
+    <string name="reframe_in_progress">Changing the virtual display to %1$dx%2$d…</string>
+    <string name="perf_display_rate">Screen refresh rate: %1$d Hz (requested %2$d)</string>
+    <string name="set_back">Back</string>
+    <string name="set_search">Search settings</string>
+    <string name="set_no_result">No setting matches \"%1$s\"</string>
+    <string name="set_title">Settings</string>
+    <string name="set_page_video">Latency, codec and HDR</string>
+    <string name="set_page_video_summary">Frame pacing, fast decoding, color, network</string>
+    <string name="set_page_screen">Window and display</string>
+    <string name="set_page_screen_summary">Floating window, rotation, zoom, virtual display, 3D glasses</string>
+    <string name="set_page_pad">Gamepad</string>
+    <string name="set_page_pad_summary">Buttons, rumble, motion sensors, compatibility</string>
+    <string name="set_page_overlay">On-screen buttons and keyboard</string>
+    <string name="set_page_overlay_summary">Gamepad, shortcuts and macros, keyboard, touchpad</string>
+    <string name="set_page_about">Game list and help</string>
+    <string name="set_page_about_summary">Icons, recorded statistics, debug info</string>
+    <string name="set_cat_pad_mouse">Gamepad as mouse</string>
+    <string name="resolution_lines">%1$dp  (%2$s)</string>
+    <string name="resolution_panel">Native  (%1$s)</string>
+    <string name="resolution_recommended">%1$s  ·  recommended</string>
+    <string name="resolution_16_9">16:9  %1$s  (%2$s)</string>
+    <string name="resolution_current">In use  (%1$s)</string>
+    <string name="device_preset_in_use">%1$s\nIn use</string>
+    <string name="device_preset_tap">%1$s\nYour settings differ. Tap to apply.</string>
+    <string name="set_summary_seekbar_metered_bitrate_kbps">High bitrates consume more data, lower bitrates improve smoothness in metered networks.\nSet 0 for ¼ of the above bitrate settings.</string>
+    <string name="set_title_custom_refresh_rate">Enter a frame rate</string>
+    <string name="set_title_edit_diy_bitrate">Enter a bitrate</string>
+    <string name="set_title_checkbox_vibrate_osc">Rumble with the game</string>
+    <string name="set_summary_seekbar_osc_opacity">For the virtual gamepad and the special keys.</string>
+    <string name="set_title_checkbox_vibrate_keyboard">Vibrate on every press</string>
+    <string name="set_cat_main_picture">Picture</string>
+    <string name="set_cat_main_stream">While streaming</string>
+    <string name="set_cat_main_control">Controls</string>
+    <string name="set_cat_main_app">Sound and app</string>
+    <string name="set_page_menu">Quick menu and messages</string>
+    <string name="set_page_menu_summary">Back button, floating button, quick keys, warnings</string>
+    <string name="set_page_touch">Touch screen</string>
+    <string name="set_page_touch_summary">Touch mode, gestures, sensitivity</string>
+    <string name="set_page_mouse">Mouse and physical keyboard</string>
+    <string name="set_page_mouse_summary">Pointer, trackpad, key mapping</string>
+    <string name="set_page_sound">Sound and clipboard</string>
+    <string name="set_page_sound_summary">Surround sound, play on PC, copy and paste</string>
+    <string name="set_page_custom">Custom values</string>
+    <string name="set_cat_video_speed">Smoothness and latency</string>
+    <string name="set_cat_video_color">Codec and color</string>
+    <string name="set_cat_video_network">Network</string>
+    <string name="set_cat_screen_window">Floating window</string>
+    <string name="set_cat_screen_full">Full screen and rotation</string>
+    <string name="set_cat_screen_zoom">Zoom</string>
+    <string name="set_cat_screen_virtual">Virtual display on the PC</string>
+    <string name="set_cat_screen_external">External display and 3D glasses</string>
+    <string name="set_cat_menu_quick">Quick menu</string>
+    <string name="set_cat_menu_keys">Quick keys in the menu</string>
+    <string name="set_cat_menu_notice">Messages</string>
+    <string name="set_cat_touch_mode">Touch mode</string>
+    <string name="set_cat_touch_multi">For multi touch only</string>
+    <string name="set_cat_touch_trackpad">For the trackpad modes only</string>
+    <string name="set_cat_overlay_pad">Buttons on the screen</string>
+    <string name="set_cat_overlay_keys">Special keys</string>
+    <string name="set_cat_overlay_keyboard">How keys feel</string>
+    <string name="set_cat_overlay_common">For all on-screen buttons</string>
+    <string name="set_cat_pad_buttons">Buttons and sticks</string>
+    <string name="set_cat_pad_rumble">Rumble</string>
+    <string name="set_cat_pad_motion">Motion sensors</string>
+    <string name="set_cat_pad_compat">Compatibility</string>
+    <string name="set_cat_mouse_mouse">Mouse</string>
+    <string name="set_cat_mouse_trackpad">Trackpad of the physical keyboard</string>
+    <string name="set_cat_mouse_keyboard">Keyboard</string>
+    <string name="set_cat_sound_audio">Sound</string>
+    <string name="set_cat_sound_clipboard">Clipboard</string>
+    <string name="set_cat_sound_gfe">PCs with the old GeForce Experience</string>
+    <string name="set_cat_about_apps">Game list</string>
+    <string name="set_cat_about_stats">Performance statistics</string>
+    <string name="set_cat_about_help">Help</string>
+    <string name="set_cat_custom_values">Custom values</string>
+    <string name="set_enter_value">Enter a value…</string>
+    <string name="set_in_use">In use: %1$s</string>
+    <string name="set_overlay_state">At the start: gamepad %1$s  ·  shortcuts %2$s</string>
+    <string name="set_on">shown</string>
+    <string name="set_off">hidden</string>
+    <string name="set_search_section">%1$s  ›  %2$s</string>
 </resources>

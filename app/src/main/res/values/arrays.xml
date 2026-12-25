@@ -120,20 +120,20 @@
     </string-array>
 
     <string-array name="video_frame_pacing_names">
-        <item>@string/pacing_warp2</item>
-        <item>@string/pacing_warp</item>
         <item>@string/pacing_latency</item>
         <item>@string/pacing_balanced</item>
         <item>@string/pacing_balanced_alt</item>
         <item>@string/pacing_smoothness</item>
+        <item>@string/pacing_warp</item>
+        <item>@string/pacing_warp2</item>
     </string-array>
     <string-array name="video_frame_pacing_values" translatable="false">
-        <item>warp2</item>
-        <item>warp</item>
         <item>latency</item>
         <item>balanced</item>
         <item>cap-fps</item>
         <item>smoothness</item>
+        <item>warp</item>
+        <item>warp2</item>
     </string-array>
 
     <string-array name="analog_scrolling_names">
@@ -148,20 +148,6 @@
     </string-array>
 
 
-    <string-array name="keyboard_axi_names">
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-        <item>@string/keyboard_layout_set_1</item>
-    </string-array>
-    <string-array name="keyboard_axi_values" translatable="false">
-        <item>OSC_Keyboard</item>
-        <item>OSC_Keyboard_2</item>
-        <item>OSC_Keyboard_3</item>
-        <item>OSC_Keyboard_4</item>
-        <item>OSC_Keyboard_5</item>
-    </string-array>
     <string-array name="render_mode_names">
         <item>@string/render_mode_2d</item>
         <item>@string/render_mode_3d_sbs</item>
@@ -189,15 +175,19 @@
         <item>5</item>
     </string-array>
 
-    <string-array name="onscreen_keyboard_align_modes">
-        <item>@string/align_left</item>
-        <item>@string/align_center</item>
-        <item>@string/align_right</item>
-    </string-array>
-    <string-array name="onscreen_keyboard_align_values" translatable="false">
-        <item>left</item>
-        <item>center</item>
-        <item>right</item>
-    </string-array>
 
+    <string-array name="tap_action_names" translatable="false">
+        <item>@string/tap_menu</item>
+        <item>@string/tap_middle</item>
+        <item>@string/tap_keyboard</item>
+        <item>@string/tap_full_keyboard</item>
+        <item>@string/tap_none</item>
+    </string-array>
+    <string-array name="tap_action_values" translatable="false">
+        <item>menu</item>
+        <item>middle</item>
+        <item>keyboard</item>
+        <item>full_keyboard</item>
+        <item>none</item>
+    </string-array>
 </resources>

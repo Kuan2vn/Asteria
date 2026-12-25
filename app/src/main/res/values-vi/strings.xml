@@ -34,12 +34,12 @@
 
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Đang kiểm tra kết nối mạng</string>
-    <string name="nettest_text_waiting">Artemis đang kiểm tra kết nối mạng của bạn để xác định xem có bất kỳ cổng nào bị chặn hay không.\n\nĐiều này có thể mất vài giây…</string>
+    <string name="nettest_text_waiting">Asteria đang kiểm tra kết nối mạng của bạn để xác định xem có bất kỳ cổng nào bị chặn hay không.\n\nĐiều này có thể mất vài giây…</string>
     <string name="nettest_title_done">Kiểm tra mạng hoàn tất</string>
-    <string name="nettest_text_success">Mạng của bạn dường như không chặn Artemis. Nếu bạn vẫn gặp khó khăn khi kết nối, hãy kiểm tra cài đặt tường lửa của PC.\n\nNếu bạn đang cố gắng phát trực tuyến qua Internet, hãy cài đặt Công cụ Lưu trữ Internet Artemis trên PC của bạn và chạy Trình kiểm tra Phát trực tuyến Internet đi kèm để kiểm tra kết nối Internet của PC.</string>
-    <string name="nettest_text_inconclusive">Không thể thực hiện kiểm tra mạng vì không có máy chủ kiểm tra kết nối của Artemis nào có thể truy cập được. Kiểm tra kết nối Internet của bạn hoặc thử lại sau.</string>
-    <string name="nettest_text_failure">Kết nối mạng hiện tại của thiết bị của bạn dường như đang chặn Artemis. Phát trực tuyến qua Internet có thể không hoạt động khi kết nối với mạng này.\n\nCác cổng mạng sau đã bị chặn:\n</string>
-    <string name="nettest_text_blocked">Kết nối mạng hiện tại của thiết bị của bạn đang chặn Artemis. Phát trực tuyến qua Internet có thể không hoạt động khi kết nối với mạng này.</string>
+    <string name="nettest_text_success">Mạng của bạn dường như không chặn Asteria. Nếu bạn vẫn gặp khó khăn khi kết nối, hãy kiểm tra cài đặt tường lửa của PC.\n\nNếu bạn đang cố gắng phát trực tuyến qua Internet, hãy cài đặt Công cụ Lưu trữ Internet Asteria trên PC của bạn và chạy Trình kiểm tra Phát trực tuyến Internet đi kèm để kiểm tra kết nối Internet của PC.</string>
+    <string name="nettest_text_inconclusive">Không thể thực hiện kiểm tra mạng vì không có máy chủ kiểm tra kết nối của Asteria nào có thể truy cập được. Kiểm tra kết nối Internet của bạn hoặc thử lại sau.</string>
+    <string name="nettest_text_failure">Kết nối mạng hiện tại của thiết bị của bạn dường như đang chặn Asteria. Phát trực tuyến qua Internet có thể không hoạt động khi kết nối với mạng này.\n\nCác cổng mạng sau đã bị chặn:\n</string>
+    <string name="nettest_text_blocked">Kết nối mạng hiện tại của thiết bị của bạn đang chặn Asteria. Phát trực tuyến qua Internet có thể không hoạt động khi kết nối với mạng này.</string>
 
     <!-- Pair messages -->
     <string name="pairing">Đang ghép nối…</string>
@@ -82,7 +82,7 @@
 	    Sử dụng phần mềm điều khiển từ xa cũng có thể gây ra lỗi này. Thử khởi động lại máy của bạn hoặc cài đặt lại GFE.
     </string>
     <string name="title_decoding_error">Bộ giải mã video bị lỗi</string>
-    <string name="message_decoding_error">Artemis đã gặp sự cố do không tương thích với bộ giải mã video của thiết bị này. Thử điều chỉnh cài đặt phát trực tuyến nếu sự cố tiếp tục xảy ra.</string>
+    <string name="message_decoding_error">Asteria đã gặp sự cố do không tương thích với bộ giải mã video của thiết bị này. Thử điều chỉnh cài đặt phát trực tuyến nếu sự cố tiếp tục xảy ra.</string>
     <string name="title_decoding_reset">Cài đặt video đã được đặt lại</string>
     <string name="message_decoding_reset">Bộ giải mã video của thiết bị của bạn tiếp tục gặp sự cố ở cài đặt phát trực tuyến đã chọn. Cài đặt phát trực tuyến của bạn đã được đặt lại về mặc định.</string>
     <string name="error_usb_prohibited">Truy cập USB bị cấm bởi quản trị viên thiết bị của bạn. Kiểm tra cài đặt Knox hoặc MDM của bạn.</string>
@@ -165,19 +165,19 @@
     <!-- Preferences -->
     <string name="category_general_settings">Cài đặt chung</string>
     <string name="category_video_settings">Cài đặt video</string>
-    <string name="title_resolution_list">Độ phân giải video</string>
+    <string name="title_resolution_list">Độ phân giải</string>
     <string name="summary_resolution_list">Tăng để cải thiện độ rõ nét của hình ảnh. Giảm để có hiệu suất tốt hơn trên các thiết bị cấp thấp và mạng chậm hơn.</string>
     <string name="title_native_res_dialog">Cảnh báo độ phân giải gốc</string>
     <string name="text_native_res_dialog">Độ phân giải gốc và/hoặc FPS có thể không được máy chủ phát trực tuyến hỗ trợ. Bạn có thể cần cấu hình chế độ hiển thị tùy chỉnh phù hợp cho PC máy chủ theo cách thủ công.\n\nNếu bạn chọn tạo độ phân giải tùy chỉnh trong Bảng điều khiển NVIDIA để phù hợp với cài đặt màn hình của mình, vui lòng đảm bảo rằng bạn đã đọc và hiểu cảnh báo của NVIDIA về khả năng hỏng màn hình, sự không ổn định của PC và các vấn đề tiềm ẩn khác.\n\nChúng tôi không chịu trách nhiệm cho bất kỳ vấn đề nào phát sinh từ việc tạo độ phân giải tùy chỉnh trên PC của bạn.\n\nCó thể màn hình của bạn không hỗ trợ cấu hình hiển thị cần thiết. Nếu vậy, bạn có thể thử thiết lập màn hình ảo. Cuối cùng, nếu thiết bị hoặc PC máy chủ của bạn không hỗ trợ phát trực tuyến ở độ phân giải hoặc tốc độ làm mới cụ thể, bạn không may mắn.</string>
-    <string name="title_fps_list">Tốc độ khung hình video</string>
+    <string name="title_fps_list">Tốc độ khung hình</string>
     <string name="summary_fps_list">Tăng để có luồng video mượt mà hơn. Giảm để có hiệu suất tốt hơn trên các thiết bị cấp thấp.</string>
-    <string name="title_seekbar_bitrate">Tốc độ bit video</string>
-    <string name="summary_seekbar_bitrate">Tăng để có chất lượng hình ảnh tốt hơn. Giảm để cải thiện hiệu suất trên các kết nối chậm hơn.</string>
-    <string name="title_seekbar_metered_bitrate">Tốc độ bit video khi dùng dữ liệu di động</string>
+    <string name="title_seekbar_bitrate">Bitrate (độ nét khi hình chuyển động)</string>
+    <string name="summary_seekbar_bitrate">Càng cao càng nét khi hình chuyển động, nhưng cần Wi-Fi khỏe hơn. Tự tính lại mỗi khi bạn đổi độ phân giải hoặc tốc độ khung hình.</string>
+    <string name="title_seekbar_metered_bitrate">Bitrate khi dùng mạng di động</string>
     <string name="summary_seekbar_metered_bitrate">Tốc độ bit cao tiêu tốn nhiều dữ liệu hơn, tốc độ bit thấp hơn cải thiện độ mượt mà trên mạng di động.\nĐặt 0 cho ¼ tốc độ bit ở trên.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
-    <string name="title_resolution_scale_factor">Hệ số tỷ lệ độ phân giải</string>
-    <string name="summary_resolution_scale_factor">Độ phân giải màn hình ảo được yêu cầu phía máy chủ sẽ được nhân với hệ số này. Độ phân giải phát trực tuyến không bị ảnh hưởng.\nVí dụ: 120% sẽ làm cho 2000x1000 trở thành 2400x1200.\nĐặt hệ số tỷ lệ cao hơn sẽ cải thiện chất lượng hình ảnh cho một số trò chơi.\nYêu cầu Apollo để có hiệu lực.</string>
+    <string name="title_resolution_scale_factor">Độ nét của màn ảo</string>
+    <string name="summary_resolution_scale_factor">PC dựng hình lớn hơn rồi thu nhỏ khi gửi. Ví dụ 120% biến 2000x1000 thành 2400x1200. Cần Apollo.</string>
     <string name="resolution_prefix_native">Gốc</string>
     <string name="resolution_prefix_native_fullscreen">Gốc Toàn màn hình</string>
     <string name="resolution_prefix_native_landscape">(Ngang)</string>
@@ -185,109 +185,109 @@
     <string name="resolution_prefix_custom">Tùy chỉnh</string>
     <string name="fps_suffix_fps">FPS</string>
     <string name="title_native_fps_dialog">Cảnh báo FPS gốc</string>
-    <string name="title_checkbox_auto_invert_video_resolution">Tự động đảo ngược độ phân giải</string>
-    <string name="summary_checkbox_auto_invert_video_resolution">Tự động đảo ngược chiều rộng và chiều cao của luồng video khi ở chế độ dọc.\nVí dụ: 1920x1080 sẽ trở thành 1080x1920.</string>
-    <string name="title_video_scale_mode">Chế độ tỷ lệ video</string>
+    <string name="title_checkbox_auto_invert_video_resolution">Đổi sang hình dọc khi cầm dọc</string>
+    <string name="summary_checkbox_auto_invert_video_resolution">Ví dụ 1920x1080 thành 1080x1920.</string>
+    <string name="title_video_scale_mode">Cách lấp màn hình</string>
     <string name="summary_video_scale_mode">Chọn giữa Fit, Fill và Stretch</string>
-    <string name="video_scale_mode_fit">Fit</string>
-    <string name="video_scale_mode_fill">Fill</string>
-    <string name="video_scale_mode_stretch">Stretch</string>
+    <string name="video_scale_mode_fit">Vừa khung, giữ đúng tỉ lệ</string>
+    <string name="video_scale_mode_fill">Lấp đầy, cắt bớt mép</string>
+    <string name="video_scale_mode_stretch">Kéo giãn (có thể méo hình)</string>
 
     <string name="category_audio_settings">Cài đặt âm thanh</string>
-    <string name="title_audio_config_list">Cấu hình âm thanh vòm</string>
-    <string name="summary_audio_config_list">Bật âm thanh vòm 5.1 hoặc 7.1 cho hệ thống rạp hát tại nhà</string>
-    <string name="title_checkbox_enable_audiofx">Bật hiệu ứng âm thanh</string>
-    <string name="summary_checkbox_enable_audiofx">Cho phép các hiệu ứng âm thanh hoạt động trong khi phát trực tuyến, nhưng có thể tăng độ trễ âm thanh</string>
+    <string name="title_audio_config_list">Kiểu âm thanh</string>
+    <string name="summary_audio_config_list">Chọn 5.1 hoặc 7.1 nếu có dàn loa vòm.</string>
+    <string name="title_checkbox_enable_audiofx">Hiệu ứng âm thanh của máy</string>
+    <string name="summary_checkbox_enable_audiofx">Cho bộ chỉnh âm của máy hoạt động. Tiếng có thể trễ hơn.</string>
 
     <string name="category_gamepad_settings">Cài đặt gamepad</string>
-    <string name="title_checkbox_multi_controller">Phát hiện tự động sự hiện diện của gamepad</string>
-    <string name="summary_checkbox_multi_controller">Bỏ chọn tùy chọn này buộc một gamepad luôn có mặt</string>
-    <string name="title_checkbox_vibrate_fallback">Mô phỏng hỗ trợ rung</string>
-    <string name="summary_checkbox_vibrate_fallback">Rung thiết bị của bạn để mô phỏng rung nếu gamepad của bạn không hỗ trợ</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Điều chỉnh cường độ rung mô phỏng</string>
+    <string name="title_checkbox_multi_controller">Tự nhận tay cầm</string>
+    <string name="summary_checkbox_multi_controller">Khi tắt, PC luôn thấy một tay cầm, kể cả lúc chưa cắm.</string>
+    <string name="title_checkbox_vibrate_fallback">Rung bằng máy này</string>
+    <string name="summary_checkbox_vibrate_fallback">Dùng khi tay cầm không có rung.</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Độ mạnh khi máy rung</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Khuếch đại hoặc giảm cường độ rung trên thiết bị của bạn</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
-    <string name="title_seekbar_deadzone">Điều chỉnh vùng chết của cần analog</string>
-    <string name="summary_seekbar_deadzone">Giá trị dương đặt vùng chết bình thường, giá trị âm áp dụng bù vùng chết. Đảm bảo bộ điều khiển của bạn có thể điều chỉnh vùng chết khi sử dụng bù vùng chết, nếu không việc căn giữa có thể khó khăn.</string>
+    <string name="title_seekbar_deadzone">Vùng chết của cần</string>
+    <string name="summary_seekbar_deadzone">Tăng lên nếu nhân vật tự trôi. Số âm nếu phải đẩy cần thật xa mới nhận.</string>
     <string name="suffix_seekbar_deadzone">%</string>
-    <string name="title_checkbox_xb1_driver">Trình điều khiển gamepad USB Xbox 360/One/NintendoPro</string>
-    <string name="summary_checkbox_xb1_driver">Bật trình điều khiển USB tích hợp cho các thiết bị không có hỗ trợ gamepad Xbox/Nintendo Pro gốc</string>
-    <string name="title_checkbox_usb_bind_all">Ghi đè hỗ trợ gamepad Xbox gốc</string>
-    <string name="summary_checkbox_usb_bind_all">Sử dụng trình điều khiển USB của Artemis cho tất cả các gamepad được hỗ trợ, ngay cả khi hỗ trợ gamepad Xbox/Nintendo Pro gốc có mặt</string>
-    <string name="title_checkbox_mouse_emulation">Mô phỏng chuột qua gamepad</string>
-    <string name="summary_checkbox_mouse_emulation">Nhấn giữ nút Start sẽ chuyển gamepad sang chế độ chuột</string>
-    <string name="title_checkbox_flip_face_buttons">Đảo nút mặt</string>
-    <string name="summary_checkbox_flip_face_buttons">Chuyển đổi các nút mặt A/B và X/Y cho gamepad và các điều khiển trên màn hình</string>
-    <string name="title_checkbox_gamepad_touchpad_as_mouse">Luôn điều khiển chuột bằng bàn di chuột</string>
-    <string name="summary_checkbox_gamepad_touchpad_as_mouse">Buộc đầu vào bàn di chuột của gamepad để điều khiển chuột máy chủ, ngay cả khi mô phỏng gamepad với bàn di chuột.</string>
-    <string name="title_checkbox_gamepad_motion_sensors">Cho phép sử dụng cảm biến chuyển động của gamepad</string>
-    <string name="summary_checkbox_gamepad_motion_sensors">Cho phép các máy chủ được hỗ trợ yêu cầu dữ liệu cảm biến chuyển động khi mô phỏng gamepad với cảm biến chuyển động. Tắt có thể giảm nhẹ việc sử dụng năng lượng và mạng nếu cảm biến chuyển động không được sử dụng trong trò chơi.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Mô phỏng hỗ trợ cảm biến chuyển động của gamepad</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Sử dụng cảm biến chuyển động tích hợp của thiết bị của bạn nếu cảm biến chuyển động của gamepad không được hỗ trợ bởi gamepad được kết nối hoặc phiên bản Android của bạn.\nLưu ý: Bật tùy chọn này có thể khiến gamepad của bạn xuất hiện dưới dạng bộ điều khiển PlayStation trên máy chủ.</string>
-    <string name="title_checkbox_force_device_motion">Luôn sử dụng cảm biến chuyển động của thiết bị</string>
-    <string name="summary_checkbox_force_device_motion">Buộc sử dụng cảm biến chuyển động tích hợp của thiết bị ngay cả khi gamepad báo cáo cảm biến chuyển động được hỗ trợ.</string>
+    <string name="title_checkbox_xb1_driver">Trình điều khiển USB của Asteria</string>
+    <string name="summary_checkbox_xb1_driver">Cho tay cầm Xbox 360, Xbox One và Nintendo Pro cắm dây mà Android không nhận.</string>
+    <string name="title_checkbox_usb_bind_all">Dùng cho mọi tay cầm cắm dây</string>
+    <string name="summary_checkbox_usb_bind_all">Kể cả khi Android đã hỗ trợ sẵn.</string>
+    <string name="title_checkbox_mouse_emulation">Giữ Start để làm chuột</string>
+    <string name="summary_checkbox_mouse_emulation">Giữ nút Start để đổi giữa tay cầm và chuột.</string>
+    <string name="title_checkbox_flip_face_buttons">Đổi A với B, X với Y</string>
+    <string name="summary_checkbox_flip_face_buttons">Dùng cho tay cầm Nintendo hoặc khi nút bị ngược. Áp dụng cả cho tay cầm ảo.</string>
+    <string name="title_checkbox_gamepad_touchpad_as_mouse">Bàn di trên tay cầm luôn là chuột</string>
+    <string name="summary_checkbox_gamepad_touchpad_as_mouse">Kể cả khi PC nhận tay cầm có bàn di riêng.</string>
+    <string name="title_checkbox_gamepad_motion_sensors">Cảm biến chuyển động của tay cầm</string>
+    <string name="summary_checkbox_gamepad_motion_sensors">Cho game dùng con quay của tay cầm. Tắt để đỡ tốn pin.</string>
+    <string name="title_checkbox_gamepad_motion_fallback">Dùng cảm biến của máy này</string>
+    <string name="summary_checkbox_gamepad_motion_fallback">Khi tay cầm không có cảm biến. PC có thể nhận nhầm thành tay cầm PlayStation.</string>
+    <string name="title_checkbox_force_device_motion">Luôn dùng cảm biến của máy này</string>
+    <string name="summary_checkbox_force_device_motion">Kể cả khi tay cầm có cảm biến.</string>
 
     <string name="category_input_settings">Cài đặt đầu vào</string>
     <string name="title_checkbox_touchscreen_trackpad">Sử dụng màn hình cảm ứng như bàn di chuột</string>
     <string name="summary_checkbox_touchscreen_trackpad">Nếu bật, màn hình cảm ứng hoạt động như bàn di chuột. Nếu tắt, màn hình cảm ứng trực tiếp điều khiển con trỏ chuột.</string>
-    <string name="title_checkbox_absolute_mouse_mode">Chế độ chuột máy tính từ xa</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Điều này có thể làm cho gia tốc chuột hoạt động tự nhiên hơn cho việc sử dụng máy tính từ xa, nhưng không tương thích với nhiều trò chơi.</string>
-    <string name="title_checkbox_mouse_nav_buttons">Bật nút chuột quay lại và tiến</string>
-    <string name="summary_checkbox_mouse_nav_buttons">Bật tùy chọn này có thể làm hỏng việc nhấp chuột phải trên một số thiết bị bị lỗi</string>
+    <string name="title_checkbox_absolute_mouse_mode">Chế độ làm việc từ xa</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Con trỏ khớp đúng vị trí chuột. Nhiều game không chạy đúng ở chế độ này.</string>
+    <string name="title_checkbox_mouse_nav_buttons">Nút Tiến và Lùi trên chuột</string>
+    <string name="summary_checkbox_mouse_nav_buttons">Trên vài máy có thể làm hỏng chuột phải.</string>
 
     <string name="category_on_screen_controls_settings">Cài đặt điều khiển trên màn hình</string>
-    <string name="title_checkbox_show_onscreen_controls">Hiển thị điều khiển trên màn hình</string>
-    <string name="summary_checkbox_show_onscreen_controls">Hiển thị lớp phủ bộ điều khiển ảo trên màn hình cảm ứng</string>
-    <string name="title_hide_osc_when_has_gamepad">Ẩn OSC khi sử dụng Bộ điều khiển</string>
+    <string name="title_checkbox_show_onscreen_controls">Hiện tay cầm khi bắt đầu</string>
+    <string name="summary_checkbox_show_onscreen_controls">Hiện nút tay cầm trên màn hình cảm ứng.</string>
+    <string name="title_hide_osc_when_has_gamepad">Tự ẩn khi có tay cầm thật</string>
     <string name="summary_hide_osc_when_has_gamepad">Ẩn gamepad ảo khi gamepad vật lý được kết nối</string>
     <string name="title_checkbox_vibrate_osc">Bật rung</string>
-    <string name="summary_checkbox_vibrate_osc">Rung thiết bị của bạn để mô phỏng rung cho các điều khiển trên màn hình</string>
-    <string name="title_only_l3r3">Chỉ hiển thị L3 và R3</string>
+    <string name="summary_checkbox_vibrate_osc">Máy rung khi game yêu cầu và không có tay cầm thật.</string>
+    <string name="title_only_l3r3">Chỉ hiện nút L3 và R3</string>
     <string name="summary_only_l3r3">Ẩn tất cả các nút ảo ngoại trừ L3 và R3</string>
-    <string name="title_show_guide_button">Hiển thị nút hướng dẫn</string>
-    <string name="summary_show_guide_button">Hiển thị nút hướng dẫn trên màn hình</string>
-    <string name="title_reset_osc">Xóa bố cục điều khiển trên màn hình đã lưu</string>
-    <string name="summary_reset_osc">Đặt lại tất cả các điều khiển trên màn hình về kích thước và vị trí mặc định của chúng</string>
+    <string name="title_show_guide_button">Hiện nút Guide</string>
+    <string name="summary_show_guide_button">Nút Xbox hoặc PS ở giữa tay cầm.</string>
+    <string name="title_reset_osc">Đặt lại vị trí các nút</string>
+    <string name="summary_reset_osc">Đưa mọi nút tay cầm ảo về kích thước và vị trí ban đầu.</string>
     <string name="dialog_title_reset_osc">Đặt lại bố cục</string>
     <string name="dialog_text_reset_osc">Bạn có chắc chắn muốn xóa bố cục điều khiển trên màn hình đã lưu của mình không?</string>
     <string name="toast_reset_osc_success">Điều khiển trên màn hình đã được đặt lại về mặc định</string>
     <string name="title_osc_opacity">Thay đổi độ mờ của điều khiển trên màn hình</string>
     <string name="summary_osc_opacity">Làm cho các điều khiển trên màn hình trong suốt hơn/ít hơn</string>
-    <string name="dialog_title_osc_opacity">Thay đổi độ mờ</string>
+    <string name="dialog_title_osc_opacity">Độ đậm của nút</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Cài đặt giao diện người dùng</string>
-    <string name="title_checkbox_enable_pip">Bật chế độ Picture-in-Picture</string>
-    <string name="summary_checkbox_enable_pip">Cho phép xem luồng trong khi thực hiện đa nhiệm</string>
+    <string name="title_checkbox_enable_pip">Thu nhỏ khi chuyển ứng dụng (PiP)</string>
+    <string name="summary_checkbox_enable_pip">Hình stream thu vào một ô nhỏ ở góc màn hình.</string>
     <string name="title_language_list">Ngôn ngữ</string>
-    <string name="summary_language_list">Ngôn ngữ sử dụng cho Artemis</string>
-    <string name="title_checkbox_small_icon_mode">Chế độ biểu tượng nhỏ</string>
-    <string name="summary_checkbox_small_icon_mode">Hiển thị biểu tượng nhỏ hơn trong lưới ứng dụng để hiển thị nhiều ứng dụng hơn</string>
+    <string name="summary_language_list">Ngôn ngữ sử dụng cho Asteria</string>
+    <string name="title_checkbox_small_icon_mode">Biểu tượng nhỏ</string>
+    <string name="summary_checkbox_small_icon_mode">Hiện được nhiều game hơn trên một màn hình.</string>
 
     <string name="category_host_settings">Cài đặt máy chủ</string>
-    <string name="title_checkbox_enable_sops">Tối ưu hóa cài đặt trò chơi</string>
-    <string name="summary_checkbox_enable_sops">Cho phép GFE sửa đổi cài đặt trò chơi để phát trực tuyến tối ưu</string>
-    <string name="title_checkbox_host_audio">Phát âm thanh trên PC</string>
+    <string name="title_checkbox_enable_sops">Để PC tự chỉnh đồ họa game</string>
+    <string name="summary_checkbox_enable_sops">Chỉ có tác dụng với GeForce Experience cũ.</string>
+    <string name="title_checkbox_host_audio">Phát tiếng cả trên PC</string>
     <string name="summary_checkbox_host_audio">Phát âm thanh từ máy tính và thiết bị này</string>
 
     <string name="category_advanced_settings">Cài đặt nâng cao</string>
-    <string name="title_unlock_fps">Mở khóa tất cả tốc độ khung hình có thể</string>
-    <string name="summary_unlock_fps">Phát trực tuyến ở tốc độ 90 hoặc 120 FPS có thể giảm độ trễ trên các thiết bị cao cấp nhưng có thể gây lag hoặc không ổn định trên các thiết bị không thể hỗ trợ</string>
-    <string name="title_checkbox_reduce_refresh_rate">Cho phép giảm tốc độ làm mới</string>
-    <string name="summary_checkbox_reduce_refresh_rate">Tốc độ làm mới màn hình thấp hơn có thể tiết kiệm năng lượng với chi phí tăng thêm một số độ trễ video</string>
-    <string name="title_checkbox_disable_warnings">Tắt thông báo cảnh báo</string>
-    <string name="summary_checkbox_disable_warnings">Tắt thông báo cảnh báo kết nối trên màn hình trong khi phát trực tuyến</string>
+    <string name="title_unlock_fps">Hiện mọi mức tốc độ khung hình</string>
+    <string name="summary_unlock_fps">Thêm 90 và 120 FPS vào danh sách, kể cả khi màn hình báo không hỗ trợ.</string>
+    <string name="title_checkbox_reduce_refresh_rate">Hạ tần số quét để tiết kiệm pin</string>
+    <string name="summary_checkbox_reduce_refresh_rate">Màn hình quét chậm lại cho khớp luồng hình, độ trễ tăng một chút.</string>
+    <string name="title_checkbox_disable_warnings">Ẩn cảnh báo kết nối</string>
+    <string name="summary_checkbox_disable_warnings">Không hiện thông báo mạng kém khi đang stream.</string>
     <string name="title_disable_frame_drop">Không bao giờ bỏ khung hình</string>
     <string name="summary_disable_frame_drop">Có thể giảm hiện tượng giật nhẹ trên một số thiết bị, nhưng có thể tăng độ trễ</string>
-    <string name="title_video_format">Thay đổi cài đặt codec</string>
-    <string name="summary_video_format">Các codec mới hơn có thể giảm yêu cầu băng thông video nếu thiết bị của bạn hỗ trợ chúng. Các lựa chọn codec có thể bị bỏ qua nếu không được phần mềm máy chủ hoặc GPU hỗ trợ.</string>
-    <string name="title_enable_hdr">Bật HDR (Thử nghiệm)</string>
-    <string name="summary_enable_hdr">Phát trực tuyến HDR khi trò chơi và GPU PC hỗ trợ nó. HDR yêu cầu GPU có hỗ trợ mã hóa HEVC Main 10.</string>
-    <string name="title_full_range">Buộc video toàn dải (Thử nghiệm)</string>
-    <string name="summary_full_range">Điều này sẽ gây mất chi tiết trong các vùng sáng và tối nếu thiết bị của bạn không hiển thị đúng nội dung video toàn dải.</string>
-    <string name="title_enable_perf_overlay">Hiển thị thống kê hiệu suất trong khi phát trực tuyến</string>
-    <string name="summary_enable_perf_overlay">Hiển thị thông tin hiệu suất luồng thời gian thực trong khi phát trực tuyến</string>
-    <string name="title_enable_post_stream_toast">Hiển thị thông báo độ trễ sau khi phát trực tuyến</string>
+    <string name="title_video_format">Codec video</string>
+    <string name="summary_video_format">Để Tự động là đủ. HEVC và AV1 nét hơn H.264 ở cùng bitrate nếu PC hỗ trợ.</string>
+    <string name="title_enable_hdr">HDR (thử nghiệm)</string>
+    <string name="summary_enable_hdr">Cần game và card đồ họa của PC cũng hỗ trợ HDR.</string>
+    <string name="title_full_range">Dải màu đầy đủ (thử nghiệm)</string>
+    <string name="summary_full_range">Tắt nếu vùng rất sáng hoặc rất tối bị mất chi tiết.</string>
+    <string name="title_enable_perf_overlay">Bảng thông số (FPS, độ trễ)</string>
+    <string name="summary_enable_perf_overlay">Hiện số liệu ngay trên hình khi stream.</string>
+    <string name="title_enable_post_stream_toast">Báo độ trễ khi dừng stream</string>
     <string name="summary_enable_post_stream_toast">Hiển thị thông báo thông tin độ trễ sau khi luồng kết thúc</string>
 
     <string name="category_help">Trợ giúp</string>
@@ -297,8 +297,8 @@
     <string name="summary_troubleshooting">Xem các mẹo để chẩn đoán và khắc phục các sự cố phát trực tuyến phổ biến</string>
     <string name="title_privacy_policy">Chính sách quyền riêng tư</string>
     <string name="summary_privacy_policy">Xem chính sách quyền riêng tư của Artemis</string>
-    <string name="title_special_key_help">Trợ giúp phím đặc biệt</string>
-    <string name="summary_special_key_help">Hướng dẫn về cách thiết lập các phím đặc biệt tùy chỉnh</string>
+    <string name="title_special_key_help">Cách tạo tệp phím</string>
+    <string name="summary_special_key_help">Mở trang hướng dẫn.</string>
 
     <!-- Toasts -->
     <string name="toast_controller_type_changed">Loại gamepad có thể đã thay đổi do mô phỏng cảm biến chuyển động</string>
@@ -325,8 +325,8 @@
     <string name="videoformat_hevcalways">Ưu tiên HEVC</string>
     <string name="videoformat_h264always">Ưu tiên H.264</string>
 
-    <string name="title_frame_pacing">Định thời khung hình video</string>
-    <string name="summary_frame_pacing">Chỉ định cách cân bằng độ trễ video và độ mượt</string>
+    <string name="title_frame_pacing">Nhịp khung hình</string>
+    <string name="summary_frame_pacing">Độ trễ thấp nhất hợp chơi game, mượt nhất hợp xem phim.</string>
     <string name="pacing_warp">Warp Drive (Thử nghiệm)</string>
     <string name="pacing_warp2">Warp 2 (Thử nghiệm)</string>
     <string name="pacing_latency">Ưu tiên độ trễ thấp nhất</string>
@@ -335,8 +335,8 @@
     <string name="pacing_smoothness">Ưu tiên video mượt nhất (có thể tăng đáng kể độ trễ)</string>
 
 
-    <string name="keyboard_service_label">Bàn phím vật lý Artemis</string>
-    <string name="accessibility_description_text">Chỉ được sử dụng khi phím tắt bàn phím vật lý bị hệ thống chặn. Trong một số hệ thống, một số phím tắt bàn phím được định nghĩa và sử dụng bởi hệ thống Android, khiến chúng không thể được chuyển qua PC máy chủ. Artemis sẽ không xem qua đầu vào của bạn, cũng không thu thập mật khẩu, số thẻ tín dụng hoặc bất kỳ thông tin cá nhân nào khác của bạn.</string>
+    <string name="keyboard_service_label">Bàn phím vật lý Asteria</string>
+    <string name="accessibility_description_text">Chỉ được sử dụng khi phím tắt bàn phím vật lý bị hệ thống chặn. Trong một số hệ thống, một số phím tắt bàn phím được định nghĩa và sử dụng bởi hệ thống Android, khiến chúng không thể được chuyển qua PC máy chủ. Asteria sẽ không xem qua đầu vào của bạn, cũng không thu thập mật khẩu, số thẻ tín dụng hoặc bất kỳ thông tin cá nhân nào khác của bạn.</string>
 
 
     <!-- In Game menu -->
@@ -346,7 +346,7 @@
     <string name="game_menu_enable_zoom_mode">Bật Pan/Zoom</string>
     <string name="game_menu_disable_zoom_mode">Tắt Pan/Zoom</string>
     <string name="game_menu_rotate_screen">Xoay màn hình</string>
-    <string name="game_menu_toggle_keyboard_model">Hiển thị phím đặc biệt</string>s
+    <string name="game_menu_toggle_keyboard_model">Hiển thị phím đặc biệt</string>
     <string name="game_menu_toggle_virtual_model">Hiển thị gamepad</string>
     <string name="game_menu_toggle_virtual_keyboard_model">Hiển thị bàn phím đầy đủ</string>
     <string name="game_menu_switch_touch_sensitivity_model">Thay đổi độ nhạy cảm ứng</string>
@@ -374,7 +374,7 @@
     <string name="game_menu_send_keys_ctrl_alt_shift_f1">Ctrl+Alt+Shift+F1 (Chuyển Màn hình)</string>
     <string name="game_menu_send_keys_ctrl_alt_shift_f12">Ctrl+Alt+Shift+F12 (Chuyển Màn hình)</string>
 
-    <string name="title_analog_scrolling">Sử dụng cần analog để cuộn</string>
+    <string name="title_analog_scrolling">Cần dùng để cuộn trang</string>
     <string name="summary_analog_scrolling">Chọn một cần analog để cuộn khi ở chế độ mô phỏng chuột</string>
     <string name="analogscroll_none">Không có (cả hai cần điều khiển đều di chuyển chuột)</string>
     <string name="analogscroll_right">Cần điều khiển bên phải</string>
@@ -387,159 +387,159 @@
     <string name="perf_overlay_lite_streamdetails">%1$s</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
     <string name="perf_overlay_lite_decoder">Bộ giải mã: %1$s</string>
-    <string name="title_import_keyboard_layout">Nhập bố cục bàn phím</string>
-    <string name="title_export_keyboard_layout">Xuất bố cục bàn phím</string>
-    <string name="summary_import_keyboard_layout">Thao tác này sẽ ghi đè bố cục hiện tại.</string>
+    <string name="title_import_keyboard_layout">Nhập bố cục từ tệp</string>
+    <string name="title_export_keyboard_layout">Lưu bố cục ra tệp</string>
+    <string name="summary_import_keyboard_layout">Ghi đè bố cục đang dùng.</string>
     <string name="summary_export_keyboard_layout">Xuất bố cục bàn phím hiện tại</string>
 
     <string name="title_manual_enter_bitrate">Tùy chỉnh bitrate</string>
-    <string name="summary_manual_enter_bitrate">Tự nhập tốc độ truyền tải.\nCó thể vượt quá giới hạn tối đa của thanh trượt.</string>
+    <string name="summary_manual_enter_bitrate">Tính bằng Mbps, có thể vượt mức tối đa của thanh kéo.</string>
     <string name="dialog_manual_enter_bitrate">Nhập bitrate tính bằng Mbps. Làm tròn đến 0.5.</string>
 
     <string name="title_custom_refresh_rate">Tùy chỉnh tần số quét</string>
-    <string name="summary_custom_refresh_rate">Nhập tần số quét thủ công. Chỉ hỗ trợ Apollo.</string>
+    <string name="summary_custom_refresh_rate">Nhận cả số lẻ như 59.94. Cần Apollo.</string>
     <string name="dialog_custom_refresh_rate">Nhập tần số quét theo Hz. Có thể là số thập phân.</string>
 
-    <string name="title_touchscreen_mode">Chế độ màn hình cảm ứng</string>
-    <string name="summary_touchscreen_mode">Chọn giữa chế độ Đa điểm/Đơn điểm/Bàn di chuột/Tắt.\nBút cảm ứng vẫn có thể sử dụng khi chọn Tắt.\nBị ép về chế độ Bàn di chuột (Tự nhiên) khi dùng màn hình ngoài.</string>
+    <string name="title_touchscreen_mode">Kiểu cảm ứng</string>
+    <string name="summary_touchscreen_mode">Bút cảm ứng vẫn dùng được khi chọn Tắt chuột. Màn hình ngoài luôn dùng kiểu bàn di chuột.</string>
 
 
     <!-- New Strings -->
-    <string name="title_checkbox_mouse_local_cursor">Sử dụng con trỏ chuột nội bộ</string>
+    <string name="title_checkbox_mouse_local_cursor">Hiện con trỏ của Android</string>
     <string name="summary_checkbox_mouse_local_cursor">Con trỏ chuột vật lý ngoài sẽ bị bắt, tùy chọn này sẽ hiển thị con trỏ chuột của hệ thống Android</string>
 
-    <string name="title_checkbox_onscreen_style_official">Giao diện tay cầm ảo chính thức</string>
+    <string name="title_checkbox_onscreen_style_official">Kiểu nút của Moonlight gốc</string>
     <string name="summary_checkbox_onscreen_style_official">Nếu bạn vẫn thích kiểu giao diện tay cầm ảo cũ, bạn có thể chọn tùy chọn này.\nNút có thể là hình vuông nếu bạn chọn nút ảo phía dưới [Nút bình thường là nút vuông]</string>
 
-    <string name="title_checkbox_enable_perf_overlay_lite">Bật chế độ đơn giản</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">Hiển thị thông tin hiệu suất đơn giản: Tốc độ mạng / Độ trễ / Giải mã / Tỷ lệ mất gói / FPS</string>
+    <string name="title_checkbox_enable_perf_overlay_lite">Kiểu gọn một dòng</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">Tốc độ mạng, độ trễ, giải mã, mất gói và FPS.</string>
 
-    <string name="title_checkbox_enable_perf_overlay_lite_dialog">Nhấp chế độ đơn giản để hiển thị tùy chọn nhanh</string>
+    <string name="title_checkbox_enable_perf_overlay_lite_dialog">Chạm vào bảng để mở menu nhanh</string>
     <string name="summary_checkbox_enable_perf_overlay_lite_dialog">Thay đổi chức năng nút quay lại, hiển thị menu nhanh trong game.</string>
 
     <string name="title_virtual_trackpad_settings">Cài đặt bàn di chuột ảo</string>
 
-    <string name="title_quit_dialog">Menu Quay lại</string>
-    <string name="summary_quit_dialog">Khi bật, nhấn nút quay lại vật lý khi đang stream sẽ hiển thị các tùy chọn liên quan!\nBàn phím ảo, thông tin hiệu suất, chuyển đổi chế độ cảm ứng, gửi phím đặc biệt</string>
+    <string name="title_quit_dialog">Bấm Back để mở menu nhanh</string>
+    <string name="summary_quit_dialog">Có bàn phím ảo, tỉ lệ khung hình, kiểu cảm ứng và phím gửi nhanh.</string>
 
-    <string name="dialog_custom_resolution">Đặt độ phân giải và thoát khỏi trang cài đặt để áp dụng!</string>
-    <string name="summary_custom_resolution">Thêm độ phân giải tùy chỉnh, phân tách bằng dấu x, độ phân giải lạ có thể không hoạt động.\nVí dụ: 1920x1080\nNếu là độ phân giải không gốc, có thể sẽ không hiển thị toàn màn hình. Nếu tỷ lệ khung hình giống nhau, bạn có thể chọn kéo giãn để hiển thị toàn màn hình</string>
-    <string name="title_custom_resolution">Độ phân giải tùy chỉnh</string>
+    <string name="dialog_custom_resolution">Tự nhập độ phân giải</string>
+    <string name="summary_custom_resolution">Gõ rộng x cao, ví dụ 1920x1080. Số gần đúng tỉ lệ màn hình sẽ được chỉnh cho khớp.</string>
+    <string name="title_custom_resolution">Tự nhập độ phân giải</string>
 
-    <string name="title_auto_orientation">Tự động xoay màn hình</string>
-    <string name="summary_auto_orientation">Màn hình stream sẽ hiển thị theo hướng của thiết bị khi bắt đầu stream.</string>
+    <string name="title_auto_orientation">Xoay theo máy</string>
+    <string name="summary_auto_orientation">Hình theo hướng bạn đang cầm máy lúc bắt đầu stream.</string>
 
-    <string name="title_import_special_button">Nhập phím tùy chỉnh</string>
-    <string name="summary_import_special_button">Sử dụng được trong Menu Quay lại và phím đặc biệt.\nLưu ý: Nhập sẽ ghi đè cấu hình hiện tại, vui lòng sao lưu trước.</string>
+    <string name="title_import_special_button">Nhập phím tự tạo từ tệp</string>
+    <string name="summary_import_special_button">Thay toàn bộ phím tự tạo đang có.</string>
 
-    <string name="title_software_update">Cập nhật phần mềm</string>
-    <string name="summary_software_update">Phiên bản Artemis Việt Hóa bởi ZeronX - Truy cập GitHub Release để nhận phiên bản mới nhất</string>
+    <string name="title_software_update">Trang Artemis gốc</string>
+    <string name="summary_software_update">Mã nguồn và bản phát hành của ClassicOldSong. Bản cài ở đó là một ứng dụng riêng, không cập nhật cho bản này.</string>
 
     <string name="title_special_key_layout">Bố cục phím đặc biệt</string>
 
-    <string name="title_show_virtual_key">Hiển thị phím ảo trên màn hình</string>
-    <string name="summary_show_virtual_key">Hiển thị một lớp phím đặc biệt ảo trên màn hình cảm ứng.\nĐộ mờ của phím chia sẻ với tay cầm ảo phía trên.</string>
+    <string name="title_show_virtual_key">Hiện phím tắt khi bắt đầu</string>
+    <string name="summary_show_virtual_key">Phím và macro trong bố cục của bạn. Bật tắt lúc nào cũng được trong menu nhanh.</string>
 
-    <string name="title_default_layout_scheme">Cấu hình bố cục mặc định</string>
-    <string name="summary_default_layout_scheme">Mỗi bố cục ban đầu giống nhau (được tạo từ file keyboards.json), bạn có thể xóa và chỉnh sửa theo ý</string>
+    <string name="title_default_layout_scheme">Bố cục đang dùng</string>
+    <string name="summary_default_layout_scheme">Mỗi bố cục chỉnh riêng được.</string>
 
-    <string name="summary_vibrate_keyboard">Khi bạn nhấn nút trên màn hình, thiết bị sẽ rung. Áp dụng cả với nút tay cầm ảo.</string>
+    <string name="summary_vibrate_keyboard">Áp dụng cho nút và bàn phím trên màn hình.</string>
 
-    <string name="title_square_buttons">Nút hình vuông bình thường</string>
-    <string name="summary_square_buttons">Hình dạng nút ảo là nút vuông, mặc định là tròn.</string>
+    <string name="title_square_buttons">Nút vuông</string>
+    <string name="summary_square_buttons">Khi tắt, nút hình tròn.</string>
 
-    <string name="title_reset_keyboard_layout">Đặt lại bố cục bàn phím ảo</string>
+    <string name="title_reset_keyboard_layout">Đặt lại bố cục đang dùng</string>
     <string name="summary_reset_keyboard_layout">Khởi tạo lại bố cục phím đặc biệt (đặt lại bố cục được chọn mặc định)</string>
 
-    <string name="title_joyconfix">Tương thích JoyCon của Switch</string>
-    <string name="summary_joyconfix">Nếu JoyCon của bạn không hoạt động hoặc nhận phím sai, bạn có thể bật tính năng này. Hỗ trợ Android 10 trở lên</string>
+    <string name="title_joyconfix">Sửa lỗi Joy-Con của Switch</string>
+    <string name="summary_joyconfix">Bật nếu Joy-Con không nhận hoặc nhận sai nút. Cần Android 10 trở lên.</string>
 
-    <string name="title_keyboard_opacity">Độ mờ bàn phím đầy đủ ảo</string>
-    <string name="title_onscreen_keyboard_height">Chiều cao bàn phím đầy đủ ảo</string>
-    <string name="title_onscreen_keyboard_width">Chiều rộng bàn phím đầy đủ ảo</string>
-    <string name="title_onscreen_keyboard_align_mode">Căn chỉnh bàn phím đầy đủ ảo</string>
+    <string name="title_keyboard_opacity">Độ đậm của bàn phím</string>
+    <string name="title_onscreen_keyboard_height">Chiều cao</string>
+    <string name="title_onscreen_keyboard_width">Chiều rộng</string>
+    <string name="title_onscreen_keyboard_align_mode">Vị trí bàn phím</string>
     <string name="summary_onscreen_keyboard_height">Điều chỉnh chiều cao bàn phím đầy đủ ảo</string>
     <string name="summary_onscreen_keyboard_width">Điều chỉnh chiều rộng bàn phím đầy đủ ảo</string>
     <string name="summary_onscreen_keyboard_align_mode">Cách căn bàn phím đầy đủ ảo với màn hình</string>
 
-    <string name="title_free_analog_stick">Joystick tự do</string>
-    <string name="summary_free_analog_stick">Vị trí tâm của joystick trái và phải không cố định, có thể điều chỉnh tự do trong phạm vi nhất định.</string>
-    <string name="summary_free_analog_stick_opacity">Mặc định chỉ hiển thị nền khi di chuyển cần gạt. Nếu bạn không thích, có thể điều chỉnh độ mờ.</string>
-    <string name="title_free_analog_stick_opacity">Độ mờ nền của joystick tự do</string>
+    <string name="title_free_analog_stick">Cần điều khiển tự do</string>
+    <string name="summary_free_analog_stick">Tâm của cần nằm ở chỗ ngón tay chạm xuống.</string>
+    <string name="summary_free_analog_stick_opacity">Nền chỉ hiện rõ khi bạn đang đẩy cần.</string>
+    <string name="title_free_analog_stick_opacity">Độ đậm nền của cần tự do</string>
 
     <string name="title_exdisplay_mode">Chế độ màn hình ngoài (Beta)</string>
     <string name="summary_exdisplay_mode">Hiển thị hình ảnh stream trên màn hình ngoài, nút ảo và các điều khiển khác trên điện thoại.</string>
 
-    <string name="title_top_center_display">Hiển thị ở giữa trên</string>
-    <string name="summary_top_center_display">Khi độ phân giải không phải gốc, hình ảnh stream sẽ căn lên trên thay vì ở giữa.</string>
+    <string name="title_top_center_display">Căn hình lên mép trên</string>
+    <string name="summary_top_center_display">Khi hình không lấp kín màn hình, đặt sát mép trên thay vì ở giữa.</string>
 
-    <string name="title_touch_sensitivity">Độ nhạy cảm ứng</string>
-    <string name="summary_touch_sensitivity">Khi bật, bạn có thể điều chỉnh độ nhạy cảm ứng thủ công.</string>
+    <string name="title_touch_sensitivity">Chỉnh độ nhạy</string>
+    <string name="summary_touch_sensitivity">Dùng khi góc nhìn trong game xoay quá chậm hoặc quá nhanh.</string>
 
-    <string name="title_global_touch_sensitivity">Hiệu lực toàn màn hình cho độ nhạy cảm ứng</string>
-    <string name="summary_global_touch_sensitivity">Mặc định không bật, chỉ áp dụng bên phải màn hình (hợp với Genshin Impact), bật sẽ có hiệu lực toàn màn hình.</string>
+    <string name="title_global_touch_sensitivity">Áp dụng cho cả màn hình</string>
+    <string name="summary_global_touch_sensitivity">Khi tắt, chỉ nửa phải màn hình đổi độ nhạy.</string>
 
-    <string name="title_auto_touch_sensitivity">Tự động trở về trung tâm khi vượt ranh giới cảm ứng</string>
-    <string name="summary_auto_touch_sensitivity">Ở độ nhạy cao, trượt nhẹ có thể vượt ranh giới, gây không thể di chuyển. Bật tùy chọn này để khắc phục.</string>
+    <string name="title_auto_touch_sensitivity">Tự đưa điểm chạm về giữa</string>
+    <string name="summary_auto_touch_sensitivity">Tránh bị kẹt khi điểm chạm chạy ra ngoài mép.</string>
 
-    <string name="title_touch_sensitivity_x">Điều chỉnh độ nhạy trục X</string>
+    <string name="title_touch_sensitivity_x">Độ nhạy ngang</string>
     <string name="summary_touch_sensitivity_x">Ở chế độ đa điểm, một số game không đáp ứng yêu cầu độ nhạy, bạn có thể chỉnh trục X ở đây.</string>
 
-    <string name="title_touch_sensitivity_y">Điều chỉnh độ nhạy trục Y</string>
+    <string name="title_touch_sensitivity_y">Độ nhạy dọc</string>
     <string name="summary_touch_sensitivity_y">Ở chế độ đa điểm, một số game không đáp ứng yêu cầu độ nhạy, bạn có thể chỉnh trục Y ở đây.</string>
 
     <string name="title_debug_info">Thông tin gỡ lỗi</string>
 
         <string name="summary_debug_info">Thử rung tay cầm chơi game và các chức năng khác.</string>
-    <string name="title_touchpad_sensitivity_x">Độ nhạy touchpad - Trục X</string>
-    <string name="summary_touchpad_sensitivity_x">Áp dụng cho chế độ touchpad chuột và điều khiển touchpad bằng nút đặc biệt ảo;\nCả hai dùng chung giá trị độ nhạy, nhưng hiệu suất có thể khác nhau.\nKhông biết có ai dùng cả hai cùng lúc không?</string>
-    <string name="title_touchpad_sensitivity_y">Độ nhạy touchpad - Trục Y</string>
-    <string name="summary_touchpad_sensitivity_y">Áp dụng cho chế độ touchpad chuột và điều khiển touchpad bằng nút đặc biệt ảo;\nCả hai dùng chung giá trị độ nhạy, nhưng hiệu suất có thể khác nhau.\nKhông biết có ai dùng cả hai cùng lúc không?</string>
-    <string name="title_device_rumble">Bắt buộc rung trên thiết bị</string>
-    <string name="summary_device_rumble">Nếu bạn không hài lòng với rung của tay cầm chơi game đã kết nối, bạn có thể bật tùy chọn này.\nKhông có tác dụng nếu buộc sử dụng driver USB tích hợp của Artemis</string>
-    <string name="title_clear_default_special_button">Tắt các phím đặc biệt mặc định</string>
-    <string name="summary_clear_default_special_button">Nếu bạn thấy các lệnh tích hợp trong menu quay lại không hữu ích, bạn có thể tắt chúng và dùng các phím tự nhập.</string>
-    <string name="title_trackpad_sensitivity_x">Độ nhạy trackpad trục X</string>
-    <string name="summary_trackpad_sensitivity_x">Độ nhạy trục X của trackpad, nhập số âm để đảo chiều</string>
-    <string name="title_trackpad_sensitivity_y">Độ nhạy trackpad trục Y</string>
-    <string name="summary_trackpad_sensitivity_y">Độ nhạy trục Y của trackpad, nhập số âm để đảo chiều</string>
-    <string name="title_trackpad_drag_drop_vibration">Bật rung khi kéo-thả trên trackpad</string>
-    <string name="summary_trackpad_drag_drop_vibration">Bật phản hồi rung khi thao tác kéo-thả trên các thiết bị Samsung có trackpad.</string>
-    <string name="title_trackpad_drag_drop_threshold">Thời gian giữ để kích hoạt kéo-thả trên trackpad</string>
-    <string name="summary_trackpad_drag_drop_threshold">Thiết lập thời gian giữ trên trackpad trước khi kích hoạt hành động kéo-thả trên thiết bị Samsung.</string>
-    <string name="title_trackpad_swap_axis">Hoán đổi trục X và Y của trackpad</string>
-    <string name="summary_trackpad_swap_axis">Trên một số thiết bị, tín hiệu đầu vào từ trackpad có thể bị xoay trục. Bật tùy chọn này có thể giúp khắc phục.</string>
-    <string name="title_checkbox_force_qwerty">Bắt buộc dùng bố cục QWERTY</string>
-    <string name="summary_checkbox_force_qwerty">Bắt buộc sử dụng bố cục bàn phím QWERTY.\nYêu cầu bởi GFE.\nTắt nếu bạn muốn dùng bố cục bàn phím khác.</string>
-    <string name="title_checkbox_back_as_meta">Nút quay lại thành Meta</string>
+    <string name="title_touchpad_sensitivity_x">Tốc độ con trỏ ngang</string>
+    <string name="summary_touchpad_sensitivity_x">Áp dụng cả cho ô bàn di chuột trong phím ảo.</string>
+    <string name="title_touchpad_sensitivity_y">Tốc độ con trỏ dọc</string>
+    <string name="summary_touchpad_sensitivity_y">Áp dụng cả cho ô bàn di chuột trong phím ảo.</string>
+    <string name="title_device_rumble">Luôn rung bằng máy này</string>
+    <string name="summary_device_rumble">Kể cả khi tay cầm có rung. Không có tác dụng với trình điều khiển USB của Asteria.</string>
+    <string name="title_clear_default_special_button">Ẩn các phím có sẵn</string>
+    <string name="summary_clear_default_special_button">Chỉ giữ những phím bạn tự nhập.</string>
+    <string name="title_trackpad_sensitivity_x">Tốc độ ngang</string>
+    <string name="summary_trackpad_sensitivity_x">Số âm để đảo chiều.</string>
+    <string name="title_trackpad_sensitivity_y">Tốc độ dọc</string>
+    <string name="summary_trackpad_sensitivity_y">Số âm để đảo chiều.</string>
+    <string name="title_trackpad_drag_drop_vibration">Rung khi kéo thả</string>
+    <string name="summary_trackpad_drag_drop_vibration">Dành cho máy Samsung.</string>
+    <string name="title_trackpad_drag_drop_threshold">Thời gian giữ để kéo thả</string>
+    <string name="summary_trackpad_drag_drop_threshold">Dành cho máy Samsung.</string>
+    <string name="title_trackpad_swap_axis">Đổi trục ngang và dọc</string>
+    <string name="summary_trackpad_swap_axis">Bật nếu con trỏ đi sai hướng.</string>
+    <string name="title_checkbox_force_qwerty">Luôn dùng bố cục QWERTY</string>
+    <string name="summary_checkbox_force_qwerty">Tắt nếu bạn dùng kiểu bàn phím khác.</string>
+    <string name="title_checkbox_back_as_meta">Nút Back làm phím Windows</string>
     <string name="summary_back_as_meta">Gửi phím Meta (Win) khi nhấn nút vật lý quay lại.</string>
-    <string name="title_back_as_guide">Nút quay lại thành Guide</string>
-    <string name="summary_back_as_guide">Gửi phím Guide (PS/HOME) khi nhấn nút Back trên tay cầm điều khiển.</string>
-    <string name="title_checkbox_ignore_synth_events">Bỏ qua sự kiện tổng hợp</string>
-    <string name="summary_ignore_synth_events">Bỏ qua các sự kiện tổng hợp do hệ thống Android gửi. Có thể giải quyết vấn đề nhấn chuột gây ra các phím không mong muốn trên một số thiết bị.\nBật tùy chọn này sẽ khiến bàn phím ảo hệ thống không hoạt động.</string>
-    <string name="title_smart_clipboard_sync">Đồng bộ clipboard thông minh (Thử nghiệm)</string>
-    <string name="summary_smart_clipboard_sync">Tự động tải nội dung clipboard lên server khi bắt đầu/tái tục truyền phát, và tải clipboard từ server khi mất tiêu điểm (cần Apollo)</string>
-    <string name="title_smart_clipboard_sync_toast">Thông báo đồng bộ clipboard</string>
+    <string name="title_back_as_guide">Nút Back làm nút Guide</string>
+    <string name="summary_back_as_guide">Dùng khi tay cầm không có nút Xbox hoặc PS.</string>
+    <string name="title_checkbox_ignore_synth_events">Bỏ qua phím lạ do chuột gây ra</string>
+    <string name="summary_ignore_synth_events">Bật nếu bấm chuột mà máy tự gõ phím. Bàn phím ảo của Android sẽ ngừng hoạt động.</string>
+    <string name="title_smart_clipboard_sync">Tự đồng bộ clipboard (thử nghiệm)</string>
+    <string name="summary_smart_clipboard_sync">Gửi sang PC khi bắt đầu stream, lấy về khi rời ứng dụng. Cần Apollo.</string>
+    <string name="title_smart_clipboard_sync_toast">Báo mỗi khi gửi hoặc lấy clipboard</string>
     <string name="summary_smart_clipboard_sync_toast">Hiển thị thông báo khi đồng bộ clipboard</string>
-    <string name="title_hide_clipboard_content">Ẩn nội dung clipboard</string>
-    <string name="summary_hide_clipboard_content">Đánh dấu clipboard từ xa là thông tin nhạy cảm</string>
+    <string name="title_hide_clipboard_content">Che nội dung lấy từ PC</string>
+    <string name="summary_hide_clipboard_content">Android sẽ không hiện trước nội dung, vì có thể là mật khẩu.</string>
     <string name="title_settings_misc">KHÁC</string>
     <string name="perf_overlay_lite_bandwidth">Băng thông</string>
     <string name="perf_overlay_lite_network_decoding_delay">Độ trễ mạng/Giải mã</string>
     <string name="perf_overlay_lite_packet_loss">Tỷ lệ mất gói</string>
     <string name="quick_menu_title">Menu nhanh</string>
     <string name="wrong_import_format">Định dạng nhập sai, vui lòng kiểm tra lại!</string>
-    <string name="title_checkbox_gamepad_enable_battery_report">Bật báo cáo pin tay cầm</string>
-    <string name="summary_checkbox_gamepad_enable_battery_report">Báo cáo trạng thái pin tay cầm nếu có thể.\nTắt tùy chọn này nếu bạn gặp hiện tượng giật lag với màn hình cảm ứng/touchpad/bút cảm ứng/chuột.</string>
-    <string name="title_checkbox_enforce_display_mode">Bắt buộc chế độ hiển thị</string>
-    <string name="summary_checkbox_enforce_display_mode">Buộc surface sử dụng chế độ hiển thị tối ưu.\nCần thiết trên một số hệ thống (ví dụ như ColorOS) để thiết lập tốc độ làm tươi/độ phân giải chính xác.\nKhông bật trên ChromeCast 4K vì có thể gây lỗi.</string>
-    <string name="title_checkbox_use_virtual_display">Sử dụng màn hình ảo</string>
-    <string name="summary_checkbox_use_virtual_display">Sử dụng màn hình ảo mặc định.\nMàn hình ảo có thể tự động khớp với độ phân giải và tốc độ khung hình của phía client, cho trải nghiệm truyền phát mượt mà.\nYêu cầu Apollo là phần mềm truyền phát trên máy chủ.</string>
-    <string name="title_checkbox_resume_without_confirm">Tiếp tục nhanh</string>
+    <string name="title_checkbox_gamepad_enable_battery_report">Gửi mức pin tay cầm về PC</string>
+    <string name="summary_checkbox_gamepad_enable_battery_report">Tắt nếu bị giật khi dùng cảm ứng, bút hoặc chuột.</string>
+    <string name="title_checkbox_enforce_display_mode">Ép tần số quét cao</string>
+    <string name="summary_checkbox_enforce_display_mode">Giữ màn hình ở 120 Hz trên máy OPPO, OnePlus và realme. Không bật trên Chromecast 4K.</string>
+    <string name="title_checkbox_use_virtual_display">Luôn yêu cầu màn ảo</string>
+    <string name="summary_checkbox_use_virtual_display">Apollo tạo một màn hình ảo khớp với máy này. Không cần bật nếu PC đã tự tạo.</string>
+    <string name="title_checkbox_resume_without_confirm">Vào lại game ngay</string>
 
-        <string name="summary_checkbox_resume_without_confirm">Bỏ qua menu tiếp tục, mở lại ứng dụng ngay khi bấm nút.</string>
-    <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Giữ phím chức năng</string>
-    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Tự động giữ phím Shift, Ctrl... trên bàn phím ảo và bàn phím tùy chỉnh.</string>
+        <string name="summary_checkbox_resume_without_confirm">Không hỏi lại khi game vẫn đang chạy trên PC.</string>
+    <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Giữ Shift, Ctrl, Alt sau khi chạm</string>
+    <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Chạm để giữ cho phím kế tiếp, nhấn lâu để khoá. Bấm Alt+Tab bằng một ngón.</string>
     <string name="virtual_keyboard_hide">Ẩn\nBàn phím</string>
     <string name="mouse_mode_multi_touch">Chạm đa điểm</string>
     <string name="mouse_mode_absolute_touch">Chạm theo vị trí</string>
@@ -636,6 +636,164 @@
     <string name="menu_button">Menu</string>
 
     <!-- New Strings -->
-    <string name="title_enable_commit_text">Bật nhập commit-text (vuốt/giọng nói)</string>
-    <string name="summary_enable_commit_text">Chuyển tiếp văn bản nhiều ký tự từ bàn phím ảo (gõ vuốt, gợi ý, nhập giọng nói). Có thể gây lỗi với trò chơi yêu cầu nhập từng phím.</string>
+    <string name="title_enable_commit_text">Nhận gõ vuốt và giọng nói</string>
+    <string name="summary_enable_commit_text">Gửi cả cụm chữ từ bàn phím Android. Có thể gây lỗi với game cần từng phím.</string>
+    <string name="title_device_preset">Cấu hình tối ưu cho máy này</string>
+    <string name="summary_device_preset">%1$s</string>
+    <string name="device_preset_applied">Đã chỉnh cho %1$s</string>
+    <string name="resolution_prefix_panel_ratio">Đúng tỉ lệ màn hình</string>
+    <string name="custom_resolution_snapped">Đã chỉnh thành %1$s cho khớp tỉ lệ màn hình</string>
+    <string name="title_follow_window">Tự khớp theo cửa sổ</string>
+    <string name="summary_follow_window">Khi kéo đổi cỡ cửa sổ nổi, tự kết nối lại để màn ảo có cùng tỉ lệ. Mỗi lần hình sẽ dừng vài giây.</string>
+    <string name="game_menu_aspect">Tỉ lệ khung hình</string>
+    <string name="aspect_match_window">Khớp màn hình / cửa sổ</string>
+    <string name="aspect_custom">Tự nhập…</string>
+    <string name="aspect_invalid">Hãy nhập kiểu 21:9, 2.35 hoặc 2560x1600</string>
+    <string name="aspect_scale_fit">Hiển thị: vừa khung, giữ tỉ lệ</string>
+    <string name="aspect_scale_fill">Hiển thị: lấp đầy, cắt mép</string>
+    <string name="aspect_scale_stretch">Hiển thị: kéo giãn</string>
+    <string name="reframe_in_progress">Đang đổi màn ảo sang %1$dx%2$d…</string>
+    <string name="perf_display_rate">Tần số quét màn hình: %1$d Hz (yêu cầu %2$d)</string>
+    <string name="set_back">Quay lại</string>
+    <string name="set_search">Tìm cài đặt</string>
+    <string name="set_no_result">Không có mục nào khớp \"%1$s\"</string>
+    <string name="set_title">Cài đặt</string>
+    <string name="set_page_video">Độ trễ, codec và HDR</string>
+    <string name="set_page_video_summary">Nhịp khung hình, giải mã nhanh, màu sắc, mạng</string>
+    <string name="set_page_screen">Cửa sổ và màn hình</string>
+    <string name="set_page_screen_summary">Cửa sổ nổi, xoay, phóng to, màn ảo, kính 3D</string>
+    <string name="set_page_pad">Tay cầm</string>
+    <string name="set_page_pad_summary">Nút bấm, rung, cảm biến, tương thích</string>
+    <string name="set_page_overlay">Nút ảo và bàn phím ảo</string>
+    <string name="set_page_overlay_summary">Tay cầm, phím tắt và macro, bàn phím, pad chuột</string>
+    <string name="set_page_about">Danh sách game và trợ giúp</string>
+    <string name="set_page_about_summary">Biểu tượng, số liệu đã ghi, thông tin gỡ lỗi</string>
+    <string name="set_cat_pad_mouse">Dùng tay cầm làm chuột</string>
+    <string name="resolution_lines">%1$dp  (%2$s)</string>
+    <string name="resolution_panel">Gốc  (%1$s)</string>
+    <string name="resolution_recommended">%1$s  ·  nên dùng</string>
+    <string name="resolution_16_9">16:9  %1$s  (%2$s)</string>
+    <string name="resolution_current">Đang dùng  (%1$s)</string>
+    <string name="summary_checkbox_ultra_low_latency">Dùng công tắc giải mã riêng của Snapdragon 8 Gen 2 trở lên và MediaTek. Tắt nếu hình bị giật hoặc nhấp nháy.</string>
+    <string name="title_checkbox_ultra_low_latency">Giải mã nhanh (Snapdragon / MediaTek)</string>
+    <string name="summary_render_mode">Hai hình cạnh nhau. AI tự tạo chiều sâu nên tốn pin và nóng máy hơn.</string>
+    <string name="title_render_mode">Hình 3D cho kính</string>
+    <string name="title_render_mode_strength_title">Độ mạnh hiệu ứng 3D</string>
+    <string name="title_render_mode_strength_description">Mốc 50. Cao hơn thì nổi rõ hơn nhưng dễ mỏi mắt.</string>
+    <string name="title_render_mode_convergence_title">Điểm hội tụ 3D</string>
+    <string name="title_render_mode_convergence_description">50 là cân bằng, 0 là nổi trước màn hình, 100 là chìm sau màn hình.</string>
+    <string name="title_render_mode_balance_shift_title">Cân bằng hai mắt</string>
+    <string name="title_render_mode_balance_shift_description">Mốc 50: hai mắt chia đều chiều sâu.</string>
+    <string name="summary_fullexdisplay_mode">Hiển thị toàn bộ trên màn hình ngoài, tự khớp độ phân giải và tần số quét. Khi bật, các số tự chỉnh không có tác dụng.</string>
+    <string name="title_fullexdisplay_mode">Dùng hẳn màn hình ngoài (Beta)</string>
+    <string name="summary_enable_rumble">Tay cầm phải có hỗ trợ rung.</string>
+    <string name="title_enable_rumble">Rung tay cầm</string>
+    <string name="summary_checkbox_remember_mouse_mode">Lần sau dùng lại kiểu bạn đã đổi trong menu nhanh.</string>
+    <string name="title_checkbox_remember_mouse_mode">Nhớ kiểu đổi khi đang stream</string>
+    <string name="summary_right_alt_as_meta">Đổi phím Alt phải thành phím Command khi điều khiển máy Mac.</string>
+    <string name="title_checkbox_right_alt_as_meta">Alt phải làm Command (Mac)</string>
+    <string name="summary_floating_button">Mở menu nhanh bằng một nút trên màn hình.</string>
+    <string name="title_floating_button">Thêm nút nổi</string>
+    <string name="title_checkbox_full_screen">Ẩn thanh hệ thống</string>
+    <string name="summary_checkbox_full_screen">Ẩn thanh trạng thái và thanh điều hướng.</string>
+    <string name="summary_onscreen_keyboard_autofit">Khi tắt, bàn phím tự vừa màn hình.</string>
+    <string name="title_onscreen_keyboard_autofit">Tự đặt kích thước</string>
+    <string name="summary_show_overlay_zoom_toggle_button">Hiện nút kéo được ở mép trên để bật tắt phóng to và di hình.</string>
+    <string name="title_show_overlay_zoom_toggle_button">Nút phóng to</string>
+    <string name="summary_checkbox_remember_zoom_pan">Giữ mức phóng to và vị trí hình cho lần sau.</string>
+    <string name="title_checkbox_remember_zoom_pan">Nhớ mức phóng to</string>
+    <string name="summary_checkbox_enable_perf_overlay_bottom">Khi tắt, bảng nằm ở mép trên.</string>
+    <string name="title_checkbox_enable_perf_overlay_bottom">Đặt ở mép dưới</string>
+    <string name="summary_checkbox_enable_perf_logging">Chỉ lưu trên máy này. Tắt đi sẽ xóa số liệu đã ghi.</string>
+    <string name="title_checkbox_enable_perf_logging">Ghi số liệu mỗi lần stream</string>
+    <string name="summary_share_performance_logs">Gửi số liệu cho bạn bè hoặc cộng đồng.</string>
+    <string name="title_share_performance_logs_button">Chia sẻ số liệu</string>
+    <string name="summary_performance_link">Trang do cộng đồng tự quản lý.</string>
+    <string name="title_performance_link">Số liệu của các máy khác</string>
+    <string name="summary_prevent_packet_loss">Thử bật nếu mạng tốt mà vẫn mất gói không rõ lý do.</string>
+    <string name="title_prevent_packet_loss">Giảm mất gói</string>
+    <string name="device_preset_in_use">%1$s\nĐang dùng</string>
+    <string name="device_preset_tap">%1$s\nCài đặt hiện tại khác cấu hình này. Chạm để áp dụng.</string>
+    <string name="set_summary_seekbar_metered_bitrate_kbps">Đặt 0 để tự dùng ¼ bitrate chính.</string>
+    <string name="set_title_custom_refresh_rate">Tự nhập tốc độ khung hình</string>
+    <string name="set_title_edit_diy_bitrate">Tự nhập bitrate</string>
+    <string name="set_title_checkbox_vibrate_osc">Rung theo game</string>
+    <string name="set_summary_seekbar_osc_opacity">Áp dụng cho tay cầm ảo và phím ảo.</string>
+    <string name="set_title_checkbox_vibrate_keyboard">Rung khi bấm nút</string>
+    <string name="set_cat_main_picture">Hình ảnh</string>
+    <string name="set_cat_main_stream">Khi đang stream</string>
+    <string name="set_cat_main_control">Điều khiển</string>
+    <string name="set_cat_main_app">Âm thanh và ứng dụng</string>
+    <string name="set_page_menu">Menu nhanh và thông báo</string>
+    <string name="set_page_menu_summary">Nút Back, nút nổi, phím gửi nhanh, cảnh báo</string>
+    <string name="set_page_touch">Cảm ứng</string>
+    <string name="set_page_touch_summary">Kiểu chạm, cử chỉ, độ nhạy</string>
+    <string name="set_page_mouse">Chuột và bàn phím rời</string>
+    <string name="set_page_mouse_summary">Con trỏ, bàn di chuột, đổi phím</string>
+    <string name="set_page_sound">Âm thanh và clipboard</string>
+    <string name="set_page_sound_summary">Loa vòm, phát tiếng trên PC, sao chép qua lại</string>
+    <string name="set_page_custom">Tự nhập số</string>
+    <string name="set_cat_video_speed">Độ mượt và độ trễ</string>
+    <string name="set_cat_video_color">Codec và màu sắc</string>
+    <string name="set_cat_video_network">Mạng</string>
+    <string name="set_cat_screen_window">Cửa sổ nổi</string>
+    <string name="set_cat_screen_full">Toàn màn hình và xoay</string>
+    <string name="set_cat_screen_zoom">Phóng to</string>
+    <string name="set_cat_screen_virtual">Màn ảo trên PC</string>
+    <string name="set_cat_screen_external">Màn hình ngoài và kính 3D</string>
+    <string name="set_cat_menu_quick">Menu nhanh</string>
+    <string name="set_cat_menu_keys">Phím gửi nhanh trong menu</string>
+    <string name="set_cat_menu_notice">Thông báo</string>
+    <string name="set_cat_touch_mode">Kiểu chạm</string>
+    <string name="set_cat_touch_multi">Riêng cho chạm đa điểm</string>
+    <string name="set_cat_touch_trackpad">Riêng cho kiểu bàn di chuột</string>
+    <string name="set_cat_overlay_pad">Nút trên màn hình</string>
+    <string name="set_cat_overlay_keys">Phím ảo tự xếp</string>
+    <string name="set_cat_overlay_keyboard">Cảm giác bấm</string>
+    <string name="set_cat_overlay_common">Chung cho các nút ảo</string>
+    <string name="set_cat_pad_buttons">Nút và cần điều khiển</string>
+    <string name="set_cat_pad_rumble">Rung</string>
+    <string name="set_cat_pad_motion">Cảm biến chuyển động</string>
+    <string name="set_cat_pad_compat">Tương thích</string>
+    <string name="set_cat_mouse_mouse">Chuột</string>
+    <string name="set_cat_mouse_trackpad">Bàn di chuột của bàn phím rời</string>
+    <string name="set_cat_mouse_keyboard">Bàn phím</string>
+    <string name="set_cat_sound_audio">Âm thanh</string>
+    <string name="set_cat_sound_clipboard">Clipboard</string>
+    <string name="set_cat_sound_gfe">PC dùng GeForce Experience cũ</string>
+    <string name="set_cat_about_apps">Danh sách game</string>
+    <string name="set_cat_about_stats">Số liệu hiệu năng</string>
+    <string name="set_cat_about_help">Trợ giúp</string>
+    <string name="set_cat_custom_values">Tự nhập số</string>
+    <string name="set_enter_value">Tự nhập…</string>
+    <string name="set_in_use">Đang dùng: %1$s</string>
+    <string name="set_overlay_state">Lúc bắt đầu: tay cầm %1$s  ·  phím tắt %2$s</string>
+    <string name="set_on">hiện</string>
+    <string name="set_off">ẩn</string>
+    <string name="set_search_section">%1$s  ›  %2$s</string>
+
+    <!-- Profiles -->
+    <string name="title_edit_profile">Sửa hồ sơ</string>
+    <string name="profile_manager_new_profile">Hồ sơ mới</string>
+    <string name="profile_manager_profile_not_found">Không tìm thấy hồ sơ</string>
+    <string name="profile_manager_edit_profile">"Sửa hồ sơ: "</string>
+    <string name="profile_manager_profile">"Hồ sơ "</string>
+    <string name="profile_manager_profile_saved">Đã lưu hồ sơ \'%s\'.</string>
+    <string name="profile_manager_edit_profile_name">Đổi tên hồ sơ</string>
+    <string name="profile_manager_name_cannot_be_blank">Cần nhập tên</string>
+    <string name="profile_manager_edit_profile_with">Sửa hồ sơ: %s</string>
+    <string name="profile_manager_new_profile_with">Hồ sơ mới: %s</string>
+    <string name="profile_manager_no_profiles_yet">Chưa có hồ sơ</string>
+    <string name="profile_manager_profiles_description">Mỗi hồ sơ lưu một bộ cài đặt riêng để chuyển nhanh, ví dụ một bộ để chơi game và một bộ để làm việc.</string>
+    <string name="profile_manager_tap_create_profile">Chạm + để tạo hồ sơ đầu tiên</string>
+    <string name="profile_manager_choose_profile">Chọn hồ sơ</string>
+    <string name="profile_manager_deactivated_profile">Đã tắt hồ sơ</string>
+    <string name="profile_manager_activated_profile">Đang dùng hồ sơ \'%s\'</string>
+    <string name="profile_manager_delete_profile">Xoá hồ sơ</string>
+    <string name="profile_manager_confirm_profile_deleteion">Xoá hồ sơ \'%s\'?</string>
+    <string name="profile_manager_delete">Xoá</string>
+    <string name="profile_manager_profile_deleted">Đã xoá hồ sơ \'%s\'</string>
+    <string name="profile_manager_failed_to_save">Không lưu được hồ sơ.</string>
+    <string name="profile_manager_failed_to_load">Không đọc được hồ sơ.</string>
+    <string name="profile_manager_active_profile">Đang dùng hồ sơ: %s</string>
 </resources>

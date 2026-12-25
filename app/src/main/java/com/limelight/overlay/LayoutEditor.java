@@ -1,0 +1,426 @@
+package com.limelight.overlay;
+
+import android.annotation.SuppressLint;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.limelight.R;
+import com.limelight.look.Behind;
+import com.limelight.look.Block;
+import com.limelight.look.Look;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Moves, resizes, adds and changes the buttons right where they are used. */
+@SuppressLint("ViewConstructor")
+final class LayoutEditor extends FrameLayout {
+    private static final int DRAG = 1, RESIZE = 2, PINCH = 3;
+    private static final float SMALLEST = 4, LARGEST = 90, SNAP = 0.8f;
+
+    private final OverlayManager manager;
+    private final Ui ui;
+    private final Mm mm;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final List<OverlayLayout> history = new ArrayList<>();
+    private final LinearLayout card, body;
+    private OverlayItem selected;
+
+    private int gesture;
+    private boolean changed;
+    private float grabX, grabY, startSpread;
+    private RectF startPlace;
+    private Float guideX, guideY;
+
+    LayoutEditor(OverlayManager manager) {
+        super(manager.ui.context);
+        this.manager = manager;
+        ui = manager.ui;
+        mm = manager.mm;
+        setWillNotDraw(false);
+        card = new Card();
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(new Block(card, Block.FLOAT, 22, 0));
+        Behind.under(card, Ui.screen(ui.context));
+        card.setClickable(true);
+        body = ui.column();
+        body.setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(12));
+        fill();
+        addView(card, new LayoutParams(ui.dp(312), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+    }
+
+    /** Can be pulled out of the way by its title. */
+    private final class Card extends LinearLayout {
+        private float x, y, fromX, fromY;
+        private boolean moving;
+
+        Card() {
+            super(ui.context);
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                x = event.getRawX();
+                y = event.getRawY();
+                fromX = getTranslationX();
+                fromY = getTranslationY();
+                moving = event.getY() < ui.dp(48);
+            }
+            return moving && event.getActionMasked() == MotionEvent.ACTION_MOVE &&
+                    Math.hypot(event.getRawX() - x, event.getRawY() - y) > ui.dp(8);
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (moving && event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                shift(fromX + event.getRawX() - x, fromY + event.getRawY() - y);
+            }
+            return true;
+        }
+
+        private void shift(float x, float y) {
+            View area = LayoutEditor.this;
+            setTranslationX(Math.max(-getLeft(), Math.min(area.getWidth() - getRight(), x)));
+            setTranslationY(Math.max(-getTop(), Math.min(area.getHeight() - getBottom(), y)));
+        }
+    }
+
+    private OverlayLayout layout() {
+        return manager.store.active();
+    }
+
+    private RectF place(OverlayItem item) {
+        return layout().place(item, manager.areaWidthMm(), manager.areaHeightMm());
+    }
+
+    /** Call before every change. The arrangement on screen becomes the one of this orientation. */
+    private void remember() {
+        history.add(layout().copy());
+        if (history.size() > 40) history.remove(0);
+        layout().adopt(manager.areaWidthMm(), manager.areaHeightMm());
+    }
+
+    private void undo() {
+        if (history.isEmpty()) return;
+        manager.store.layouts.set(manager.store.activeIndex(), history.remove(history.size() - 1));
+        selected = null;
+        manager.rebuildItems();
+        manager.applyLook();
+        fill();
+    }
+
+    void save() {
+        manager.store.save();
+    }
+
+    void areaChanged() {
+        invalidate();
+    }
+
+    private void select(OverlayItem item) {
+        selected = item;
+        fill();
+        invalidate();
+        if (item == null) return;
+        // The card makes room for the button
+        RectF r = place(item);
+        float left = r.left * mm.x, right = r.right * mm.x, x = card.getX(), width = card.getWidth();
+        if (width > 0 && right > x && left < x + width) {
+            float free = getWidth() - width - ui.dp(12);
+            card.setTranslationX((r.centerX() * mm.x < getWidth() / 2f ? free : ui.dp(12)) - card.getLeft());
+        }
+    }
+
+    private void fill() {
+        card.removeAllViews();
+        body.removeAllViews();
+        LinearLayout top = ui.row();
+        top.setPadding(ui.dp(16), ui.dp(6), ui.dp(8), ui.dp(2));
+        TextView title = ui.text(selected == null ? layout().name : selected.title(ui.context), 16, Ui.TEXT);
+        title.setSingleLine();
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        ImageView undo = ui.iconButton(R.drawable.ic_ov_undo, ui.string(R.string.ov_undo), history.isEmpty() ? Look.alpha(Ui.TEXT, .35) : Ui.TEXT, this::undo);
+        int pad = ui.dp(9);
+        undo.setPadding(pad, pad, pad, pad);
+        top.addView(undo, new LinearLayout.LayoutParams(ui.dp(42), ui.dp(42)));
+        top.addView(ui.button(0, ui.string(R.string.ov_done), true, () -> manager.closeLayer(this)));
+        card.addView(top);
+
+        if (selected == null) {
+            Ui.Flow actions = new Ui.Flow(ui.context, ui.dp(8));
+            actions.addView(ui.button(R.drawable.ic_ov_add, ui.string(R.string.ov_add), false, this::add));
+            actions.addView(ui.button(R.drawable.ic_ov_palette, ui.string(R.string.ov_look), false, () -> LayoutSheets.look(manager, this::remember)));
+            actions.addView(ui.button(R.drawable.ic_ov_layers, ui.string(R.string.ov_layouts), false, () -> LayoutSheets.layouts(manager, () -> {
+                // Steps of another layout cannot be undone here
+                history.clear();
+                select(null);
+            })));
+            actions.setPadding(0, 0, 0, 0);
+            body.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            body.addView(ui.note(ui.string(R.string.ov_editor_help)));
+        } else {
+            fillSelected();
+        }
+        ScrollView scroll = new ScrollView(ui.context);
+        if (body.getParent() != null) ((ViewGroup) body.getParent()).removeView(body);
+        scroll.addView(body);
+        card.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+    }
+
+    private void fillSelected() {
+        OverlayItem item = selected;
+        RectF now = place(item);
+        float shape = now.height() / now.width();
+        boolean[] remembered = new boolean[1];
+        body.addView(ui.slider(ui.string(R.string.ov_size), 40, 400, 2, Math.round(now.width() * 10),
+                v -> String.format(Locale.getDefault(), "%.1f mm", v / 10f), v -> {
+                    if (!remembered[0]) remember();
+                    remembered[0] = true;
+                    RectF r = place(item);
+                    float w = v / 10f, h = Math.max(3, w * shape);
+                    put(item, new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2));
+                }, () -> remembered[0] = false));
+        body.addView(ui.toggle(ui.string(R.string.ov_own_opacity), null, item.opacity != null, on -> {
+            remember();
+            item.opacity = on ? layout().opacity : null;
+            manager.applyItemLook();
+            fill();
+        }));
+        if (item.opacity != null) {
+            body.addView(ui.slider(ui.string(R.string.ov_opacity), 5, 100, 5, item.opacity, v -> v + "%", v -> {
+                item.opacity = v;
+                manager.applyItemLook();
+            }, null));
+        }
+        if (item.type.equals(OverlayItem.STICK)) {
+            body.addView(ui.toggle(ui.string(R.string.ov_free_stick), ui.string(R.string.ov_free_stick_hint), item.free, on -> {
+                remember();
+                item.free = on;
+                manager.rebuildItems();
+            }));
+        }
+        Ui.Flow actions = new Ui.Flow(ui.context, ui.dp(8));
+        if (item.type.equals(OverlayItem.BUTTON)) {
+            actions.addView(ui.button(R.drawable.ic_ov_edit, ui.string(R.string.ov_edit_keys), false, () ->
+                    manager.openLayer(new ShortcutEditor(manager, item, edited -> {
+                        remember();
+                        item.steps.clear();
+                        item.steps.addAll(edited.steps);
+                        item.label = edited.label;
+                        item.toggle = edited.toggle;
+                        item.repeat = edited.repeat;
+                        manager.rebuildItems();
+                        select(item);
+                    }))));
+        }
+        actions.addView(ui.button(R.drawable.ic_ov_copy, ui.string(R.string.ov_duplicate), false, () -> {
+            OverlayItem copy = item.copy();
+            insert(copy, place(item));
+        }));
+        actions.addView(ui.button(R.drawable.ic_ov_delete, ui.string(R.string.ov_delete), false, () -> {
+            remember();
+            layout().items.remove(item);
+            manager.rebuildItems();
+            select(null);
+        }));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = ui.dp(6);
+        body.addView(actions, params);
+    }
+
+    private void add() {
+        LayoutSheets.add(manager,
+                () -> manager.openLayer(new ShortcutEditor(manager, null, item -> insert(item, null))),
+                item -> insert(item, null));
+    }
+
+    /** Next to the given place, or in the upper middle for something new. */
+    private void insert(OverlayItem item, RectF beside) {
+        remember();
+        float width = manager.areaWidthMm(), height = manager.areaHeightMm(), u = OverlayLayout.unit(width, height);
+        RectF r;
+        if (beside != null) {
+            r = new RectF(beside);
+            r.offset(beside.right + beside.width() + 1 < width ? beside.width() + 1 : -beside.width() - 1, 0);
+        } else {
+            boolean button = item.type.equals(OverlayItem.BUTTON), pad = item.isGamepad();
+            float w = button ? pad ? u : u * 1.35f : u * 2.8f, h = button ? pad ? u : u * 0.85f : u * 2.8f;
+            r = new RectF(width / 2 - w / 2, height * 0.24f - h / 2, width / 2 + w / 2, height * 0.24f + h / 2);
+            for (int tries = 0; tries < 12 && overlaps(r); tries++) {
+                r.offset(w + 1, 0);
+                if (r.right > width) r.offset(-width / 2, h + 1);
+            }
+        }
+        layout().items.add(item);
+        layout().setPlace(item, r, width, height);
+        manager.rebuildItems();
+        select(item);
+    }
+
+    private boolean overlaps(RectF r) {
+        for (OverlayItem other : layout().items) {
+            if (RectF.intersects(r, place(other))) return true;
+        }
+        return false;
+    }
+
+    private void put(OverlayItem item, RectF r) {
+        layout().setPlace(item, r, manager.areaWidthMm(), manager.areaHeightMm());
+        manager.placeItems();
+        invalidate();
+    }
+
+    private OverlayItem itemAt(float x, float y) {
+        List<OverlayItem> items = layout().items;
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (place(items.get(i)).contains(x, y)) return items.get(i);
+        }
+        return null;
+    }
+
+    private static boolean isSquare(OverlayItem item) {
+        return !item.type.equals(OverlayItem.BUTTON) || item.isGamepad() && Math.abs(item.landscape == null ? 0 : item.landscape.width - item.landscape.height) < 0.1f;
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        float x = event.getX() / mm.x, y = event.getY() / mm.y;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                gesture = 0;
+                changed = false;
+                if (selected != null) {
+                    RectF r = place(selected);
+                    if (Math.hypot(x - r.right, y - r.bottom) < 4) gesture = RESIZE;
+                }
+                if (gesture == 0) {
+                    OverlayItem hit = itemAt(x, y);
+                    if (hit != selected) select(hit);
+                    gesture = hit == null ? 0 : DRAG;
+                }
+                if (selected != null) startPlace = place(selected);
+                grabX = x;
+                grabY = y;
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (selected != null && event.getPointerCount() == 2) {
+                    gesture = PINCH;
+                    startPlace = place(selected);
+                    startSpread = spread(event);
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (gesture == 0 || selected == null) break;
+                if (!changed) {
+                    float moved = gesture == PINCH ? Math.abs(spread(event) - startSpread) : (float) Math.hypot(x - grabX, y - grabY);
+                    if (moved < 0.8f) break;
+                    remember();
+                    changed = true;
+                }
+                RectF r = new RectF(startPlace);
+                if (gesture == DRAG) {
+                    r.offset(x - grabX, y - grabY);
+                    snap(r);
+                } else if (gesture == RESIZE) {
+                    float w = limit(r.width() + x - grabX), h = limit(r.height() + y - grabY);
+                    if (isSquare(selected)) w = h = Math.max(w, h);
+                    r.right = r.left + w;
+                    r.bottom = r.top + h;
+                } else if (event.getPointerCount() >= 2) {
+                    float scale = spread(event) / Math.max(1, startSpread);
+                    float w = limit(r.width() * scale), h = limit(r.height() * scale);
+                    r.set(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2);
+                } else {
+                    break;
+                }
+                put(selected, r);
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                gesture = 0;
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                gesture = 0;
+                guideX = guideY = null;
+                if (changed) fill();
+                invalidate();
+                break;
+        }
+        return true;
+    }
+
+    private float spread(MotionEvent event) {
+        return event.getPointerCount() < 2 ? 0 : (float) Math.hypot((event.getX(0) - event.getX(1)) / mm.x, (event.getY(0) - event.getY(1)) / mm.y);
+    }
+
+    private static float limit(float size) {
+        return Math.max(SMALLEST, Math.min(LARGEST, size));
+    }
+
+    /** Lines up with the edges and centers of the other buttons. */
+    private void snap(RectF r) {
+        guideX = guideY = null;
+        float bestX = SNAP, bestY = SNAP, moveX = 0, moveY = 0;
+        List<RectF> others = new ArrayList<>();
+        for (OverlayItem other : layout().items) {
+            if (other != selected) others.add(place(other));
+        }
+        float middle = manager.areaWidthMm() / 2;
+        others.add(new RectF(middle, -1000, middle, -1000));
+        for (RectF o : others) {
+            float[] mine = {r.left, r.centerX(), r.right}, its = {o.left, o.centerX(), o.right};
+            float[] mineY = {r.top, r.centerY(), r.bottom}, itsY = {o.top, o.centerY(), o.bottom};
+            for (int i = 0; i < 3; i++) {
+                if (Math.abs(its[i] - mine[i]) < bestX) {
+                    bestX = Math.abs(its[i] - mine[i]);
+                    moveX = its[i] - mine[i];
+                    guideX = its[i];
+                }
+                if (Math.abs(itsY[i] - mineY[i]) < bestY) {
+                    bestY = Math.abs(itsY[i] - mineY[i]);
+                    moveY = itsY[i] - mineY[i];
+                    guideY = itsY[i];
+                }
+            }
+        }
+        r.offset(moveX, moveY);
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        canvas.drawColor(0x40000000);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1, 0.12f * mm.x));
+        paint.setColor(0x59FFFFFF);
+        float corner = 1.2f * mm.x;
+        for (OverlayItem item : layout().items) {
+            RectF r = place(item);
+            if (item != selected) canvas.drawRoundRect(r.left * mm.x, r.top * mm.y, r.right * mm.x, r.bottom * mm.y, corner, corner, paint);
+        }
+        paint.setColor(Ui.ACCENT);
+        if (guideX != null) canvas.drawLine(guideX * mm.x, 0, guideX * mm.x, getHeight(), paint);
+        if (guideY != null) canvas.drawLine(0, guideY * mm.y, getWidth(), guideY * mm.y, paint);
+        if (selected != null) {
+            RectF r = place(selected);
+            paint.setStrokeWidth(0.4f * mm.x);
+            canvas.drawRoundRect(r.left * mm.x, r.top * mm.y, r.right * mm.x, r.bottom * mm.y, corner, corner, paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(r.right * mm.x, r.bottom * mm.y, 1.5f * mm.x, paint);
+        }
+    }
+}
