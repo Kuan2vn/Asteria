@@ -27,7 +27,7 @@ import java.util.Locale;
 @SuppressLint("ViewConstructor")
 final class LayoutEditor extends FrameLayout {
     private static final int DRAG = 1, RESIZE = 2, PINCH = 3;
-    private static final float SMALLEST = 4, LARGEST = 90, SNAP = 0.8f;
+    private static final float SMALLEST = 4, LARGEST = 90, SNAP = 0.8f, SMALLEST_ZONE = 8;
 
     private final OverlayManager manager;
     private final Ui ui;
@@ -43,6 +43,11 @@ final class LayoutEditor extends FrameLayout {
     private float grabX, grabY, startSpread;
     private RectF startPlace;
     private Float guideX, guideY;
+    /** An area whose place is being drawn, the finger that draws it, and what tells to do so. */
+    private OverlayItem drawing;
+    private RectF drawn;
+    private LinearLayout hint;
+    private View gestures;
 
     LayoutEditor(OverlayManager manager) {
         super(manager.ui.context);
@@ -164,12 +169,14 @@ final class LayoutEditor extends FrameLayout {
         if (selected == null) {
             Ui.Flow actions = new Ui.Flow(ui.context, ui.dp(8));
             actions.addView(ui.button(R.drawable.ic_ov_add, ui.string(R.string.ov_add), false, this::add));
+            actions.addView(ui.button(R.drawable.ic_ov_zone, ui.string(R.string.ov_zones), false, this::addZone));
             actions.addView(ui.button(R.drawable.ic_ov_palette, ui.string(R.string.ov_look), false, () -> LayoutSheets.look(manager, this::remember)));
             actions.addView(ui.button(R.drawable.ic_ov_layers, ui.string(R.string.ov_layouts), false, () -> LayoutSheets.layouts(manager, () -> {
                 // Steps of another layout cannot be undone here
                 history.clear();
                 select(null);
             })));
+            actions.addView(ui.button(R.drawable.ic_ov_info, ui.string(R.string.ov_recipes), false, this::showRecipes));
             actions.setPadding(0, 0, 0, 0);
             body.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             body.addView(ui.note(ui.string(R.string.ov_editor_help)));
@@ -220,7 +227,8 @@ final class LayoutEditor extends FrameLayout {
         params.bottomMargin = ui.dp(4);
         body.addView(actions, params);
         boolean[] remembered = new boolean[1];
-        body.addView(ui.slider(ui.string(R.string.ov_size), 40, 400, 2, Math.round(now.width() * 10),
+        if (item.isZone()) body.addView(ui.note(ui.string(R.string.ov_zone_hint)));
+        else body.addView(ui.slider(ui.string(R.string.ov_size), 40, 400, 2, Math.round(now.width() * 10),
                 v -> String.format(Locale.getDefault(), "%.1f mm", v / 10f), v -> {
                     if (!remembered[0]) remember();
                     remembered[0] = true;
@@ -228,13 +236,13 @@ final class LayoutEditor extends FrameLayout {
                     float w = v / 10f, h = Math.max(3, w * shape);
                     put(item, new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2));
                 }, () -> remembered[0] = false));
-        body.addView(ui.toggle(ui.string(R.string.ov_own_opacity), null, item.opacity != null, on -> {
+        if (!item.isZone()) body.addView(ui.toggle(ui.string(R.string.ov_own_opacity), null, item.opacity != null, on -> {
             remember();
             item.opacity = on ? layout().opacity : null;
             manager.applyItemLook();
             fill();
         }));
-        if (item.opacity != null) {
+        if (item.opacity != null && !item.isZone()) {
             body.addView(manager.clearness(R.string.ov_opacity, item.opacity, v -> {
                 item.opacity = v;
                 manager.applyItemLook();
@@ -261,8 +269,10 @@ final class LayoutEditor extends FrameLayout {
 
     /** One place for the finger, several things to do with it. */
     private void fillGestures(OverlayItem item, boolean button) {
-        body.addView(ui.heading(ui.string(R.string.ov_gestures)));
+        gestures = ui.heading(ui.string(R.string.ov_gestures));
+        body.addView(gestures);
         body.addView(ui.note(ui.string(button ? R.string.ov_gestures_button : R.string.ov_gestures_stick)));
+        body.addView(ui.button(R.drawable.ic_ov_info, ui.string(R.string.ov_recipes), false, this::showRecipes), ui.spaced(0, 2, 0, 6));
         if (button) {
             gesture(item, OverlayItem.HOLD, R.string.ov_on_hold);
             String[] targets = {"", OverlayItem.PAD_RIGHT, OverlayItem.PAD_LEFT, OverlayItem.MOUSE, OverlayItem.WAYS};
@@ -369,13 +379,99 @@ final class LayoutEditor extends FrameLayout {
 
     private void add() {
         LayoutSheets.add(manager,
-                () -> manager.openLayer(new ShortcutEditor(manager, null, item -> insert(item, null))),
+                () -> manager.openLayer(new ShortcutEditor(manager, null, item -> insert(item, null))), this::addZone,
                 item -> insert(item, null));
+    }
+
+    private void addZone() {
+        LayoutSheets.zones(manager, target -> draw(OverlayItem.zone(target)), (item, place) -> insertAt(item, place));
+    }
+
+    /** Examples that are taken over into the selected button, or become a button of their own. */
+    private void showRecipes() {
+        Recipes.open(manager, selected, this::addZone, (sample, onto) -> {
+            if (onto) {
+                remember();
+                sample.giveTo(selected);
+                manager.rebuildItems();
+                select(selected);
+            } else {
+                insert(sample, null);
+            }
+            // What the example has set is further down
+            View shown = gestures;
+            post(() -> scroll.scrollTo(0, shown.getTop()));
+        });
+    }
+
+    private void draw(OverlayItem item) {
+        select(null);
+        drawing = item;
+        drawn = null;
+        card.setVisibility(GONE);
+        // Only its cross takes touches: a frame may start on the words
+        hint = ui.row();
+        hint.setBackground(Ui.round(0xE614161B, ui.dp(22)));
+        hint.setPadding(ui.dp(16), 0, ui.dp(2), 0);
+        hint.addView(ui.text(ui.context.getString(R.string.ov_zone_draw_hint, ui.string(item.target.equals(OverlayItem.PAD_LEFT) ? R.string.ov_left_stick :
+                item.target.equals(OverlayItem.PAD_RIGHT) ? R.string.ov_right_stick : R.string.ov_tab_mouse_only)), 14, Ui.TEXT));
+        ImageView cross = ui.iconButton(R.drawable.ic_ov_close, ui.string(android.R.string.cancel), Ui.HINT, this::stopDrawing);
+        cross.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+        hint.addView(cross, new LinearLayout.LayoutParams(ui.dp(42), ui.dp(42)));
+        LayoutParams params = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);
+        params.topMargin = ui.dp(16);
+        addView(hint, params);
+        invalidate();
+    }
+
+    /** Returns whether there was something to stop. */
+    boolean stopDrawing() {
+        if (drawing == null) return false;
+        drawing = null;
+        drawn = null;
+        removeView(hint);
+        card.setVisibility(VISIBLE);
+        invalidate();
+        return true;
+    }
+
+    private void drawArea(MotionEvent event, float x, float y) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                grabX = x;
+                grabY = y;
+            case MotionEvent.ACTION_MOVE:
+                drawn = new RectF(Math.min(grabX, x), Math.min(grabY, y), Math.max(grabX, x), Math.max(grabY, y));
+                drawn.intersect(0, 0, manager.areaWidthMm(), manager.areaHeightMm());
+                break;
+            case MotionEvent.ACTION_UP:
+                OverlayItem item = drawing;
+                RectF r = drawn;
+                drawn = null;
+                if (r == null || r.width() < SMALLEST_ZONE || r.height() < SMALLEST_ZONE) {
+                    android.widget.Toast.makeText(manager.activity, R.string.ov_zone_small, android.widget.Toast.LENGTH_SHORT).show();
+                    break;
+                }
+                stopDrawing();
+                insertAt(item, r);
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                drawn = null;
+                break;
+        }
+        invalidate();
+    }
+
+    private void insertAt(OverlayItem item, RectF r) {
+        remember();
+        layout().items.add(item);
+        layout().setPlace(item, r, manager.areaWidthMm(), manager.areaHeightMm());
+        manager.rebuildItems();
+        select(item);
     }
 
     /** Next to the given place, or in the upper middle for something new. */
     private void insert(OverlayItem item, RectF beside) {
-        remember();
         float width = manager.areaWidthMm(), height = manager.areaHeightMm(), u = OverlayLayout.unit(width, height) * manager.area().size;
         RectF r;
         if (beside != null) {
@@ -390,10 +486,7 @@ final class LayoutEditor extends FrameLayout {
                 if (r.right > width) r.offset(-width / 2, h + 1);
             }
         }
-        layout().items.add(item);
-        layout().setPlace(item, r, width, height);
-        manager.rebuildItems();
-        select(item);
+        insertAt(item, r);
     }
 
     private boolean overlaps(RectF r) {
@@ -414,15 +507,17 @@ final class LayoutEditor extends FrameLayout {
         List<RectF> places = layout().places(manager.area());
         for (int i = items.size() - 1; i >= 0; i--) {
             // Things lying on a wide camera area come first
-            if (places.get(i).contains(x, y) && !items.get(i).free) return items.get(i);
+            if (places.get(i).contains(x, y) && !items.get(i).isZone()) return items.get(i);
         }
-        for (int i = 0; i < items.size(); i++) {
-            if (places.get(i).contains(x, y)) return items.get(i);
+        items = layout().stacked();
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (place(items.get(i)).contains(x, y)) return items.get(i);
         }
         return null;
     }
 
     private static boolean isSquare(OverlayItem item) {
+        if (item.isZone()) return false;
         if (!item.type.equals(OverlayItem.BUTTON) || isRound(item)) return true;
         return item.shape.isEmpty() && item.isGamepad() && Math.abs(item.landscape == null ? 0 : item.landscape.width - item.landscape.height) < 0.1f;
     }
@@ -431,6 +526,10 @@ final class LayoutEditor extends FrameLayout {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         float x = event.getX() / mm.x, y = event.getY() / mm.y;
+        if (drawing != null) {
+            drawArea(event, x, y);
+            return true;
+        }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 gesture = 0;
@@ -499,8 +598,8 @@ final class LayoutEditor extends FrameLayout {
         return event.getPointerCount() < 2 ? 0 : (float) Math.hypot((event.getX(0) - event.getX(1)) / mm.x, (event.getY(0) - event.getY(1)) / mm.y);
     }
 
-    private static float limit(float size) {
-        return Math.max(SMALLEST, Math.min(LARGEST, size));
+    private float limit(float size) {
+        return Math.max(SMALLEST, Math.min(selected.isZone() ? 200 : LARGEST, size));
     }
 
     /** Lines up with the edges and centers of the other buttons. */
@@ -531,6 +630,14 @@ final class LayoutEditor extends FrameLayout {
     }
 
     private void drawFrame(Canvas canvas, OverlayItem item, RectF r, float corner) {
+        if (item.isZone()) {
+            int line = paint.getColor();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Look.alpha(Ui.ACCENT, .16));
+            canvas.drawRoundRect(r.left * mm.x, r.top * mm.y, r.right * mm.x, r.bottom * mm.y, corner, corner, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(line);
+        }
         boolean round = Math.abs(r.width() - r.height()) < 0.2f && (item.type.equals(OverlayItem.STICK) || item.type.equals(OverlayItem.BUTTON) &&
                 ButtonShape.of(item.shape, layout().shape, item.singleCode(), r.width(), r.height()).equals(ButtonShape.ROUND));
         if (round) corner = r.width() / 2 * mm.x;
@@ -552,6 +659,10 @@ final class LayoutEditor extends FrameLayout {
         paint.setColor(Ui.ACCENT);
         if (guideX != null) canvas.drawLine(guideX * mm.x, 0, guideX * mm.x, getHeight(), paint);
         if (guideY != null) canvas.drawLine(0, guideY * mm.y, getWidth(), guideY * mm.y, paint);
+        if (drawn != null) {
+            paint.setStrokeWidth(0.4f * mm.x);
+            drawFrame(canvas, drawing, drawn, corner);
+        }
         if (selected != null) {
             RectF r = places.get(items.indexOf(selected));
             paint.setStrokeWidth(0.4f * mm.x);

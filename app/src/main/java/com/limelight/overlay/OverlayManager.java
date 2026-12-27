@@ -234,6 +234,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     /** Back closes what is on top first. */
     public boolean onBackPressed() {
         if (layers.isEmpty()) return false;
+        if (layers.get(layers.size() - 1) == editor && editor.stopDrawing()) return true;
         closeLayer(layers.get(layers.size() - 1));
         return true;
     }
@@ -311,7 +312,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         items.clear();
         if (suspended) return;
         OverlayLayout layout = store.active();
-        for (OverlayItem item : layout.items) {
+        for (OverlayItem item : layout.stacked()) {
             if (editor == null && !isVisible(item)) continue;
             ItemView view = new ItemView(ui.context, item, dispatcher, this, mm);
             view.vibrate = vibrate;

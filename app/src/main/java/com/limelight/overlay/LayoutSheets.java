@@ -6,6 +6,7 @@ import android.annotation.SuppressLint;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.view.Gravity;
 import android.view.View;
@@ -67,6 +68,10 @@ final class LayoutSheets {
                         manager.useLayout(index);
                         refresh.run();
                     });
+            android.widget.ImageView info = ui.iconButton(R.drawable.ic_ov_info, ui.string(R.string.ov_guide) + " " + name, Ui.HINT, () ->
+                    manager.openLayer(new LayoutGuide(manager, store.layouts.get(index), LayoutPresets.named(ui, name), null)));
+            info.setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9));
+            row.addView(info, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
             if (store.layouts.size() > 1) {
                 android.widget.ImageView delete = ui.iconButton(R.drawable.ic_ov_delete, ui.string(R.string.ov_delete) + " " + name, Ui.HINT, () ->
                         ui.confirm(ui.context.getString(R.string.ov_delete_layout, name), ui.string(R.string.ov_delete), () -> {
@@ -211,6 +216,27 @@ final class LayoutSheets {
         return ui.sideways(row);
     }
 
+    /** One button of a layout as a small picture. */
+    static Sample sample(OverlayManager manager, OverlayLayout layout, OverlayItem item) {
+        OverlayTheme theme = OverlayTheme.find(layout.theme.equals("artemis") ? OverlayTheme.DEFAULT : layout.theme);
+        OverlayLayout look = new OverlayLayout();
+        look.opacity = 80;
+        look.shape = layout.shape;
+        look.dpad = layout.dpad;
+        OverlayItem shown = item.copyLook();
+        return new Sample(manager, (canvas, width, height) -> {
+            OverlayItem.Placement p = item.landscape;
+            float h = height * 0.86f, share = p == null || item.isZone() ? 1 : Math.max(0.6f, Math.min(1.6f, p.width / p.height)), w = Math.min(width * 0.92f, h * share);
+            ItemView view = new ItemView(manager.ui.context, shown, null, null, manager.mm);
+            // An area cannot be seen while playing
+            view.editing = true;
+            view.setLook(theme, look);
+            view.layout(0, 0, Math.round(w), Math.round(Math.min(h, w / Math.min(1, share))));
+            canvas.translate((width - view.getWidth()) / 2f, (height - view.getHeight()) / 2f);
+            view.draw(canvas);
+        });
+    }
+
     private static LinearLayout cell(Ui ui, Sample sample, String title, Runnable pick) {
         LinearLayout cell = ui.column();
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -252,7 +278,7 @@ final class LayoutSheets {
     }
 
     @SuppressLint("ViewConstructor")
-    private static final class Sample extends View {
+    static final class Sample extends View {
         interface Painter {
             void draw(Canvas canvas, float width, float height);
         }
@@ -290,7 +316,57 @@ final class LayoutSheets {
         }
     }
 
-    static void add(OverlayManager manager, Runnable createShortcut, OnItem add) {
+    interface OnTarget {
+        void draw(String target);
+    }
+
+    interface OnPlace {
+        void add(OverlayItem item, RectF place);
+    }
+
+    /** An area to drag a stick in: drawn by hand, or at one of the places people use. */
+    static void zones(OverlayManager manager, OnTarget draw, OnPlace add) {
+        Sheet sheet = manager.openSheet(manager.ui.string(R.string.ov_zones), CENTER);
+        Ui ui = manager.ui;
+        sheet.content.addView(ui.note(ui.string(R.string.ov_zones_hint)));
+        String[] targets = {OverlayItem.PAD_RIGHT, OverlayItem.PAD_LEFT, OverlayItem.MOUSE};
+        String[] target = {targets[0]};
+        LinearLayout ready = ui.column();
+        Runnable show = () -> {
+            ready.removeAllViews();
+            boolean left = target[0].equals(OverlayItem.PAD_LEFT);
+            String small = ui.context.getString(R.string.ov_zone_nub, left ? "L" : target[0].equals(OverlayItem.PAD_RIGHT) ? "R" : ui.string(R.string.ov_tab_mouse_only));
+            Object[][] places = {{Zones.ABOVE_RIGHT, R.string.ov_zone_above_right, R.string.ov_zone_above_right_hint},
+                    {Zones.SMALL, small, R.string.ov_zone_nub_hint},
+                    {Zones.ABOVE_LEFT, R.string.ov_zone_above_left, R.string.ov_zone_above_left_hint},
+                    {Zones.BETWEEN, R.string.ov_zone_between, R.string.ov_zone_between_hint},
+                    {Zones.RIGHT_HALF, R.string.ov_zone_right, R.string.ov_zone_half_hint}, {Zones.LEFT_HALF, R.string.ov_zone_left, R.string.ov_zone_half_hint}};
+            for (Object[] place : places) {
+                int kind = (int) place[0];
+                String name = place[1] instanceof String ? (String) place[1] : ui.string((int) place[1]);
+                ready.addView(ui.entry(kind == Zones.SMALL ? R.drawable.ic_ov_add : R.drawable.ic_ov_zone, name, ui.string((int) place[2]), Ui.TEXT, () -> {
+                    manager.closeLayer(sheet);
+                    add.add(kind == Zones.SMALL ? OverlayItem.nub(target[0]) : OverlayItem.zone(target[0]),
+                            Zones.place(kind, target[0], manager.store.active(), manager.area()));
+                }));
+            }
+        };
+        sheet.content.addView(ui.choices(new String[]{ui.string(R.string.ov_zone_camera), ui.string(R.string.ov_zone_run), ui.string(R.string.ov_tab_mouse_only)}, 0, index -> {
+            target[0] = targets[index];
+            show.run();
+        }));
+        LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wide.topMargin = ui.dp(6);
+        sheet.content.addView(ui.button(R.drawable.ic_ov_edit, ui.string(R.string.ov_zone_draw), true, () -> {
+            manager.closeLayer(sheet);
+            draw.draw(target[0]);
+        }), wide);
+        sheet.content.addView(ui.heading(ui.string(R.string.ov_zone_ready)));
+        sheet.content.addView(ready);
+        show.run();
+    }
+
+    static void add(OverlayManager manager, Runnable createShortcut, Runnable addZone, OnItem add) {
         Sheet sheet = manager.openSheet(manager.ui.string(R.string.ov_add), CENTER);
         Ui ui = manager.ui;
         LinearLayout list = sheet.content;
@@ -299,6 +375,10 @@ final class LayoutSheets {
         list.addView(ui.button(R.drawable.ic_ov_add, ui.string(R.string.ov_new_shortcut), true, () -> {
             manager.closeLayer(sheet);
             createShortcut.run();
+        }), wide);
+        list.addView(ui.button(R.drawable.ic_ov_zone, ui.string(R.string.ov_zones), false, () -> {
+            manager.closeLayer(sheet);
+            addZone.run();
         }), wide);
         OnItem pick = item -> {
             manager.closeLayer(sheet);
@@ -368,12 +448,6 @@ final class LayoutSheets {
             OverlayItem item = OverlayItem.control(control[0], control[1]);
             sticks.addView(ui.button(0, item.title(ui.context), false, () -> pick.add(item)));
         }
-        sticks.addView(ui.button(0, ui.string(R.string.ov_camera), false, () -> {
-            OverlayItem camera = OverlayItem.control(OverlayItem.STICK, OverlayItem.PAD_RIGHT).shape(ButtonShape.HIDDEN).on(OverlayItem.TWICE).on(OverlayItem.TAP, PAD_R3);
-            camera.free = true;
-            pick.add(camera);
-        }));
         list.addView(sticks);
-        list.addView(ui.note(ui.string(R.string.ov_camera_hint)));
     }
 }

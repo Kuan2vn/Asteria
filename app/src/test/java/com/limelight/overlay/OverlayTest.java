@@ -11,6 +11,7 @@ import android.util.DisplayMetrics;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.limelight.GameMenu;
+import com.limelight.R;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -75,7 +76,7 @@ public class OverlayTest {
             for (int i = 0; i < n; i++) {
                 RectF both = new RectF(), other = places.get(i);
                 // The camera area lies under the rest, and round things may share empty corners
-                boolean apart = layout.items.get(i).free ||
+                boolean apart = layout.items.get(i).isZone() ||
                         isRound(layout, item) && isRound(layout, layout.items.get(i)) && Math.hypot(r.centerX() - other.centerX(), r.centerY() - other.centerY()) >
                                 (r.width() + other.width()) / 2 - 0.6f;
                 if (!apart && both.setIntersect(other, r)) {
@@ -87,7 +88,7 @@ public class OverlayTest {
     }
 
     @Test public void templatesFitEveryScreenWithoutOverlaps() {
-        for (int template = 0; template <= OverlayLayout.FEW; template++) {
+        for (int template = 0; template <= OverlayLayout.LEFT_AIM; template++) {
             for (float[] screen : SCREENS) {
                 OverlayLayout layout = OverlayLayout.create(template, "x", screen[0], screen[1]);
                 for (int turn = 0; turn < 2; turn++) {
@@ -100,7 +101,7 @@ public class OverlayTest {
     /** Wherever the thumbs rest, nothing lies on something else or leaves the screen. */
     @Test public void templatesFollowTheThumbs() {
         float[][] thumbs = {{12, 15}, {25, 30}, {38, 55}, {45, 100}};
-        for (int template = 0; template <= OverlayLayout.FEW; template++) {
+        for (int template = 0; template <= OverlayLayout.LEFT_AIM; template++) {
             for (float[] screen : SCREENS) {
                 OverlayLayout layout = OverlayLayout.create(template, "x", screen[0], screen[1]);
                 for (int turn = 0; turn < 2; turn++) {
@@ -168,7 +169,7 @@ public class OverlayTest {
 
     /** OnePlus 15 has its hole in the middle of a short side, on the left or, turned around, on the right. */
     @Test public void nothingLiesOnTheCameraHole() {
-        for (int template = 0; template <= OverlayLayout.FEW; template++) {
+        for (int template = 0; template <= OverlayLayout.LEFT_AIM; template++) {
             for (float x : new float[]{2, PHONE[0] - 7}) {
                 OverlayLayout layout = OverlayLayout.create(template, "x", PHONE[0], PHONE[1]);
                 Area area = new Area(PHONE[0], PHONE[1]);
@@ -237,7 +238,7 @@ public class OverlayTest {
 
     /** A game can ask for any of them. */
     @Test public void presetsHaveEveryButton() {
-        for (int template = OverlayLayout.SHOOTER; template <= OverlayLayout.FEW; template++) {
+        for (int template = OverlayLayout.SHOOTER; template <= OverlayLayout.LEFT_AIM; template++) {
             if (template == OverlayLayout.PSP) continue;
             Set<Integer> codes = new HashSet<>();
             for (OverlayItem item : OverlayLayout.create(template, "x", 156, 72).items) {
@@ -278,7 +279,7 @@ public class OverlayTest {
         for (String other : new String[]{"Desktop", "Steam Big Picture", "Controller Test", "", null}) assertNull(other, LayoutPresets.forApp(other));
         Set<Integer> shown = new HashSet<>();
         for (LayoutPresets.Preset preset : LayoutPresets.ALL) assertTrue(shown.add(preset.template));
-        assertEquals(OverlayLayout.FEW + 1, shown.size());
+        assertEquals(OverlayLayout.LEFT_AIM + 1, shown.size());
     }
 
     /** On a phone every place without a button below the top row moves or looks. */
@@ -291,6 +292,115 @@ public class OverlayTest {
                 assertTrue(x + " " + y, covered);
             }
         }
+    }
+
+    /** Every ready place is on the screen and large enough to drag in, whatever the layout and the size. */
+    @Test public void zonesFindTheirPlace() {
+        for (int template = 0; template <= OverlayLayout.LEFT_AIM; template++) {
+            for (float[] screen : SCREENS) {
+                OverlayLayout layout = OverlayLayout.create(template, "x", screen[0], screen[1]);
+                Area area = new Area(screen[0], screen[1]);
+                List<RectF> places = layout.places(area);
+                for (int kind = Zones.ABOVE_RIGHT; kind <= Zones.SMALL; kind++) {
+                    for (String target : new String[]{OverlayItem.PAD_RIGHT, OverlayItem.PAD_LEFT}) {
+                        RectF r = Zones.place(kind, target, layout, area);
+                        String where = "zone " + kind + " in " + template + " on " + screen[0] + "x" + screen[1] + r;
+                        assertTrue(where, r.left >= -0.01f && r.top >= -0.01f && r.right <= area.width + 0.01f && r.bottom <= area.height + 0.01f);
+                        assertTrue(where, Math.min(r.width(), r.height()) >= (kind == Zones.SMALL ? 6 : 10));
+                        for (int i = 0; kind == Zones.SMALL && template != OverlayLayout.KEYBOARD_AND_MOUSE && i < places.size(); i++) {
+                            assertFalse(where + layout.items.get(i).title(context), !layout.items.get(i).isZone() && RectF.intersects(r, places.get(i)));
+                        }
+                    }
+                }
+            }
+        }
+        // What was asked for: above X Y A B and below RB RT
+        OverlayLayout layout = OverlayLayout.create(OverlayLayout.GAMEPAD, "x", PHONE[0], PHONE[1]);
+        Area area = new Area(PHONE[0], PHONE[1]);
+        RectF zone = Zones.place(Zones.ABOVE_RIGHT, OverlayItem.PAD_RIGHT, layout, area);
+        for (OverlayItem item : layout.items) {
+            RectF r = layout.place(item, area);
+            int code = item.singleCode();
+            if (code >= PAD_A && code <= PAD_Y) assertTrue(zone + " " + r, r.top >= zone.bottom - 0.01f);
+            if (code == PAD_RB || code == PAD_RT) assertTrue(zone + " " + r, r.bottom <= zone.top + 0.01f);
+        }
+        assertTrue("" + zone, zone.height() > 12 && zone.width() > 40);
+    }
+
+    /** The left thumb aims with LT or the small R while RT only fires, and neither lets go of the other one's aim. */
+    @Test public void twoFingersShareAStick() {
+        dispatcher.stick("left", false, 0.5f, 0);
+        dispatcher.stick("right", false, 0, 0.5f);
+        assertEquals("pad 0 0 0 0 0 right 16383 -16383", sent.get(sent.size() - 1));
+        dispatcher.stick("right", false, 0, 0);
+        assertEquals("pad 0 0 0 0 0 right 16383 0", sent.get(sent.size() - 1));
+        dispatcher.stick("right", false, 1, 0);
+        assertEquals("pad 0 0 0 0 0 right 32766 0", sent.get(sent.size() - 1));
+        dispatcher.stick("right", false, 0, 0);
+        dispatcher.stick("left", false, 0, 0);
+        assertEquals("pad 0 0 0 0 0", sent.get(sent.size() - 1));
+        boolean aim = false, small = false;
+        for (OverlayItem item : OverlayLayout.create(OverlayLayout.LEFT_AIM, "x", 156, 72).items) {
+            if (item.singleCode() == PAD_LT) aim = item.drag.equals(OverlayItem.PAD_RIGHT) && item.landscape.anchorX == 0;
+            if (item.singleCode() == PAD_RT) assertEquals("", item.drag);
+            small |= item.free && !item.isZone() && item.target.equals(OverlayItem.PAD_RIGHT) && item.landscape.anchorX == 0;
+        }
+        assertTrue(aim && small);
+    }
+
+    /** A small area on a large one gets its touches, and every button gets those on both. */
+    @Test public void areasLieUnderEverything() {
+        OverlayLayout layout = OverlayLayout.create(OverlayLayout.FEW, "x", 156, 72);
+        OverlayItem small = OverlayItem.zone(OverlayItem.PAD_RIGHT).at(0, 1, 20, -20, 15, 15), nub = OverlayItem.nub(OverlayItem.PAD_RIGHT).at(0, 1, 20, -20, 8, 8);
+        layout.items.add(0, nub);
+        layout.items.add(small);
+        List<OverlayItem> order = layout.stacked();
+        assertEquals(2, order.indexOf(small));
+        assertTrue(order.indexOf(nub) > 2);
+        assertEquals(layout.items.size(), order.size());
+    }
+
+    /** The page behind the "i": every button says what it presses and what that does in the game. */
+    @Test public void theGuideExplainsEveryGesture() {
+        java.util.Map<String, String> elden = LayoutGuide.parse(context.getString(LayoutGuide.usesOf("Elden Ring")));
+        assertEquals("attack", elden.get("RB"));
+        List<String[]> y = LayoutGuide.lines(context, OverlayItem.button(PAD_Y).drag(OverlayItem.WAYS).on(OverlayItem.WAY[3], PAD_RB), elden);
+        assertEquals(2, y.size());
+        assertArrayEquals(new String[]{context.getString(R.string.ov_on_right), "Y+RB", elden.get("Y+RB")}, y.get(1));
+        List<String[]> rt = LayoutGuide.lines(context, OverlayItem.button(PAD_RT).drag(OverlayItem.PAD_RIGHT), new java.util.HashMap<>());
+        assertEquals(context.getString(R.string.ov_guide_camera), rt.get(1)[2]);
+        java.util.Map<String, String> spells = LayoutGuide.parse(context.getString(LayoutGuide.usesOf("Hogwarts Legacy")));
+        assertEquals(spells.get("RT+*"), LayoutGuide.lines(context, OverlayItem.button(PAD_RT).faceWays(), spells).get(1)[2]);
+        Set<String> names = new HashSet<>();
+        for (int code = PAD_A; code <= PAD_START; code++) names.add(InputCodes.label(context, code));
+        for (String more : new String[]{"L", "R", "D-pad", "*"}) names.add(more);
+        int known = 0;
+        for (LayoutPresets.Preset preset : LayoutPresets.ALL) {
+            assertSame(preset, LayoutPresets.named(new Ui(context), context.getString(preset.name) + " 2"));
+            for (String game : preset.games) {
+                int uses = LayoutGuide.usesOf(LayoutPresets.Preset.shown(game));
+                if (uses == 0) continue;
+                known++;
+                for (String keys : LayoutGuide.parse(context.getString(uses)).keySet()) {
+                    for (String key : keys.split("\\+")) assertTrue(game + ": " + keys, names.contains(key));
+                }
+            }
+            for (OverlayItem item : OverlayLayout.create(preset.template, "x", 156, 72).items) {
+                for (String[] line : LayoutGuide.lines(context, item, elden)) assertFalse(line[1].isEmpty());
+            }
+        }
+        assertEquals(24, known);
+    }
+
+    /** An example taken over by a button leaves its own keys as they are. */
+    @Test public void examplesCanBeTakenOver() throws Exception {
+        OverlayItem y = OverlayItem.button(PAD_Y);
+        OverlayItem.button(PAD_X).on(OverlayItem.HOLD, PAD_Y).giveTo(y);
+        assertEquals(PAD_Y, y.singleCode());
+        assertEquals(PAD_X, y.more.get(OverlayItem.HOLD).singleCode());
+        OverlayItem.button(PAD_LB).faceWays().giveTo(y);
+        assertEquals(OverlayItem.WAYS, y.drag);
+        assertEquals(PAD_B, OverlayItem.button(PAD_LB).faceWays().copyLook().more.get(OverlayItem.WAY[3]).singleCode());
     }
 
     @Test public void aPresetIsTheSameUntilItIsChanged() throws Exception {
@@ -650,7 +760,7 @@ public class OverlayTest {
         dispatcher.press(VK_ALT);
         dispatcher.press(PAD_A);
         dispatcher.press(PAD_RT);
-        dispatcher.stick(true, 1, -1);
+        dispatcher.stick(this, true, 1, -1);
         sent.clear();
         dispatcher.releaseAll();
         pass(1000);

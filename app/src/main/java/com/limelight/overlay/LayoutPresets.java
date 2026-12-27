@@ -35,14 +35,15 @@ final class LayoutPresets {
             return game.split("\\|")[0].replace("=", "");
         }
 
-        /** Whether an app of the host with this name is one of the games. */
-        private boolean fits(String app) {
+        /** The one of the games that an app of the host with this name is, or null. */
+        String gameOf(String app) {
+            String plain = app == null ? "" : plain(app);
             for (String game : games) {
                 for (String name : game.split("\\|")) {
-                    if (name.startsWith("=") ? app.equals(plain(name)) : app.contains(plain(name))) return true;
+                    if (name.startsWith("=") ? plain.equals(plain(name)) : plain.contains(plain(name))) return shown(game);
                 }
             }
-            return false;
+            return null;
         }
 
         private static String plain(String name) {
@@ -55,6 +56,7 @@ final class LayoutPresets {
     static final Preset[] ALL = {
             new Preset(OverlayLayout.SHOOTER, 0, R.string.ov_layout_shooter, R.string.ov_layout_shooter_hint,
                     "Call of Duty: WWII|Call of Duty", "Resident Evil Village|Resident Evil 8"),
+            new Preset(OverlayLayout.LEFT_AIM, 0, R.string.ov_layout_left_aim, R.string.ov_layout_left_aim_hint),
             new Preset(OverlayLayout.THIRD_PERSON, 0, R.string.ov_layout_third, R.string.ov_layout_third_hint,
                     "=Control|Control Ultimate Edition", "Uncharted"),
             new Preset(OverlayLayout.STEALTH, 0, R.string.ov_layout_stealth, R.string.ov_layout_stealth_hint, "The Last of Us", "Hitman"),
@@ -86,9 +88,17 @@ final class LayoutPresets {
 
     /** The preset for an app of the host, or null. */
     static Preset forApp(String name) {
-        String app = name == null ? "" : Preset.plain(name);
         for (Preset preset : ALL) {
-            if (preset.fits(app)) return preset;
+            if (preset.gameOf(name) != null) return preset;
+        }
+        return null;
+    }
+
+    /** The preset a layout was made from, or null. Copies of it end with a number. */
+    static Preset named(Ui ui, String layout) {
+        String name = layout.replaceAll(" \\d+$", "");
+        for (Preset preset : ALL) {
+            if (ui.string(preset.name).equals(name)) return preset;
         }
         return null;
     }
@@ -100,7 +110,7 @@ final class LayoutPresets {
     private static final float WIDE = 2.3f;
 
     private final List<OverlayItem> items;
-    private final float u, low, width;
+    private final float u, low, width, height;
     /** Height of the free areas for a thumb in mm: up to the small buttons at the top, but not all over a tablet. */
     private final float tall;
 
@@ -109,6 +119,7 @@ final class LayoutPresets {
         this.u = u;
         this.low = low;
         width = layout.landscapeWidth / u;
+        height = layout.landscapeHeight / u;
         tall = Math.min(7.5f * u - low, layout.landscapeHeight - 1.8f * u);
     }
 
@@ -117,6 +128,7 @@ final class LayoutPresets {
         if (template != OverlayLayout.PSP) layout.shape = ButtonShape.ROUND;
         switch (template) {
             case OverlayLayout.SHOOTER: p.shooter(); break;
+            case OverlayLayout.LEFT_AIM: p.leftAim(); break;
             case OverlayLayout.THIRD_PERSON: p.thirdPerson(PAD_L3); break;
             case OverlayLayout.STEALTH: p.thirdPerson(PAD_LB); break;
             case OverlayLayout.OPEN_WORLD: p.openWorld(); break;
@@ -149,6 +161,29 @@ final class LayoutPresets {
         right(button(PAD_RT).drag(PAD_RIGHT), 5.5f, WIDE, 1.65f);
         right(button(PAD_Y), 7, RING, 1.1f);
         right(button(PAD_R3), 8, RING, 1.05f);
+        corner();
+    }
+
+    /** One thumb aims, the other one fires, so pulling the trigger does not move the picture. */
+    private void leftAim() {
+        camera(0).on(TWICE);
+        // Above the buttons there is little room on a phone and much on a tablet
+        float high = Math.max(1.7f, Math.min(3.4f, height + low / u - 6.15f));
+        items.add(OverlayItem.zone(PAD_RIGHT).at(1, 1, -2.9f * u, low - (5 + high / 2) * u, 5.2f * u, high * u));
+        left(control(STICK, PAD_LEFT).on(RIM, PAD_L3), 0, 0, 2.4f);
+        left(control(DPAD, PAD_DPAD), 3, 2.6f, 1.9f);
+        OverlayItem aim = button(PAD_LT).drag(PAD_RIGHT);
+        aim.gain = 70;
+        left(aim, 1.2f, RING + 0.05f, 1.25f);
+        left(button(PAD_LB).drag(PAD_LEFT), 8.05f, RING, 1.05f);
+        left(OverlayItem.nub(PAD_RIGHT), 6.85f, RING, 1.05f);
+        right(button(PAD_RT), 0, 0, 2.2f);
+        right(button(PAD_A), 5.5f, WIDE, 1.55f);
+        right(button(PAD_X), 7.1f, RING, 1.2f);
+        right(button(PAD_Y), 8.1f, RING, 1.15f);
+        right(button(PAD_RB), 1.1f, RING, 1.15f);
+        right(button(PAD_B), 2.2f, RING, 1.15f);
+        right(button(PAD_R3), 3.5f, RING, 1.15f);
         corner();
     }
 

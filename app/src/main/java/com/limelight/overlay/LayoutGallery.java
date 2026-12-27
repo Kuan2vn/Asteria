@@ -126,7 +126,17 @@ final class LayoutGallery {
         row.setPadding(ui.dp(6), ui.dp(6), ui.dp(8), ui.dp(6));
         row.addView(new LayoutPreview(manager, layout), new LinearLayout.LayoutParams(ui.dp(150), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout words = ui.column();
-        words.addView(ui.text(layout.name, 15, Ui.TEXT));
+        LinearLayout title = ui.row();
+        title.addView(ui.text(layout.name, 15, Ui.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Runnable take = () -> {
+            use(manager, layout);
+            picked.run();
+        };
+        android.widget.ImageView info = ui.iconButton(R.drawable.ic_ov_info, ui.string(R.string.ov_guide) + " " + layout.name, Ui.ACCENT, () ->
+                manager.openLayer(new LayoutGuide(manager, layout, preset, take)));
+        info.setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9));
+        title.addView(info, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
+        words.addView(title);
         StringBuilder games = new StringBuilder();
         for (String game : preset.games) games.append(games.length() == 0 ? "" : " · ").append(Preset.shown(game));
         if (games.length() > 0) words.addView(ui.text(games.toString(), 12, Ui.ACCENT));
@@ -136,10 +146,7 @@ final class LayoutGallery {
         row.addView(words, params);
         row.setContentDescription(layout.name + ", " + games);
         row.setBackground(Block.pressable(row, Block.TILE, 14, 0));
-        row.setOnClickListener(v -> {
-            use(manager, layout);
-            picked.run();
-        });
+        row.setOnClickListener(v -> take.run());
         ui.ring(row, ui.dp(14));
         return row;
     }

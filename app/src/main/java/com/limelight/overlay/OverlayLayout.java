@@ -19,7 +19,7 @@ import java.util.List;
 final class OverlayLayout {
     static final int GAMEPAD_AND_SHORTCUTS = 0, GAMEPAD = 1, KEYBOARD_AND_MOUSE = 2, EMPTY = 3,
             SHOOTER = 4, ACTION = 5, CLAW = 6, RACING = 7, FIGHTING = 8, PSP = 9, THIRD_PERSON = 10, STEALTH = 11, OPEN_WORLD = 12,
-            AXE = 13, SWORD = 14, BRAWL = 15, SKILLS = 16, STYLISH = 17, GHOST = 18, MAGIC = 19, TURNS = 20, TACTICS = 21, KOMBAT = 22, FEW = 23;
+            AXE = 13, SWORD = 14, BRAWL = 15, SKILLS = 16, STYLISH = 17, GHOST = 18, MAGIC = 19, TURNS = 20, TACTICS = 21, KOMBAT = 22, FEW = 23, LEFT_AIM = 24;
 
     /** Width of the gamepad with both halves next to each other, in face buttons. */
     private static final float GAMEPAD_UNITS = 13.6f;
@@ -113,17 +113,17 @@ final class OverlayLayout {
                 }
             }
             // The free areas are as large as the screen allows, not as the buttons
-            if (item.free && times > 0) {
+            if (item.isZone() && times > 0) {
                 float x = area.width / landscapeWidth, y = area.height / landscapeHeight;
                 return new Placement(p.anchorX, p.anchorY, p.dx * x, p.dy * y, p.width * x, p.height * y);
             }
-            float s = times > 0 ? times * grow : scale(own) * (item.free ? 1 : grow);
+            float s = times > 0 ? times * grow : scale(own) * (item.isZone() ? 1 : grow);
             return new Placement(p.anchorX, p.anchorY, p.dx * s, p.dy * s, p.width * s, p.height * s);
         }
 
         private boolean follows(int i, boolean rightHand) {
             Placement p = placements.get(i);
-            return !items.get(i).free && p.anchorY > 0 && p.anchorX == (rightHand ? 1 : 0);
+            return !items.get(i).isZone() && p.anchorY > 0 && p.anchorX == (rightHand ? 1 : 0);
         }
 
         private RectF rect(Placement p) {
@@ -150,7 +150,7 @@ final class OverlayLayout {
             float beyond = 0;
             for (int i = 0; i < placements.size(); i++) {
                 RectF r = rect(placements.get(i));
-                if (items.get(i).free) continue;
+                if (items.get(i).isZone()) continue;
                 if (follows(i, rightHand)) {
                     if (half.isEmpty()) all.set(r);
                     else all.union(r);
@@ -222,12 +222,12 @@ final class OverlayLayout {
             Fit made = new Fit(new Area(landscapeWidth, landscapeHeight), 0);
             RectF both = new RectF();
             for (int i = 0; i < placements.size(); i++) {
-                if (items.get(i).free) continue;
+                if (items.get(i).isZone()) continue;
                 RectF r = shifted(i), before = made.rect(made.placements.get(i));
                 float grown = r.width() / before.width();
                 if (r.left < -0.5f || r.top < -0.5f || r.right > area.width + 0.5f || r.bottom > area.height + 0.5f) return false;
                 for (int j = 0; j < i; j++) {
-                    if (items.get(j).free || !both.setIntersect(r, shifted(j))) continue;
+                    if (items.get(j).isZone() || !both.setIntersect(r, shifted(j))) continue;
                     float deep = Math.min(both.width(), both.height());
                     if (deep > 0.6f && (!both.setIntersect(before, made.rect(made.placements.get(j))) || deep > Math.min(both.width(), both.height()) * grown + 0.6f)) return false;
                 }
@@ -273,6 +273,18 @@ final class OverlayLayout {
         List<RectF> places = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) places.add(fit.place(i));
         return places;
+    }
+
+    /** From the lowest to the topmost: a wide area leaves the touches to everything on it, a smaller area too. */
+    List<OverlayItem> stacked() {
+        List<OverlayItem> order = new ArrayList<>(items);
+        Collections.sort(order, (a, b) -> Float.compare(zoneSize(b), zoneSize(a)));
+        return order;
+    }
+
+    private static float zoneSize(OverlayItem item) {
+        Placement p = item.landscape != null ? item.landscape : item.portrait;
+        return item.isZone() ? p.width * p.height : 0;
     }
 
     RectF place(OverlayItem item, Area area) {
@@ -414,7 +426,7 @@ final class OverlayLayout {
     private Rest olderPortraitRest() {
         for (OverlayItem item : items) {
             Placement p = item.portrait;
-            if (p != null && p.anchorX == 0 && p.anchorY == 1 && !item.free && !item.type.equals(OverlayItem.BUTTON)) return new Rest(p.dx, -p.dy, p.dx, -p.dy, 1);
+            if (p != null && p.anchorX == 0 && p.anchorY == 1 && !item.isZone() && !item.type.equals(OverlayItem.BUTTON)) return new Rest(p.dx, -p.dy, p.dx, -p.dy, 1);
         }
         return olderRest().times(0.6f);
     }

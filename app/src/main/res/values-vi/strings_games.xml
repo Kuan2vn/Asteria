@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the gamepad buttons do in each game by default. The parts before "=" are read by LayoutGuide and stay as they are. -->
+<resources>
+    <string name="ov_uses_cod">L=di chuyển|R=nhìn, ngắm|RT=bắn|LT=ngắm qua thước|X=nạp đạn, dùng đồ|Y=đổi súng|A=nhảy|B=ngồi, giữ để nằm|RB=ném lựu đạn|LB=lựu đạn phụ|L3=chạy nhanh, nín thở khi bắn tỉa|R3=đánh cận chiến|D-pad=gọi đồng đội, cứu thương</string>
+    <string name="ov_uses_village">RT=bắn|LT=ngắm|X=nạp đạn|A=tương tác|B=quay phắt ra sau, khi đang kéo lùi L|Y=mở túi đồ|LB=đỡ đòn|RB=dùng thuốc|L3=chạy nhanh|R3=ngồi|D-pad=đổi vũ khí|Back=bản đồ</string>
+    <string name="ov_uses_control">RT=bắn|LT=ngắm|RB=ném đồ vật bằng siêu năng lực|LB=giữ để dựng khiên|B=né|A=nhảy, giữ để bay|X=đổi dạng súng, giữ để chiếm địch yếu máu|L3=chạy nhanh</string>
+    <string name="ov_uses_tlou">RT=bắn, nạp đạn|LT=ngắm|LB=giữ để chạy|RB=giữ để nghe ngóng, chạm để đổi súng|X=đánh, đổi vai khi đang ngắm|Y=nhặt, tương tác|A=trèo, ống ngắm khi đang ngắm|B=ngồi|L3=nhìn về chỗ gợi ý|R3=đèn pin|D-pad=chọn vũ khí, đồ|Back=ba lô</string>
+    <string name="ov_uses_hitman">RT=bắn|LT=ngắm|LB=giữ để chạy|RB=giữ để bật bản năng</string>
+    <string name="ov_uses_gta">L=di chuyển, lái xe|RT=bắn, ga|LT=ngắm, phanh|A=chạy, bấm liên tục để chạy nhanh|B=nạp đạn, đánh|X=nhảy, trèo|Y=lên, xuống xe|LB=giữ để mở vòng vũ khí, kéo để chọn|RB=nấp, phanh tay|L3=đi rón rén|R3=nhìn ra sau|L3+R3=kỹ năng đặc biệt|D-pad=điện thoại, đổi nhân vật|Back=đổi góc nhìn</string>
+    <string name="ov_uses_rdr">L=di chuyển, cưỡi ngựa|RT=bắn|LT=ngắm, chọn người để nói chuyện|A=chạy, bấm liên tục để chạy nhanh|B=nạp đạn, đánh|X=nhảy, trèo|Y=tương tác, lên xuống ngựa|LB=giữ để mở vòng vũ khí, kéo để chọn|RB=nấp|L3=ngồi|R3=Dead Eye khi đang ngắm|L3+R3=Eagle Eye|D-pad=gọi ngựa, túi đồ, nhật ký|Back=đổi góc nhìn</string>
+    <string name="ov_uses_elden">RB=đánh thường|RT=đánh mạnh|LB=đỡ, tay trái|LT=kỹ năng vũ khí|A=nhảy|B=né, giữ để chạy|X=dùng vật phẩm|Y=tương tác|Y+LB=cầm vũ khí trái bằng hai tay|Y+RB=cầm vũ khí phải bằng hai tay|L3=ngồi|R3=khoá mục tiêu|D-pad=đổi vũ khí, phép, vật phẩm|Back=bản đồ</string>
+    <string name="ov_uses_sekiro">RB=chém|LB=gạt đòn, giữ để đỡ|LT=móc dây|RT=tay giả|A=nhảy|B=né, giữ để chạy|X=tương tác|Y=đổi tay giả|L3=ngồi|R3=khoá mục tiêu|D-pad=đổi và dùng vật phẩm</string>
+    <string name="ov_uses_gow">RB=đánh nhẹ|RT=đánh mạnh|A=né|LB=đỡ, phản đòn|LT=ngắm, ném rìu|Y=gọi rìu về, chiêu vũ khí|X=gọi đồng hành|B=tương tác|L3=chạy nhanh|R3=khoá mục tiêu, kết liễu|L3+R3=cơn thịnh nộ|D-pad=đổi vũ khí, tên</string>
+    <string name="ov_uses_witcher">X=đánh nhanh|Y=đánh mạnh|B=né, nhảy|A=tương tác, lăn, giữ để chạy|RT=tung dấu ấn|LT=giác quan witcher, đỡ khi đánh|LB=giữ để chọn dấu ấn, đồ|RB=bắn nỏ, ném bom|L3=hai lần để gọi ngựa|R3=khoá mục tiêu|D-pad=rút kiếm, uống thuốc|Back=bản đồ</string>
+    <string name="ov_uses_batman">X=đánh|Y=phản đòn|B=làm choáng bằng áo choàng|A=chạy, lượn, hai lần để né|RB=bắn móc|LB=gọi Batmobile|LT=ngắm đồ nghề|RT=ngồi, lao xuống|D-pad=chọn đồ nghề, tầm nhìn thám tử</string>
+    <string name="ov_uses_yakuza">X=đánh nhanh|Y=đòn kết, đòn Heat|B=túm, ném|A=né, giữ để chạy|LB=đỡ|RB=giữ thế, khoá hướng|RT=khiêu khích|LT=đưa camera ra sau lưng|D-pad=đổi kiểu đánh</string>
+    <string name="ov_uses_resonant">X=đánh chính|Y=đánh phụ|B=né, lao tới|A=nhảy|LB=dịch chuyển, tương tác|LT=chiêu 1|RB=chiêu 2|RT=chiêu 3|L3=với tới, kết liễu|R3=khoá camera|D-pad=ra lệnh, đổi bộ chiêu|Back=bản đồ</string>
+    <string name="ov_uses_spider">X=đánh|Y=lao tới bằng tơ|B=né|A=nhảy|RT=giữ để đu tơ|LT=ngắm|RB=bắn tơ|RB+*=đồ nghề|LB=đỡ|LB+*=kỹ năng|L3=đậu, bổ nhào|R3=quét xung quanh|L3+R3=chiêu tối thượng|D-pad=hồi máu, lối tắt</string>
+    <string name="ov_uses_stellar">X=đánh nhẹ|Y=đánh mạnh|B=né, giữ để chạy|A=nhảy|LB=đỡ, gạt đòn|LB+*=chiêu Beta|RB=chiêu Burst|RB+*=chiêu Burst|RT=tương tác, bắn|LT=chế độ bắn|L3=chạy nhanh|R3=khoá mục tiêu|D-pad=dùng thuốc, vật phẩm</string>
+    <string name="ov_uses_dmc">Y=chém|X=bắn súng|A=nhảy|B=chiêu phong cách, Devil Breaker|RB=giữ để khoá mục tiêu|LB=Devil Trigger|RT=đổi vũ khí cận chiến|LT=đổi súng, nạp Exceed|D-pad=đổi phong cách|Back=khiêu khích</string>
+    <string name="ov_uses_phantom">X=đánh nhẹ|Y=đánh mạnh|RB=né, giữ để chạy|A=nhảy|B=kết liễu, tương tác|LB=gạt đòn, giữ để đỡ|LB+Y=chiêu đặc biệt 1|LB+X=chiêu đặc biệt 2|LT=Power Surge|RT=Phantom Edge|L3=ngồi|R3=khoá mục tiêu|D-pad=đổi vũ khí, uống thuốc|Back=bản đồ</string>
+    <string name="ov_uses_hogwarts">RT=phép thường|RT+*=phép đã gán vào ô đó|Y=Protego, giữ để phản đòn|B=né|A=nhảy|X=tương tác|RB=ném đồ bằng phép cổ đại|LB+RB=phép cổ đại|LB=dùng đồ, giữ để chọn|LT=ngắm|L3=chạy nhanh|R3=khoá mục tiêu|D-pad=Revelio, hồi máu, bảng phép|Back=bản đồ</string>
+    <string name="ov_uses_persona5">A=chọn, nói tiếp|B=quay lại|Y=menu, Persona khi đánh|X=nấp, vật phẩm khi đánh|RT=giữ để chạy|LT=Con mắt thứ ba|RB=bản đồ|LB=móc dây|D-pad=chọn lệnh</string>
+    <string name="ov_uses_persona3">A=chọn, nói tiếp|B=quay lại|Y=đổi Persona khi đánh|X=menu, vật phẩm khi đánh|RT=giữ để chạy|LT=Shift khi đánh|LB=bản đồ|L3=xem lại lời thoại|D-pad=chọn lệnh</string>
+    <string name="ov_uses_baldur">A=tương tác, chọn|B=huỷ|X=menu của vật|Y=kết thúc lượt|LB=vòng lệnh|RB=vòng lệnh|LT=quản lý nhóm|RT=menu tắt|L3=con trỏ chọn|R3=hiện đồ xung quanh|D-pad=nhảy, đổi mục tiêu, xem xét|Back=bản đồ</string>
+    <string name="ov_uses_forza">L=lái|RT=ga|LT=phanh|A=phanh tay|X=về số|B=lên số|Y=tua lại</string>
+    <string name="ov_uses_kombat">X=đấm trước|Y=đấm sau|A=đá trước|B=đá sau|RT=đỡ|LB=quật|RB=tăng lực đòn, tương tác|LT=đổi thế|LT+RT=Fatal Blow|D-pad=di chuyển, ra chiêu</string>
+</resources>

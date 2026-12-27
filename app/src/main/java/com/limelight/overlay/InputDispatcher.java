@@ -26,6 +26,7 @@ final class InputDispatcher {
     private int buttons;
     private byte leftTrigger, rightTrigger;
     private short leftX, leftY, rightX, rightY;
+    private final Map<Object, float[]> leftFingers = new HashMap<>(), rightFingers = new HashMap<>();
     /** Directions of the sticks held by buttons, one bit for each code from PAD_LS_UP on. */
     private int tilted;
     private final Runnable sendPadAgain = this::sendPad;
@@ -109,8 +110,21 @@ final class InputDispatcher {
         }
     }
 
-    /** Both axes from -1 to 1, y pointing down like the screen. */
-    void stick(boolean left, float x, float y) {
+    /** Both axes from -1 to 1, y pointing down like the screen. Several fingers on one stick add up: one aims while another fires. */
+    void stick(Object finger, boolean left, float x, float y) {
+        Map<Object, float[]> fingers = left ? leftFingers : rightFingers;
+        if (x == 0 && y == 0) fingers.remove(finger);
+        else fingers.put(finger, new float[]{x, y});
+        if (fingers.size() > (x == 0 && y == 0 ? 0 : 1)) {
+            x = y = 0;
+            for (float[] way : fingers.values()) {
+                x += way[0];
+                y += way[1];
+            }
+            float far = Math.max(1, (float) Math.hypot(x, y));
+            x /= far;
+            y /= far;
+        }
         short sx = (short) Math.round(x * 0x7FFE), sy = (short) Math.round(-y * 0x7FFE);
         if (left) {
             if (sx == leftX && sy == leftY) return;
@@ -232,7 +246,9 @@ final class InputDispatcher {
             held.removeAt(i);
             send(code, false);
         }
-        stick(true, 0, 0);
-        stick(false, 0, 0);
+        leftFingers.clear();
+        rightFingers.clear();
+        stick(this, true, 0, 0);
+        stick(this, false, 0, 0);
     }
 }

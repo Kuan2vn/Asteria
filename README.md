@@ -26,11 +26,15 @@ application id: installing one replaces the other and keeps your PCs and setting
   quick menu does the same on purpose, "Quit Session" also closes the app on the PC.
 - **Settings**: what is changed often comes first, the rest is under "Advanced", and related settings link to each
   other. Hold a setting to pin it to the first page. Search works without accents.
-- **On-screen gamepad**: 24 ready layouts on one page, sorted by kind or by the name of a game: shooters, Souls style,
+- **On-screen gamepad**: 25 ready layouts on one page, sorted by kind or by the name of a game: shooters, Souls style,
   attack with X and Y, magic, open world, turn-based, racing, fighting games and more. The layout that fits the game you
   stream is offered first. One place can do several things: tap, hold, pull to aim or to press one of four other
   buttons, push the stick beyond its rim to run. All of it can be changed for each button, with combinations, turbo and
   macros. Every button can be moved, resized, made see-through or given another shape. Twelve themes.
+- **Drag areas**: draw an area anywhere, for example above X Y A B, and drag in it to move the right or left stick. Or put
+  a small R at the left edge, to aim with the left hand while the right hand fires. One ready shooter layout does both.
+- **Explained**: the "i" on each layout lists what every button does, with its meaning in the game. "How to combine" in
+  the editor has ten examples of buttons that do several things, ready to use.
 - **Fits hands and screen**: buttons have their real size in millimetres on a phone, a tablet or a foldable. Rest both
   thumbs on the screen for a second and all layouts move there. They keep clear of the camera hole, and a pull from the
   edge does not go back. If a device reports a wrong screen size, a bank card sets it right.
@@ -77,6 +81,10 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
 - Giữ một mục trong Cài đặt để ghim ra trang đầu hoặc cất vào Nâng cao.
 - Thoát ra hoặc ẩn cửa sổ nổi thì luồng stream vẫn chờ 5 phút (chỉnh được), quay lại là có hình ngay. Nút
   "Tạm dừng" trong menu nhanh cũng vậy, còn "Thoát phiên" thì đóng cả ứng dụng trên PC.
-- Tay cầm ảo có 24 bố cục sẵn, xếp theo loại hoặc theo tên game. Khi tay cầm đang hiện, menu nhanh có hàng Sửa nút,
+- Tay cầm ảo có 25 bố cục sẵn, xếp theo loại hoặc theo tên game. Khi tay cầm đang hiện, menu nhanh có hàng Sửa nút,
   Bố cục, Kiểu dáng. Vào Bố cục là thấy gợi ý hợp với game đang chơi và nút "Tất cả bố cục sẵn".
 - Một nút làm được nhiều việc: Sửa nút, chạm vào nút, phần "Một nút, nhiều việc" (chạm, giữ, kéo, đẩy quá mép).
+  "Cách gán và mẫu" có 10 ví dụ lấy dùng ngay.
+- Vùng kéo: Sửa nút, "Vùng kéo R, L", tự vẽ một vùng hoặc lấy chỗ có sẵn (như phía trên X Y A B), hoặc đặt nút R nhỏ ở
+  mép trái để tay trái ngắm, tay phải bắn.
+- Nút "i" ở mỗi bố cục giải thích từng nút làm gì, kèm ý nghĩa trong game.

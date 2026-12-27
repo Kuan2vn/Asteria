@@ -446,10 +446,10 @@ final class OverlayTheme {
 
     /** The knob position goes from -1 to 1 on both axes. */
     void drawStick(Canvas canvas, Mm mm, float width, float height, float centerX, float centerY,
-                   float knobX, float knobY, boolean down, boolean clicked, int opacity) {
+                   float knobX, float knobY, boolean down, boolean clicked, int opacity, String label) {
         float line = Math.max(strokeMm, 0.14f) * mm.x;
         float radius = Math.min(width, height) / 2 - line - (glow ? mm.x : 0);
-        float knob = radius * 0.46f, travel = radius - knob * 0.55f;
+        float knob = radius * (label.isEmpty() ? 0.46f : 0.6f), travel = radius - knob * 0.55f;
         rect.set(centerX - radius, centerY - radius, centerX + radius, centerY + radius);
         paint.reset();
         paint.setAntiAlias(true);
@@ -469,6 +469,10 @@ final class OverlayTheme {
         rect.set(x - knob, y - knob, x + knob, y + knob);
         ButtonShape.outline(outline, ButtonShape.ROUND, rect, 0, false);
         drawShape(canvas, mm, line, clicked, opacity, 0);
+        if (!label.isEmpty()) {
+            drawLabel(canvas, label, rect, textColor(opacity, clicked), 0.62f);
+            return;
+        }
         // The hollow for the thumb
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(line * 0.8f);

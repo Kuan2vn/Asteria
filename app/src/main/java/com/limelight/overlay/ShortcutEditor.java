@@ -61,6 +61,9 @@ final class ShortcutEditor extends LinearLayout {
         LinearLayout.LayoutParams title = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         title.leftMargin = ui.dp(6);
         top.addView(ui.text(ui.string(R.string.ov_new_shortcut), 17, Ui.TEXT), title);
+        ImageView info = ui.iconButton(R.drawable.ic_ov_info, ui.string(R.string.ov_keys_title), Ui.ACCENT, () -> Recipes.explainKeys(manager));
+        info.setPadding(pad, pad, pad, pad);
+        top.addView(info, new LayoutParams(ui.dp(42), ui.dp(42)));
         top.addView(ui.button(R.drawable.ic_ov_check, ui.string(R.string.ov_save), true, () -> {
             List<Step> left = new ArrayList<>();
             for (Step step : item.steps) {

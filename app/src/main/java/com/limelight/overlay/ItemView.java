@@ -26,6 +26,8 @@ final class ItemView extends View {
     private static final float WANDER = 2, WAY_START = 3.2f, WAY_BACK = 2;
     /** mm from the middle to the rim of a stick that follows the finger. */
     private static final float FREE_RADIUS = 12;
+    /** Up to this one it is a small button, whose picture stays where it is. */
+    private static final float NUB = 6;
     /** How far a finger pulls a button until the stick is all the way over, and where that starts, in millimetres. */
     private static final float PULL = 7, STILL = 0.6f;
     /** Mouse counts for each millimetre of pulling. */
@@ -85,7 +87,7 @@ final class ItemView extends View {
     /** A finger pulled inwards from a button at the edge must not become the back gesture. */
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        if (Build.VERSION.SDK_INT >= 29 && dispatcher != null && !item.free) {
+        if (Build.VERSION.SDK_INT >= 29 && dispatcher != null && !item.isZone()) {
             setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, right - left, bottom - top)));
         }
     }
@@ -188,7 +190,8 @@ final class ItemView extends View {
                     cx = Math.max(size / 2, Math.min(getWidth() - size / 2, cx));
                     cy = Math.max(size / 2, Math.min(getHeight() - size / 2, cy));
                 }
-                theme.drawStick(canvas, mm, size, size, cx, cy, knobX, knobY, moving, twice || beyond, opacity);
+                theme.drawStick(canvas, mm, size, size, cx, cy, knobX, knobY, moving, twice || beyond, opacity,
+                        !item.label.isEmpty() ? item.label : !editing || !item.isZone() ? "" : item.target.equals(OverlayItem.PAD_LEFT) ? "L" : item.target.equals(OverlayItem.PAD_RIGHT) ? "R" : "");
                 break;
             case OverlayItem.DPAD:
                 theme.drawDpad(canvas, mm, getWidth(), getHeight(), directions, opacity, shape());
@@ -211,7 +214,7 @@ final class ItemView extends View {
     /** A stick that follows the finger needs room to move in, but in a large area the way must not grow with it. */
     private float radius() {
         float half = Math.min(getWidth(), getHeight()) / 2f;
-        return item.free ? Math.min(half * 0.74f, FREE_RADIUS * mm.x) : half;
+        return item.free ? Math.max(Math.min(half * 0.74f, FREE_RADIUS * mm.x), Math.min(half, NUB * mm.x)) : half;
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -340,7 +343,7 @@ final class ItemView extends View {
         if (!pulled && far < STILL) return;
         pulled = true;
         float strength = Math.max(0, Math.min(1, (far - STILL) / reach)), share = far == 0 ? 0 : strength / far;
-        dispatcher.stick(item.drag.equals(OverlayItem.PAD_LEFT), dx * share, dy * share);
+        dispatcher.stick(this, item.drag.equals(OverlayItem.PAD_LEFT), dx * share, dy * share);
         if (far > reach + STILL) {
             // The middle follows, so turning back works at once
             float rest = 1 - (reach + STILL) / far;
@@ -360,7 +363,7 @@ final class ItemView extends View {
     }
 
     private void stopPulling() {
-        if (pulled) dispatcher.stick(item.drag.equals(OverlayItem.PAD_LEFT), 0, 0);
+        if (pulled) dispatcher.stick(this, item.drag.equals(OverlayItem.PAD_LEFT), 0, 0);
         pulled = false;
     }
 
@@ -399,7 +402,8 @@ final class ItemView extends View {
                     wandered = true;
                     dispatcher.cancel(longer);
                 }
-                float travel = radius() * 0.75f;
+                // The finger may leave a small area, but not the way it needs to aim well
+                float travel = Math.max(radius() * 0.75f, item.free ? PULL * mm.x : 0);
                 knobX = (event.getX() - centerX) / travel;
                 knobY = (event.getY() - centerY) / travel;
                 float length = (float) Math.hypot(knobX, knobY);
@@ -408,7 +412,7 @@ final class ItemView extends View {
                 knobX *= share;
                 knobY *= share;
                 if (item.target.equals(OverlayItem.MOUSE)) moveMouse((event.getX() - fromX) / mm.x, (event.getY() - fromY) / mm.y);
-                else if (isAnalog()) dispatcher.stick(left, knobX, knobY);
+                else if (isAnalog()) dispatcher.stick(this, left, knobX, knobY);
                 else steer(directionsOf(knobX, knobY, 0.35f));
                 break;
             case MotionEvent.ACTION_UP:
@@ -478,7 +482,7 @@ final class ItemView extends View {
         if (twice) more.get(OverlayItem.TWICE).up();
         twice = false;
         if (item.type.equals(OverlayItem.STICK) && isAnalog()) {
-            dispatcher.stick(item.target.equals(OverlayItem.PAD_LEFT), 0, 0);
+            dispatcher.stick(this, item.target.equals(OverlayItem.PAD_LEFT), 0, 0);
         } else {
             steer(0);
         }

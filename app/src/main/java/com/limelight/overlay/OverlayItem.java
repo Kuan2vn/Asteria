@@ -137,6 +137,26 @@ final class OverlayItem {
         return item;
     }
 
+    /** An area without a picture: a finger that lands anywhere in it moves the stick. */
+    static OverlayItem zone(String target) {
+        OverlayItem item = control(STICK, target).on(TWICE).shape(ButtonShape.HIDDEN);
+        item.free = true;
+        return item;
+    }
+
+    /** As small as a button, for a corner of the screen. The finger pulls as far as it likes, and slowly turns a little. */
+    static OverlayItem nub(String target) {
+        OverlayItem item = control(STICK, target).on(TWICE);
+        item.free = true;
+        item.label = target.equals(PAD_LEFT) ? "L" : target.equals(PAD_RIGHT) ? "R" : "";
+        if (!target.equals(PAD_LEFT)) item.gain = 70;
+        return item;
+    }
+
+    boolean isZone() {
+        return free && shape.equals(ButtonShape.HIDDEN);
+    }
+
     /** A stick clicks with two quick taps unless something else is chosen. */
     private void clickOnTwice() {
         if (type.equals(STICK) && target.equals(PAD_LEFT)) on(TWICE, InputCodes.PAD_L3);
@@ -162,6 +182,46 @@ final class OverlayItem {
         if (action == null) more.remove(gesture);
         else more.put(gesture, action);
         return this;
+    }
+
+    /** Leaves everything it does besides its own keys to another item. */
+    void giveTo(OverlayItem item) {
+        if (!drag.isEmpty()) {
+            item.drag = drag;
+            item.alone = alone;
+        }
+        item.toggle |= toggle;
+        item.repeat |= repeat;
+        for (Map.Entry<String, OverlayItem> action : more.entrySet()) {
+            boolean same = action.getValue().singleCode() != 0 && action.getValue().singleCode() == item.singleCode();
+            // Y held long would be Y again
+            item.on(action.getKey(), same && action.getKey().equals(HOLD) ? button(steps.get(0).codes.toArray(new Integer[0])) : copyKeys(action.getValue()));
+        }
+    }
+
+    /** For a picture of it. */
+    OverlayItem copyLook() {
+        OverlayItem copy = copyKeys(this);
+        copy.type = type;
+        copy.target = target;
+        copy.shape = shape;
+        copy.drag = drag;
+        copy.free = free;
+        for (Map.Entry<String, OverlayItem> action : more.entrySet()) copy.on(action.getKey(), copyKeys(action.getValue()));
+        return copy;
+    }
+
+    private static OverlayItem copyKeys(OverlayItem item) {
+        try {
+            JSONObject keys = new JSONObject();
+            item.putKeys(keys);
+            OverlayItem copy = new OverlayItem();
+            copy.type = item.type;
+            copy.readKeys(keys);
+            return copy;
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** The same place as on a gamepad: Y up, A down, X left, B right. */
@@ -209,10 +269,10 @@ final class OverlayItem {
     }
 
     String title(Context context) {
-        if (!label.isEmpty()) return label;
+        if (!label.isEmpty() && type.equals(BUTTON)) return label;
         switch (type) {
             case STICK:
-                return context.getString(target.equals(MOUSE) ? R.string.ov_tab_mouse_only : target.equals(PAD_LEFT) ? R.string.ov_left_stick :
+                return (isZone() ? context.getString(R.string.ov_zone) + ": " : "") + context.getString(target.equals(MOUSE) ? R.string.ov_tab_mouse_only : target.equals(PAD_LEFT) ? R.string.ov_left_stick :
                         target.equals(PAD_RIGHT) ? R.string.ov_right_stick :
                         target.equals(WASD) ? R.string.ov_stick_wasd : R.string.ov_stick_arrows);
             case DPAD:
