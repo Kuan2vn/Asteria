@@ -48,7 +48,7 @@ final class TouchpadView extends View implements TouchpadGestures.Output, Touchp
         invalidate();
     }
 
-    private float buttonHeight() {
+    float buttonHeight() {
         return Math.min(getHeight() * 0.24f, Math.max(5.5f, Math.min(9, getHeight() / mm.y * 0.17f)) * mm.y);
     }
 

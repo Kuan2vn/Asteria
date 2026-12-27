@@ -298,6 +298,13 @@ public class EditProfileActivity extends AppCompatActivity {
             if (_pref != null) {
                 _pref.setVisible(false);
             }
+            // About the device, not about a profile
+            for (String key : new String[]{"try_touch", "keyboard_service"}) {
+                _pref = findPreference(key);
+                if (_pref != null) {
+                    _pref.setVisible(false);
+                }
+            }
             // Layouts are shared by all profiles
             _pref = findPreference("edit_screen_controls");
             if (_pref != null) {

@@ -325,6 +325,20 @@
         android:key="screen.window"
         android:title="@string/set_cat_screen_window"
         app:iconSpaceReserved="false">
+        <ListPreference
+            android:defaultValue="5"
+            android:entries="@array/keep_stream_names"
+            android:entryValues="@array/keep_stream_values"
+            android:key="list_keep_stream"
+            android:summary="@string/summary_keep_stream"
+            android:title="@string/title_keep_stream"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="checkbox_keep_stream_sound"
+            android:summary="@string/summary_keep_stream_sound"
+            android:title="@string/title_keep_stream_sound"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="checkbox_follow_window"
@@ -569,6 +583,11 @@
             android:key="list_tap_four"
             android:summary="@string/summary_tap_four"
             android:title="@string/title_tap_four"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="try_touch"
+            android:summary="@string/summary_try_touch"
+            android:title="@string/title_try_touch"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
@@ -942,6 +961,17 @@
         android:key="mouse.keyboard"
         android:title="@string/set_cat_mouse_keyboard"
         app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="checkbox_system_shortcuts"
+            android:summary="@string/summary_system_shortcuts"
+            android:title="@string/title_system_shortcuts"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="keyboard_service"
+            android:summary="@string/summary_keyboard_service"
+            android:title="@string/title_keyboard_service"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="checkbox_back_as_meta"

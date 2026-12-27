@@ -309,6 +309,11 @@ public class PreferenceConfiguration {
     public static final String TAP_MENU = "menu", TAP_MIDDLE_CLICK = "middle", TAP_KEYBOARD = "keyboard",
             TAP_FULL_KEYBOARD = "full_keyboard", TAP_NONE = "none";
     public String tapThreeFingers, tapFourFingers;
+    /** Alt+Tab, the Windows key and the like of a physical keyboard go to the PC. */
+    public boolean systemShortcuts;
+    /** How long the stream goes on after its window has gone, 0 to end it at once. */
+    public int keepStreamMinutes;
+    public boolean keepStreamSound;
 
     //禁用内置的特殊指令
     public boolean disableDefaultExtraKeys;
@@ -931,6 +936,9 @@ public class PreferenceConfiguration {
 
         config.tapThreeFingers = prefs.getString("list_tap_three", TAP_MENU);
         config.tapFourFingers = prefs.getString("list_tap_four", TAP_NONE);
+        config.systemShortcuts = prefs.getBoolean("checkbox_system_shortcuts", true);
+        config.keepStreamMinutes = Integer.parseInt(prefs.getString("list_keep_stream", "5"));
+        config.keepStreamSound = prefs.getBoolean("checkbox_keep_stream_sound", false);
 
         config.enablePerfOverlayLiteDialog=prefs.getBoolean("checkbox_enable_perf_overlay_lite_dialog",false);
 

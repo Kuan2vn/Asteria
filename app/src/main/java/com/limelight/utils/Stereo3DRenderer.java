@@ -159,28 +159,36 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
 
     public void onSurfaceDestroyed() {
         LimeLog.info("Quit called. Shutting down 3dRenderer.");
-        if (executorService != null) {
-            executorService.shutdownNow();
-            try {
-                if (!executorService.awaitTermination(500, TimeUnit.MILLISECONDS)) {
-                    LimeLog.warning("Thread pool did not terminate in time.");
+        // The model may be in the middle of a picture. Closing it before that is done ends the whole app.
+        ExecutorService pool = executorService;
+        Interpreter model = tflite;
+        GpuDelegate gpu = gpuDelegate;
+        NnApiDelegate nnApi = nnApiDelegate;
+        executorService = null;
+        tflite = null;
+        gpuDelegate = null;
+        nnApiDelegate = null;
+        if (pool != null) {
+            pool.shutdownNow();
+            new Thread(() -> {
+                try {
+                    if (!pool.awaitTermination(10, TimeUnit.SECONDS)) {
+                        LimeLog.warning("Thread pool did not terminate in time.");
+                        return;
+                    }
+                } catch (InterruptedException e) {
+                    return;
                 }
-            } catch (InterruptedException e) {
-                executorService.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
-        }
-        if (tflite != null) {
-            tflite.close();
-            tflite = null;
-        }
-        if (gpuDelegate != null) {
-            gpuDelegate.close();
-            gpuDelegate = null;
-        }
-        if (nnApiDelegate != null) {
-            nnApiDelegate.close();
-            nnApiDelegate = null;
+                if (model != null) {
+                    model.close();
+                }
+                if (gpu != null) {
+                    gpu.close();
+                }
+                if (nnApi != null) {
+                    nnApi.close();
+                }
+            }).start();
         }
         if (videoSurface != null) {
             videoSurface.release();

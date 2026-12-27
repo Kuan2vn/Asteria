@@ -44,6 +44,7 @@ import android.view.WindowInsets;
 import android.widget.Toast;
 
 import com.google.gson.Gson;
+import com.limelight.KeyboardCapture;
 import com.limelight.DebugInfoActivity;
 import com.limelight.BuildConfig;
 import com.limelight.GameMenu;
@@ -1013,6 +1014,25 @@ public class StreamSettings extends AppCompatActivity {
             if (_pref != null) {
                 _pref.setOnPreferenceClickListener(preference -> {
                     startActivity(new Intent(requireActivity(), OverlayEditorActivity.class));
+                    return true;
+                });
+            }
+
+            _pref = findPreference("try_touch");
+            if (_pref != null) {
+                _pref.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireActivity(), OverlayEditorActivity.class).putExtra(OverlayEditorActivity.TRY, true));
+                    return true;
+                });
+            }
+
+            _pref = findPreference("keyboard_service");
+            if (_pref != null) {
+                // Newer versions of Android do it without the service
+                _pref.setVisible(!KeyboardCapture.isBuiltIn());
+                if (KeyboardCapture.isServiceOn(requireContext())) _pref.setSummary(R.string.summary_keyboard_service_on);
+                _pref.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
                     return true;
                 });
             }

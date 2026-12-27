@@ -328,6 +328,62 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         return null;
     }
 
+    // ---- What is under a finger, in pixels of the window ----
+
+    private final int[] origin = new int[2];
+
+    /** Whether a finger here is for the controls and not for the picture. */
+    public boolean isControlAt(float x, float y) {
+        if (!layers.isEmpty()) return true;
+        root.getLocationInWindow(origin);
+        x -= origin[0];
+        y -= origin[1];
+        for (FloatingPanel panel : new FloatingPanel[]{keyboardPanel, touchpadPanel}) {
+            if (panel != null && panel.getVisibility() == View.VISIBLE && panel.bounds().contains(x, y)) return true;
+        }
+        return isUnder(dock, x, y) || isUnder(keyboardTab, x, y) || isUnder(touchpadTab, x, y) || isButtonAt(x, y);
+    }
+
+    /** A button or a key, which has to stay usable next to the touchpad. */
+    public boolean isKeyAt(float x, float y) {
+        if (!layers.isEmpty()) return true;
+        root.getLocationInWindow(origin);
+        x -= origin[0];
+        y -= origin[1];
+        if (keyboardPanel != null && keyboardPanel.getVisibility() == View.VISIBLE && keyboardPanel.bounds().contains(x, y)) return true;
+        return dock != null && isUnder(dock, x, y) && isUnder(dock.keyboard, x, y - dock.getY()) || isButtonAt(x, y);
+    }
+
+    /** The part of the touchpad where fingers move and scroll, or null when there is none here. */
+    public RectF touchpadAt(float x, float y) {
+        TouchpadView pad = dock != null ? dock.touchpad : touchpadPanel != null && touchpadPanel.getVisibility() == View.VISIBLE ?
+                (TouchpadView) touchpadPanel.content : null;
+        if (pad == null || pad.getVisibility() != View.VISIBLE || !layers.isEmpty()) return null;
+        pad.getLocationInWindow(origin);
+        if (!new RectF(origin[0], origin[1], origin[0] + pad.getWidth(), origin[1] + pad.getHeight()).contains(x, y)) return null;
+        return new RectF(origin[0], origin[1], origin[0] + pad.getWidth(), origin[1] + pad.getHeight() - pad.buttonHeight());
+    }
+
+    public float pixelsX(float mms) {
+        return mms * mm.x;
+    }
+
+    public float pixelsY(float mms) {
+        return mms * mm.y;
+    }
+
+    private boolean isButtonAt(float x, float y) {
+        for (ItemView view : items) {
+            if (isUnder(view, x, y)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isUnder(View view, float x, float y) {
+        return view != null && view.getVisibility() == View.VISIBLE && x >= view.getX() && x < view.getX() + view.getWidth() &&
+                y >= view.getY() && y < view.getY() + view.getHeight();
+    }
+
     // ---- Keyboard and touchpad ----
 
     private KeyboardView newKeyboard() {
@@ -383,8 +439,9 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     }
 
     static float[] touchpadSize(float width, float height) {
-        float w = Math.min(width * 0.9f, Math.max(40, Math.min(95, Math.max(width, height) * 0.33f)));
-        return new float[]{w, Math.min(height * 0.55f, w * 0.66f)};
+        // Three fingers next to each other need about 50
+        float w = Math.min(width * 0.9f, Math.max(45, Math.min(100, Math.max(width, height) * 0.38f)));
+        return new float[]{w, Math.min(height * 0.58f, w * 0.68f)};
     }
 
     private String windowKey(String base) {

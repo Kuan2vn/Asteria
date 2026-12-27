@@ -49,6 +49,7 @@ import com.limelight.utils.ExternalDisplayControlActivity;
 import com.limelight.utils.PanZoomHandler;
 import com.limelight.utils.PerformanceDataTracker;
 import com.limelight.utils.ServerHelper;
+import com.limelight.utils.SoftKeyboard;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
@@ -82,8 +83,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.text.TextUtils;
 import android.util.Rational;
 import android.view.Display;
 import android.view.Gravity;
@@ -94,7 +97,6 @@ import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.View.OnGenericMotionListener;
 import android.view.View.OnSystemUiVisibilityChangeListener;
 import android.view.View.OnTouchListener;
@@ -103,7 +105,6 @@ import android.view.ViewParent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.ImageButton;
@@ -123,7 +124,6 @@ import java.util.Queue;
 import java.util.ArrayDeque;
 
 import java.io.ByteArrayInputStream;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -152,7 +152,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private final TouchContext[] touchContextMap = new TouchContext[2];
     private final TouchContext[] trackpadContextMap = new TouchContext[2];
     private PanZoomHandler panZoomHandler;
-    private FingerTap fingerTap;
+    private TouchGate touchGate;
 
     private static final int REFERENCE_HORIZ_RES = 1280;
     private static final int REFERENCE_VERT_RES = 720;
@@ -277,6 +277,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private int baseWidth, baseHeight;
     private boolean sizeOverridden;
     private boolean reframing;
+
+    // Hidden: the window has gone but the stream goes on for a while, see StreamKeeper
+    private boolean hidden, lostWhileHidden;
+    private long shownAgainAt;
+    private AndroidAudioRenderer audioRenderer;
+    private static final String STATE_LEFT_AT = "leftAt";
     private boolean scaleModeChosenInStream;
 
     private Display streamDisplay;
@@ -347,7 +353,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     };
 
     private final Runnable backgroundPing = () -> {
-        if (connected) {
+        if (connected && !hidden) {
             timerHandler.postDelayed(Game.this.backgroundPing, 20);
             MoonBridge.sendEmptyPayload();
         }
@@ -621,7 +627,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             e.printStackTrace();
         }
 
-        if (appId == StreamConfiguration.INVALID_APP_ID) {
+        // Android may have closed the app while the stream was hidden. It starts again by itself when the user comes
+        // back soon. After a long time that would only be a surprise, since the monitors of the PC may turn off.
+        boolean leftLongAgo = savedInstanceState != null && System.currentTimeMillis() -
+                savedInstanceState.getLong(STATE_LEFT_AT) > Math.max(1, prefConfig.keepStreamMinutes) * 60_000L;
+
+        if (appId == StreamConfiguration.INVALID_APP_ID || leftLongAgo) {
             finish();
             return;
         }
@@ -869,8 +880,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 decoderRenderer.setRenderTarget(streamContainer.getSurface());
 
                 // Starten Sie die NvConnection
-                conn.start(new AndroidAudioRenderer(Game.this, prefConfig.playHostAudio),
-                        decoderRenderer, Game.this);
+                audioRenderer = new AndroidAudioRenderer(Game.this, prefConfig.playHostAudio);
+                conn.start(audioRenderer, decoderRenderer, Game.this);
+            } else if (mayStayHidden()) {
+                showPictureAgain();
             }
         });
 
@@ -1399,30 +1412,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    public void setMetaKeyCaptureState(boolean enabled) {
-        // This uses custom APIs present on some Samsung devices to allow capture of
-        // meta key events while streaming.
-        try {
-            Class<?> semWindowManager = Class.forName("com.samsung.android.view.SemWindowManager");
-            Method getInstanceMethod = semWindowManager.getMethod("getInstance");
-            Object manager = getInstanceMethod.invoke(null);
-
-            if (manager != null) {
-                Class<?>[] parameterTypes = new Class<?>[2];
-                parameterTypes[0] = ComponentName.class;
-                parameterTypes[1] = boolean.class;
-                Method requestMetaKeyEventMethod = semWindowManager.getDeclaredMethod("requestMetaKeyEvent", parameterTypes);
-                requestMetaKeyEventMethod.invoke(manager, this.getComponentName(), enabled);
-            }
-            else {
-                LimeLog.warning("SemWindowManager.getInstance() returned null");
-            }
-        } catch (ClassNotFoundException | NoSuchMethodException | InvocationTargetException |
-                 IllegalAccessException e) {
-            e.printStackTrace();
-        }
-    }
-
     @Override
     public void onUserLeaveHint() {
         super.onUserLeaveHint();
@@ -1738,7 +1727,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private final Runnable checkRefreshRate = new Runnable() {
         @Override
         public void run() {
-            if (!connected || pinnedModeId == 0) {
+            if (!connected || hidden || pinnedModeId == 0) {
                 return;
             }
             if (streamDisplay.getMode().getRefreshRate() >= pinnedRefreshRate - 2) {
@@ -1876,16 +1865,24 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private void reconnectWithSize(int width, int height, int delayMs, boolean started) {
         LimeLog.info("Reconnecting at " + width + "x" + height);
-        reframing = true;
-        displayedFailureDialog = true;
         getIntent().putExtra(EXTRA_STREAM_WIDTH, width);
         getIntent().putExtra(EXTRA_STREAM_HEIGHT, height);
+        reconnect(getString(R.string.reframe_in_progress, width, height), delayMs, started);
+    }
+
+    private void reconnect(String notice, int delayMs, boolean started) {
+        if (reframing) {
+            return;
+        }
+        reframing = true;
+        displayedFailureDialog = true;
+        getIntent().putExtra(EXTRA_REFRAME_RETRIES, getIntent().getIntExtra(EXTRA_REFRAME_RETRIES, 2));
         if (controls != null) {
             controls.overlay.releaseAll();
             getIntent().putExtra(EXTRA_SHOWN_CONTROLS, controls.overlay.shown());
             getIntent().putExtra(EXTRA_FITTED_ABOVE_INSET, fittedAboveInset);
         }
-        notificationOverlayView.setText(getString(R.string.reframe_in_progress, width, height));
+        notificationOverlayView.setText(notice);
         notificationOverlayView.setVisibility(View.VISIBLE);
 
         connecting = connected = false;
@@ -1971,10 +1968,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     protected void onDestroy() {
         super.onDestroy();
 
+        StreamKeeper.stop(this);
+        if (hidden) {
+            // Swiped away from the recent apps
+            endStream();
+        }
+
         if (controls != null) {
             controls.overlay.destroy();
         }
-        instance = null;
+        if (instance == this) {
+            instance = null;
+        }
         timerHandler.removeCallbacksAndMessages(null);
 
         if (prefConfig.enableFullExDisplay) handleDisplayRemoved();
@@ -2027,18 +2032,157 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         super.onPause();
+
+        if (mayStayHidden() && !isInPip()) {
+            // Android only lets it start while the app is still on the screen, or has just left it
+            StreamKeeper.start(this, pcName, prefConfig.keepStreamMinutes);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        StreamKeeper.stop(this);
+    }
+
+    /** True if the stream should go on after the window has gone. The 3D modes can only draw on their first surface. */
+    private boolean mayStayHidden() {
+        return prefConfig.keepStreamMinutes > 0 && prefConfig.renderMode == 0 && (attemptedConnection || connected) && !displayedFailureDialog &&
+                !isFinishing() && !isChangingConfigurations() && !isOnExternalDisplay();
+    }
+
+    private final Runnable hiddenTooLong = this::endHidden;
+
+    private void hide() {
+        LimeLog.info("Hidden, the stream goes on for " + prefConfig.keepStreamMinutes + " minutes");
+        hidden = true;
+        StreamKeeper.start(this, pcName, prefConfig.keepStreamMinutes);
+        timerHandler.postDelayed(hiddenTooLong, prefConfig.keepStreamMinutes * 60_000L);
+        setInputGrabState(false);
+        controllerHandler.setPaused(true);
+        if (audioRenderer != null) {
+            audioRenderer.muted = !prefConfig.keepStreamSound;
+        }
+        if (connected) {
+            // The key that brought the user out of here may never be seen going up
+            for (int key : new int[]{KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_LWIN}) {
+                conn.sendKeyboardInput((short) key, KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
+                // The right one of the pair
+                conn.sendKeyboardInput((short) (key + 1), KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
+            }
+            UiHelper.notifyStreamEnteringPiP(this);
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!hidden) {
+            return;
+        }
+        hidden = false;
+        // In the small window onResume() does not come
+        StreamKeeper.stop(this);
+        shownAgainAt = SystemClock.uptimeMillis();
+        timerHandler.removeCallbacks(hiddenTooLong);
+        if (lostWhileHidden) {
+            reconnect(getString(R.string.reconnecting), 0, false);
+            return;
+        }
+        controllerHandler.setPaused(false);
+        if (audioRenderer != null) {
+            audioRenderer.muted = false;
+        }
+        if (connected) {
+            setInputGrabState(true);
+            UiHelper.notifyStreamExitingPiP(this);
+            timerHandler.postDelayed(checkRefreshRate, 2000);
+            if (prefConfig.preventPacketLoss) {
+                timerHandler.post(backgroundPing);
+            }
+        }
+    }
+
+    /** The picture has a surface again: at once if the connection lived on, else by connecting again. */
+    private void showPictureAgain() {
+        boolean works = decoderRenderer.wake(streamContainer.getSurface());
+        timerHandler.removeCallbacks(checkPicture);
+        timerHandler.postDelayed(checkPicture, works ? 4000 : 0);
+    }
+
+    private final Runnable checkPicture = () -> {
+        if (connected && !hidden && decoderRenderer.isWaitingForPicture()) {
+            LimeLog.warning("No picture after coming back");
+            reconnect(getString(R.string.reconnecting), 700, true);
+        }
+    };
+
+    /** The time is up, or the user ended the stream from the notification. */
+    void endHidden() {
+        if (hidden) {
+            endStream();
+        }
+        finish();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putLong(STATE_LEFT_AT, System.currentTimeMillis());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Intent now = getIntent();
+        // The notification only brings the stream back. Starting the same app of the same PC does too.
+        if (intent.hasExtra(EXTRA_HOST) && !(TextUtils.equals(intent.getStringExtra(EXTRA_PC_UUID), now.getStringExtra(EXTRA_PC_UUID)) &&
+                intent.getIntExtra(EXTRA_APP_ID, 0) == now.getIntExtra(EXTRA_APP_ID, 0) &&
+                intent.getBooleanExtra(EXTRA_VDISPLAY, false) == now.getBooleanExtra(EXTRA_VDISPLAY, false))) {
+            finish();
+            startActivity(new Intent(intent).setFlags(0));
+        }
+    }
+
+    @Override
+    @TargetApi(Build.VERSION_CODES.O)
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode) {
+            // Seen by the user, so there is nothing to keep and no time limit
+            StreamKeeper.stop(this);
+        } else if (hidden) {
+            // The small window was closed, not opened again
+            endHidden();
+        }
     }
 
     @Override
     protected void onStop() {
         super.onStop();
 
-        SpinnerDialog.closeDialogs(this);
-        Dialog.closeDialogs();
-
         if (controls != null) {
             controls.overlay.releaseAll();
         }
+
+        if (mayStayHidden()) {
+            hide();
+            return;
+        }
+
+        SpinnerDialog.closeDialogs(this);
+        Dialog.closeDialogs();
+        endStream();
+
+        // Changing the stream size recreates this activity
+        if (!(reframing && isChangingConfigurations())) {
+            finish();
+        }
+    }
+
+    private void endStream() {
+        boolean quietly = hidden;
+        hidden = false;
 
         if (conn != null) {
             int videoFormat = decoderRenderer.getActiveVideoFormat();
@@ -2085,7 +2229,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
 
             if (message != null) {
-                if (prefConfig.enableLatencyToast) {
+                if (prefConfig.enableLatencyToast && !quietly) {
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show();
                 }
             }
@@ -2116,11 +2260,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
 
         }
-
-        // Changing the stream size recreates this activity
-        if (!(reframing && isChangingConfigurations())) {
-            finish();
-        }
     }
 
     public static String formatCurrentTime(long currentTimeMillis) {
@@ -2133,6 +2272,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     // selected frame rate, to check the render loop without a host
     private void playTestStream() {
         if (connected) {
+            showPictureAgain();
             return;
         }
         connected = true;
@@ -2158,21 +2298,25 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     }
                 }
                 units.add(java.util.Arrays.copyOfRange(data, start, data.length));
+                // Over and over like a real stream, and from the next whole picture on when the decoder asks for one
                 int frame = 1;
                 long begin = System.nanoTime();
-                for (byte[] unit : units) {
+                boolean skip = false;
+                for (int i = 0; connected; i = (i + 1) % units.size()) {
+                    byte[] unit = units.get(i);
                     int nal = unit[4] & 0x1f;
                     int type = nal == 7 ? MoonBridge.BUFFER_TYPE_SPS : nal == 8 ? MoonBridge.BUFFER_TYPE_PPS : MoonBridge.BUFFER_TYPE_PICDATA;
-                    if (nal != 7 && nal != 8 && nal != 5 && nal != 1) {
+                    skip &= nal != 7;
+                    if (skip || (nal != 7 && nal != 8 && nal != 5 && nal != 1)) {
                         continue;
                     }
                     long due = begin + (long) ((frame - 1) * 1e9 / prefConfig.fps);
                     java.util.concurrent.locks.LockSupport.parkNanos(due - System.nanoTime());
                     long now = android.os.SystemClock.uptimeMillis();
-                    decoderRenderer.submitDecodeUnit(unit, unit.length, type, frame,
-                            nal == 1 ? MoonBridge.FRAME_TYPE_PFRAME : MoonBridge.FRAME_TYPE_IDR, (char) 0, now, now);
-                    if (type == MoonBridge.BUFFER_TYPE_PICDATA) {
-                        frame++;
+                    skip = decoderRenderer.submitDecodeUnit(unit, unit.length, type, frame,
+                            nal == 1 ? MoonBridge.FRAME_TYPE_PFRAME : MoonBridge.FRAME_TYPE_IDR, (char) 0, now, now) == MoonBridge.DR_NEED_IDR;
+                    if (type == MoonBridge.BUFFER_TYPE_PICDATA && ++frame % 60 == 0) {
+                        LimeLog.info("Test stream: frame " + frame + (hidden ? " hidden" : "") + (decoderRenderer.isWaitingForPicture() ? " waiting" : ""));
                     }
                 }
                 LimeLog.info("Test stream: " + (frame - 1) + " frames sent in " + (System.nanoTime() - begin) / 1000000 + " ms");
@@ -2220,7 +2364,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         // Grab/ungrab system keyboard shortcuts
-        setMetaKeyCaptureState(grab);
+        KeyboardCapture.set(this, grab && prefConfig.systemShortcuts);
 
         grabbedInput = grab;
     }
@@ -2305,8 +2449,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     // Toggle cursor visibility
                     case KeyEvent.KEYCODE_C:
                         if (!grabbedInput) {
-                            inputCaptureProvider.enableCapture();
-                            grabbedInput = true;
+                            setInputGrabState(true);
                         }
                         cursorVisible = !cursorVisible;
                         if (cursorVisible) {
@@ -2761,9 +2904,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (isOnExternalDisplay()) {
             ExternalDisplayControlActivity.toggleKeyboard();
         } else {
-            LimeLog.info("Toggling keyboard overlay");
-            InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            inputManager.toggleSoftInput(0, 0);
+            SoftKeyboard.toggle(this, streamContainer);
         }
     }
 
@@ -3429,11 +3570,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         return true;
                     }
 
-                    // Works with touch turned off too, it is meant for the app and not for the PC
-                    if (handleFingerTap(event, view)) {
-                        return true;
-                    }
-
                     // If touch is disabled or not initialized, we'll try panning the streamView
                     if (touchContextMap[0] == null) {
                         return true;
@@ -3604,23 +3740,54 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return true;
     }
 
-    /** A tap with three or four fingers does what the settings say, in every touch mode. */
-    private boolean handleFingerTap(MotionEvent event, View view) {
-        if (fingerTap == null) {
-            fingerTap = new FingerTap(2 * ViewConfiguration.get(this).getScaledTouchSlop());
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (touchGate == null) {
+            touchGate = new TouchGate(this, new TouchGate.Screen() {
+                @Override
+                public boolean pass(MotionEvent event) {
+                    return Game.super.dispatchTouchEvent(event);
+                }
+
+                @Override
+                public OverlayManager controls() {
+                    return controls == null ? null : controls.overlay;
+                }
+
+                @Override
+                public Runnable onTap(int fingers) {
+                    return tapAction(fingers);
+                }
+            });
         }
-        int fingers = fingerTap.read(event);
-        if (fingers != 0) {
-            String action = fingers == 3 ? prefConfig.tapThreeFingers : prefConfig.tapFourFingers;
-            if (!PreferenceConfiguration.TAP_NONE.equals(action)) {
-                // The PC already saw the fingers come down
-                cancelStaleTouchState(event, view);
-                fingerTap.swallow();
-                doTapAction(action);
-                return true;
-            }
+        boolean handled = touchGate.dispatch(event);
+        if (!toldAboutSystemGestures && touchGate.isSystemInTheWay()) {
+            tellAboutSystemGestures();
         }
-        return fingerTap.isSwallowing() && event.getActionMasked() != MotionEvent.ACTION_CANCEL;
+        return handled;
+    }
+
+    private boolean toldAboutSystemGestures;
+
+    /** Once ever: the app gets those touches back, but the phone may take a screenshot at the same time. */
+    private void tellAboutSystemGestures() {
+        toldAboutSystemGestures = true;
+        SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
+        if (prefs.getBoolean("told_system_gestures", false)) return;
+        prefs.edit().putBoolean("told_system_gestures", true).apply();
+        Toast.makeText(this, R.string.touch_system_gestures, Toast.LENGTH_LONG).show();
+    }
+
+    /** Whether a key of a physical keyboard that comes in by the accessibility service is for the PC. */
+    boolean wantsSystemKeys() {
+        return connected && grabbedInput && prefConfig.systemShortcuts;
+    }
+
+    /** What a tap with three or four fingers does, in every touch mode and with touch turned off too. Null for nothing. */
+    public Runnable tapAction(int fingers) {
+        String action = fingers == 3 ? prefConfig.tapThreeFingers : prefConfig.tapFourFingers;
+        if (!grabbedInput || !connected || PreferenceConfiguration.TAP_NONE.equals(action)) return null;
+        return () -> doTapAction(action);
     }
 
     private void doTapAction(String action) {
@@ -3638,18 +3805,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             case PreferenceConfiguration.TAP_FULL_KEYBOARD:
                 toggleFullKeyboard();
                 break;
-        }
-    }
-
-    private void cancelStaleTouchState(MotionEvent event, View view) {
-        MotionEvent cancelEvent = MotionEvent.obtain(event);
-        cancelEvent.setAction(MotionEvent.ACTION_CANCEL);
-        view.dispatchTouchEvent(cancelEvent);
-        cancelEvent.recycle();
-        for (TouchContext aTouchContext : touchContextMap) {
-            if (aTouchContext == null) continue;
-            aTouchContext.cancelTouch();
-            aTouchContext.setPointerCount(0);
         }
     }
 
@@ -3792,10 +3947,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             @Override
             public void run() {
                 int retries = getIntent().getIntExtra(EXTRA_REFRAME_RETRIES, 0);
-                if (sizeOverridden && retries > 0 && !reframing && !isFinishing()) {
+                if (retries > 0 && !reframing && !isFinishing()) {
                     // The host may still be tearing down the previous session
                     getIntent().putExtra(EXTRA_REFRAME_RETRIES, retries - 1);
-                    reconnectWithSize(prefConfig.width, prefConfig.height, 2000, false);
+                    reconnect(getString(R.string.reconnecting), 2000, false);
                     return;
                 }
 
@@ -3871,6 +4026,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                if (!displayedFailureDialog && errorCode != MoonBridge.ML_ERROR_GRACEFUL_TERMINATION &&
+                        (hidden || (shownAgainAt != 0 && SystemClock.uptimeMillis() - shownAgainAt < 15000))) {
+                    // Android may stop the network of an app nobody sees. No need to ask, just connect again.
+                    LimeLog.warning("Connection lost while hidden: " + errorCode);
+                    stopConnection();
+                    lostWhileHidden = true;
+                    if (!hidden) {
+                        reconnect(getString(R.string.reconnecting), 0, false);
+                    }
+                    return;
+                }
+
                 // Let the display go to sleep now
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
@@ -4004,7 +4171,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 timerHandler.postDelayed(new Runnable() {
                     @Override
                     public void run() {
-                        setInputGrabState(true);
+                        setInputGrabState(!hidden);
                     }
                 }, 500);
 
@@ -4158,7 +4325,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             throw new IllegalStateException("Surface destroyed before creation!");
         }
 
-        if (attemptedConnection) {
+        if (mayStayHidden()) {
+            decoderRenderer.sleep();
+        } else if (attemptedConnection) {
             // Let the decoder know immediately that the surface is gone
             decoderRenderer.prepareForStop();
 
@@ -4409,8 +4578,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     //本地鼠标光标切换
     public void toggleMouseLocalCursor(){
         if (!grabbedInput) {
-            inputCaptureProvider.enableCapture();
-            grabbedInput = true;
+            setInputGrabState(true);
         }
         cursorVisible = !cursorVisible;
         if (cursorVisible) {
@@ -4454,7 +4622,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             } else if (mode == 3) {
                 touchContextMap[i] = new RelativeTouchContext(conn, i, REFERENCE_HORIZ_RES, REFERENCE_VERT_RES, streamContainer, prefConfig);
             } else {
-                touchContextMap[i] = new TrackpadContext(conn, i);
+                touchContextMap[i] = new TrackpadContext(conn, i, getResources().getDisplayMetrics().density);
             }
         }
 

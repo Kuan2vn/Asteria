@@ -203,6 +203,8 @@ public class TouchpadGesturesTest {
 
     @Test public void buttonHeldWhileAnotherFingerMoves() {
         pad.down(9, 10, 60, TouchpadGestures.LEFT, now);
+        // Until then it could still become a gesture of two fingers
+        pass(TouchpadGestures.PRESS_MS + 10);
         land(1);
         drag(1, 20, 5, 200);
         lift(1);
@@ -216,7 +218,9 @@ public class TouchpadGesturesTest {
         tap(1);
         pass(50);
         land(1);
+        pass(TouchpadGestures.PRESS_MS + 10);
         pad.down(9, 10, 60, TouchpadGestures.RIGHT, now);
+        pass(TouchpadGestures.PRESS_MS + 10);
         pad.cancel();
         pass(1000);
         assertEquals(1, out.stream().filter("left-"::equals).count());

@@ -77,6 +77,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private int videoFormat;
     private Surface renderTarget;
     private volatile boolean stopping;
+
+    // Keeps a frame and the codec it goes into together while the codec is given back or built again
+    private final Object codecLock = new Object();
+    private boolean asleep, cleanedUp;
+    private volatile boolean sleepWanted;
+    private static final int IDR_HERE = 0, IDR_ASK = 1, IDR_ASKED = 2;
+    private volatile int idrState = IDR_HERE;
     private CrashListener crashListener;
     private boolean reportedCrash;
     private int consecutiveCrashCount;
@@ -746,10 +753,72 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.targetFps = (redrawRate > 0 ? redrawRate : 60);
         this.initialWidth = invertResolution ? height : width;
         this.initialHeight = invertResolution ? width : height;
-        this.videoFormat = format;
         this.refreshRate = redrawRate;
 
-        return initializeDecoder(false);
+        synchronized (codecLock) {
+            this.videoFormat = format;
+            return asleep ? 0 : initializeDecoder(false);
+        }
+    }
+
+    /** Gives the codec back while nobody can see the picture. Frames are thrown away until {@link #wake}. */
+    public void sleep() {
+        sleepWanted = true;
+        prepareForStop();
+        synchronized (codecLock) {
+            if (asleep || cleanedUp) {
+                return;
+            }
+            asleep = true;
+            stop();
+            releaseCodec();
+            rendererThread = null;
+            choreographerHandler = null;
+            choreographerHandlerThread = null;
+        }
+    }
+
+    /** Builds the codec again on the new surface. False if it could not be built. */
+    public boolean wake(Surface surface) {
+        synchronized (codecLock) {
+            if (!asleep || cleanedUp) {
+                return true;
+            }
+            asleep = sleepWanted = false;
+            renderTarget = surface;
+            codecRecoveryType.set(CR_RECOVERY_TYPE_NONE);
+            codecRecoveryThreadQuiescedFlags = 0;
+            codecRecoveryAttempts = 0;
+            initialException = null;
+            nextInputBuffer = null;
+            nextInputBufferIndex = -1;
+            outputBufferQueue.clear();
+            lastFrameNumber = 0;
+            stopping = false;
+            if (videoFormat == 0) {
+                // Still connecting, setup() has yet to come
+                return true;
+            }
+            idrState = IDR_ASK;
+            if (initializeDecoder(false) != 0) {
+                stopping = true;
+                return false;
+            }
+            start();
+            return true;
+        }
+    }
+
+    /** True from {@link #wake} until the host has sent a whole picture. */
+    public boolean isWaitingForPicture() {
+        return idrState != IDR_HERE;
+    }
+
+    private void releaseCodec() {
+        if (videoDecoder != null) {
+            videoDecoder.release();
+            videoDecoder = null;
+        }
     }
 
     // All threads that interact with the MediaCodec instance must call this function regularly!
@@ -1240,7 +1309,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (nextInputBuffer == null) {
             // We've been hung for 5 seconds and no other exception was reported,
             // so generate a decoder hung exception
-            if (deltaMs >= 5000 && initialException == null) {
+            if (deltaMs >= 5000 && initialException == null && !sleepWanted) {
                 DecoderHungException decoderHungException = new DecoderHungException(deltaMs);
                 if (!reportedCrash) {
                     reportedCrash = true;
@@ -1257,8 +1326,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     @Override
     public void start() {
-        startRendererThread();
-        startChoreographerThread();
+        synchronized (codecLock) {
+            if (asleep || rendererThread != null) {
+                return;
+            }
+            startRendererThread();
+            startChoreographerThread();
+        }
     }
 
     // !!! May be called even if setup()/start() fails !!!
@@ -1267,8 +1341,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         stopping = true;
 
         // Halt the rendering thread
-        if (rendererThread != null) {
-            rendererThread.interrupt();
+        Thread renderer = rendererThread;
+        if (renderer != null) {
+            renderer.interrupt();
         }
 
         // Stop any active codec recovery operations
@@ -1278,12 +1353,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         // Post a quit message to the Choreographer looper (if we have one)
-        if (choreographerHandler != null) {
-            choreographerHandler.post(new Runnable() {
+        Handler choreographer = choreographerHandler;
+        if (choreographer != null) {
+            choreographer.post(new Runnable() {
                 @Override
                 public void run() {
                     // Don't allow any further messages to be queued
-                    choreographerHandlerThread.quit();
+                    choreographer.getLooper().quit();
 
                     // Deregister the frame callback (if registered)
                     Choreographer.getInstance().removeFrameCallback(MediaCodecDecoderRenderer.this);
@@ -1297,10 +1373,26 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // May be called already, but we'll call it now to be safe
         prepareForStop();
 
-        // Wait for the Choreographer looper to shut down (if we have one)
-        if (choreographerHandlerThread != null) {
+        synchronized (codecLock) {
+            // Wait for the Choreographer looper to shut down (if we have one)
+            if (choreographerHandlerThread != null) {
+                try {
+                    choreographerHandlerThread.join();
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+
+                    // InterruptedException clears the thread's interrupt status. Since we can't
+                    // handle that here, we will re-interrupt the thread to set the interrupt
+                    // status back to true.
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            // Wait for the renderer thread to shut down
             try {
-                choreographerHandlerThread.join();
+                if (rendererThread != null) {
+                    rendererThread.join();
+                }
             } catch (InterruptedException e) {
                 e.printStackTrace();
 
@@ -1310,23 +1402,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 Thread.currentThread().interrupt();
             }
         }
-
-        // Wait for the renderer thread to shut down
-        try {
-            rendererThread.join();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-
-            // InterruptedException clears the thread's interrupt status. Since we can't
-            // handle that here, we will re-interrupt the thread to set the interrupt
-            // status back to true.
-            Thread.currentThread().interrupt();
-        }
     }
 
     @Override
     public void cleanup() {
-        videoDecoder.release();
+        synchronized (codecLock) {
+            cleanedUp = true;
+            releaseCodec();
+        }
     }
 
     @Override
@@ -1349,12 +1432,19 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // pick up the HDR metadata change. This will happen on the next input
             // or output buffer.
 
-            // HACK: Reset codec recovery attempt counter, since this is an expected "recovery"
-            codecRecoveryAttempts = 0;
+            synchronized (codecLock) {
+                if (asleep) {
+                    // The next codec starts with it
+                    return;
+                }
 
-            // Promote None/Flush to Restart and leave Reset alone
-            if (!codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_NONE, CR_RECOVERY_TYPE_RESTART)) {
-                codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_FLUSH, CR_RECOVERY_TYPE_RESTART);
+                // HACK: Reset codec recovery attempt counter, since this is an expected "recovery"
+                codecRecoveryAttempts = 0;
+
+                // Promote None/Flush to Restart and leave Reset alone
+                if (!codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_NONE, CR_RECOVERY_TYPE_RESTART)) {
+                    codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_FLUSH, CR_RECOVERY_TYPE_RESTART);
+                }
             }
         }
     }
@@ -1430,6 +1520,30 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             return MoonBridge.DR_OK;
         }
 
+        synchronized (codecLock) {
+            if (stopping) {
+                return MoonBridge.DR_OK;
+            }
+            if (idrState == IDR_ASK) {
+                // A new codec cannot continue in the middle. From here on only a whole picture comes through.
+                idrState = IDR_ASKED;
+                return MoonBridge.DR_NEED_IDR;
+            }
+            if (idrState == IDR_ASKED) {
+                if (frameType != MoonBridge.FRAME_TYPE_IDR) {
+                    return MoonBridge.DR_OK;
+                }
+                idrState = IDR_HERE;
+            }
+            return decode(decodeUnitData, decodeUnitLength, decodeUnitType, frameNumber, frameType,
+                    frameHostProcessingLatency, receiveTimeMs, enqueueTimeMs);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private int decode(byte[] decodeUnitData, int decodeUnitLength, int decodeUnitType,
+                       int frameNumber, int frameType, char frameHostProcessingLatency,
+                       long receiveTimeMs, long enqueueTimeMs) {
         if (lastFrameNumber == 0) {
             activeWindowVideoStats.measurementStartTimestamp = SystemClock.uptimeMillis();
         } else if (frameNumber != lastFrameNumber && frameNumber != lastFrameNumber + 1) {

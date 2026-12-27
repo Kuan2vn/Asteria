@@ -39,7 +39,8 @@ public class TrackpadContext implements TouchContext {
     private float sensitivityX = 1;
     private float sensitivityY = 1;
 
-    private static final int TAP_MOVEMENT_THRESHOLD = 30;
+    /** In units of the device: a touchpad reports its own, a touchscreen pixels. */
+    private int tapMovement = 30;
     private static final int TAP_TIME_THRESHOLD = 230;
     private static final int CLICK_RELEASE_DELAY = TAP_TIME_THRESHOLD;
     private static final int SCROLL_SPEED_FACTOR_X = 2;
@@ -56,6 +57,12 @@ public class TrackpadContext implements TouchContext {
         this.conn = conn;
         this.actionIndex = actionIndex;
         this.handler = new Handler(Looper.getMainLooper());
+    }
+
+    /** For a touchscreen, where a finger rolls some pixels in every tap. */
+    public TrackpadContext(NvConnection conn, int actionIndex, float density) {
+        this(conn, actionIndex);
+        tapMovement = Math.max(30, Math.round(10 * density));
     }
 
     public TrackpadContext(NvConnection conn, int actionIndex, boolean swapAxis, int sensitivityX, int sensitivityY) {
@@ -151,7 +158,7 @@ public class TrackpadContext implements TouchContext {
     private boolean isWithinTapBounds(int touchX, int touchY) {
         int xDelta = Math.abs(touchX - originalTouchX);
         int yDelta = Math.abs(touchY - originalTouchY);
-        return xDelta <= TAP_MOVEMENT_THRESHOLD && yDelta <= TAP_MOVEMENT_THRESHOLD;
+        return xDelta <= tapMovement && yDelta <= tapMovement;
     }
 
     private boolean isTap(long eventTime) {
@@ -474,7 +481,7 @@ public class TrackpadContext implements TouchContext {
 
         // Check if we've exceeded the maximum distance moved
         distanceMoved += Math.sqrt(Math.pow(eventX - lastTouchX, 2) + Math.pow(eventY - lastTouchY, 2));
-        if (distanceMoved >= TAP_MOVEMENT_THRESHOLD) {
+        if (distanceMoved >= 2 * tapMovement) {
             confirmedMove = true;
         }
     }

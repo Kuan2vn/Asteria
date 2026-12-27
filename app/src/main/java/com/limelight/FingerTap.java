@@ -4,20 +4,19 @@ import android.view.MotionEvent;
 
 /**
  * Notices a tap with three or four fingers on the picture. All fingers have to come down together, stay
- * where they are and go up soon, so that a thumb resting on the screen plus two quick taps in a game, or
- * a swipe of the phone itself, is not taken for one.
+ * about where they are and go up soon, so that a thumb resting on the screen plus two quick taps in a game,
+ * or a swipe of the phone itself, is not taken for one.
  */
 final class FingerTap {
     /** From the first finger to the last one coming down. */
-    static final int TOGETHER_MS = 160;
+    static final int TOGETHER_MS = 220;
     /** From the first finger coming down to the first one going up. */
-    static final int TAP_MS = 350;
+    static final int TAP_MS = 420;
 
     private final float slop;
-    private final float[] x = new float[5], y = new float[5];
+    private final float[] x = new float[10], y = new float[10];
     private int most;
-    private boolean spoiled;
-    private boolean swallowing;
+    private boolean spoiled = true;
 
     FingerTap(float slop) {
         this.slop = slop;
@@ -30,7 +29,7 @@ final class FingerTap {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 most = 0;
-                spoiled = swallowing = false;
+                spoiled = false;
                 down(event, index);
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -54,13 +53,9 @@ final class FingerTap {
         return 0;
     }
 
-    /** The rest of this touch, until all fingers are up, is not for the PC. */
-    void swallow() {
-        swallowing = true;
-    }
-
-    boolean isSwallowing() {
-        return swallowing;
+    /** This touch is something else, for example because a finger is on a button. */
+    void spoil() {
+        spoiled = true;
     }
 
     private void down(MotionEvent event, int index) {

@@ -170,4 +170,40 @@
     <string name="tap_none">Nothing</string>
     <string name="title_own_page">New versions and source code</string>
     <string name="summary_own_page">This app on GitHub. Asteria and Athena are the same app under two names.</string>
+    <string name="title_try_touch">Try taps and gestures</string>
+    <string name="summary_try_touch">Shows what the app gets from the screen. ColorOS and others have three-finger gestures of their own, for screenshots and split screen.</string>
+    <string name="touch_system_gestures">Your phone also uses three fingers, for screenshots or split screen. The app gets the touch back, but both may happen. Turn that gesture off in the settings of the phone.</string>
+    <string name="touch_tap_seen">Tap with %1$d fingers</string>
+    <string name="touch_rescued">The phone cancelled the touch, the app got it back</string>
+    <string name="title_system_shortcuts">Alt+Tab and Windows key for the PC</string>
+    <string name="summary_system_shortcuts">From a physical keyboard, while streaming. Home and Recent apps stay with this device.</string>
+    <string name="title_keyboard_service">Keyboard service</string>
+    <string name="summary_keyboard_service">This version of Android needs it for Alt+Tab. Tap, then turn on the entry of this app.</string>
+    <string name="summary_keyboard_service_on">On. Alt+Tab goes to the PC.</string>
+    <string-array name="keep_stream_names">
+        <item>End the stream at once</item>
+        <item>1 minute</item>
+        <item>5 minutes</item>
+        <item>15 minutes</item>
+        <item>30 minutes</item>
+    </string-array>
+    <string-array name="keep_stream_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>5</item>
+        <item>15</item>
+        <item>30</item>
+    </string-array>
+    <string name="title_keep_stream">Keep the stream when I leave</string>
+    <string name="summary_keep_stream">Go back within this time and the picture is there at once. The PC goes on sending meanwhile, which costs some battery and data. The 3D modes always end at once.</string>
+    <string name="title_keep_stream_sound">Keep playing its sound</string>
+    <string name="summary_keep_stream_sound">While the stream is hidden.</string>
+    <string name="hidden_channel">Hidden stream</string>
+    <string name="hidden_title">Still connected to %1$s</string>
+    <string name="hidden_end">End stream</string>
+    <string name="reconnecting">Connecting again…</string>
+    <plurals name="hidden_text">
+        <item quantity="one">Tap to go back. Ends by itself after %1$d minute.</item>
+        <item quantity="other">Tap to go back. Ends by itself after %1$d minutes.</item>
+    </plurals>
 </resources>

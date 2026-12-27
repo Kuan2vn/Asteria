@@ -102,7 +102,9 @@ public class UiHelper {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 // On Android 13, migrate this non-default language setting into the OS native API
                 LocaleManager localeManager = activity.getSystemService(LocaleManager.class);
-                LocaleList systemLocales = localeManager.getSystemLocales();
+                // The language chosen for this app in the settings of Android comes first
+                LocaleList systemLocales = localeManager.getApplicationLocales();
+                if (systemLocales.isEmpty()) systemLocales = localeManager.getSystemLocales();
                 if (!systemLocales.isEmpty()) {
                     config.locale = systemLocales.get(0);
                 }

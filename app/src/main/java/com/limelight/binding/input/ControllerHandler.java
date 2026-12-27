@@ -129,6 +129,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final Handler backgroundThreadHandler;
     private boolean hasGameController;
     private boolean stopped = false;
+    private volatile boolean paused;
 
     private final PreferenceConfiguration prefConfig;
     private short currentControllers, initialControllers;
@@ -299,6 +300,33 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         sceManager.stop();
         backgroundHandlerThread.quit();
+    }
+
+    /** While the stream is hidden nothing stays pressed on the PC, nothing rumbles and USB gamepads stay quiet. */
+    public void setPaused(boolean paused) {
+        if (stopped || this.paused == paused) {
+            return;
+        }
+        if (!paused) {
+            this.paused = false;
+            enableSensors();
+            return;
+        }
+        for (int i = 0; i < inputDeviceContexts.size() + usbDeviceContexts.size(); i++) {
+            GenericControllerContext context = i < inputDeviceContexts.size() ? inputDeviceContexts.valueAt(i) :
+                    usbDeviceContexts.valueAt(i - inputDeviceContexts.size());
+            if (context.assignedControllerNumber) {
+                handleRumble(context.controllerNumber, (short) 0, (short) 0);
+                handleRumbleTriggers(context.controllerNumber, (short) 0, (short) 0);
+                context.inputMap = 0;
+                context.leftTrigger = context.rightTrigger = 0;
+                context.leftStickX = context.leftStickY = context.rightStickX = context.rightStickY = 0;
+                sendControllerInputPacket(context);
+            }
+        }
+        deviceVibrator.cancel();
+        disableSensors();
+        this.paused = true;
     }
 
     public void disableSensors() {
@@ -2166,7 +2194,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         boolean foundMatchingDevice = false;
         boolean vibrated = false;
 
-        if (stopped) {
+        if (stopped || paused) {
             return;
         }
 
@@ -2239,7 +2267,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     public void handleRumbleTriggers(short controllerNumber, short leftTrigger, short rightTrigger) {
-        if (stopped) {
+        if (stopped || paused) {
             return;
         }
 
@@ -2964,7 +2992,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                                       float rightStickX, float rightStickY,
                                       float leftTrigger, float rightTrigger) {
         GenericControllerContext context = usbDeviceContexts.get(controllerId);
-        if (context == null) {
+        if (context == null || paused) {
             return;
         }
 
@@ -3000,7 +3028,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     @Override
     public void reportControllerMotion(int controllerId, byte motionType, float motionX, float motionY, float motionZ) {
         GenericControllerContext context = usbDeviceContexts.get(controllerId);
-        if (context == null) {
+        if (context == null || paused) {
             return;
         }
 

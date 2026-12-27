@@ -6,7 +6,9 @@ import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -14,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.limelight.R;
+import com.limelight.TouchGate;
 import com.limelight.look.Behind;
 import com.limelight.look.Block;
 import com.limelight.look.Look;
@@ -22,6 +25,14 @@ import com.limelight.utils.UiHelper;
 
 /** Arranges and tries out the on-screen controls without a stream. */
 public class OverlayEditorActivity extends Activity implements OverlayManager.Host, Look.OnStream {
+    /** Opens with the touchpad to try gestures, instead of the editor. */
+    public static final String TRY = "try";
+
+    private TouchGate gate;
+    private String result = "";
+    private final StringBuilder combination = new StringBuilder();
+    private long lastPress;
+
     @Override
     public android.view.SurfaceView streamPicture() {
         return null;
@@ -56,9 +67,7 @@ public class OverlayEditorActivity extends Activity implements OverlayManager.Ho
         panel.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(8));
         sent = ui.text(getString(R.string.ov_try_hint), 12, Ui.HINT);
         sent.setGravity(Gravity.CENTER);
-        sent.setMinLines(2);
-        sent.setPadding(0, 0, 0, ui.dp(4));
-        panel.addView(sent);
+        sent.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(4));
         addTiles(ui.tile(R.drawable.ic_ov_edit, getString(R.string.ov_editor), true, controls::openEditor),
                 ui.tile(R.drawable.ic_ov_keyboard, getString(R.string.ov_keyboard), false, () -> controls.toggle(OverlayManager.KEYBOARD)));
         addTiles(ui.tile(R.drawable.ic_ov_touchpad, getString(R.string.ov_touchpad), false, () -> controls.toggle(OverlayManager.TOUCHPAD)),
@@ -68,8 +77,36 @@ public class OverlayEditorActivity extends Activity implements OverlayManager.Ho
         root.addView(panel, 0, new FrameLayout.LayoutParams(ui.dp(176), ViewGroup.LayoutParams.WRAP_CONTENT));
         placePanel();
 
-        controls.show(OverlayManager.GAMEPAD | OverlayManager.SHORTCUTS);
-        if (savedInstanceState == null) root.post(controls::openEditor);
+        // On top of the windows too, because it tells what they do
+        sent.setBackground(Ui.round(0xB0101820, ui.dp(12)));
+        sent.setElevation(ui.dp(12));
+        sent.setOutlineProvider(null);
+        root.addView(sent, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        gate = new TouchGate(this, new TouchGate.Screen() {
+            @Override
+            public boolean pass(MotionEvent event) {
+                return OverlayEditorActivity.super.dispatchTouchEvent(event);
+            }
+
+            @Override
+            public OverlayManager controls() {
+                return controls;
+            }
+
+            @Override
+            public Runnable onTap(int fingers) {
+                return () -> tell(getString(R.string.touch_tap_seen, fingers));
+            }
+        });
+        gate.startTrace();
+
+        if (getIntent().getBooleanExtra(TRY, false)) {
+            controls.show(OverlayManager.TOUCHPAD);
+        } else {
+            controls.show(OverlayManager.GAMEPAD | OverlayManager.SHORTCUTS);
+            if (savedInstanceState == null) root.post(controls::openEditor);
+        }
     }
 
     @Override
@@ -132,8 +169,33 @@ public class OverlayEditorActivity extends Activity implements OverlayManager.Ho
         super.onDestroy();
     }
 
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        boolean handled = gate.dispatch(event);
+        if (event.getPointerCount() > 1) showResult();
+        return handled;
+    }
+
+    /** Keys that come together are told together, like Win + Tab. */
     private void report(int code) {
-        sent.setText(getString(R.string.ov_try_sent, InputCodes.label(this, code)));
+        long now = SystemClock.uptimeMillis();
+        String name = InputCodes.label(this, code);
+        if (now - lastPress > 200) combination.setLength(0);
+        lastPress = now;
+        if (combination.indexOf(name) < 0) combination.append(combination.length() == 0 ? "" : " + ").append(name);
+        tell(getString(R.string.ov_try_sent, combination));
+    }
+
+    private void tell(String text) {
+        result = text;
+        showResult();
+    }
+
+    private void showResult() {
+        StringBuilder text = new StringBuilder(result.isEmpty() ? getString(R.string.ov_try_hint) : result);
+        if (gate.isSystemInTheWay()) text.append('\n').append(getString(R.string.touch_rescued));
+        if (gate.trace().indexOf(' ') > 0) text.append('\n').append(gate.trace());
+        sent.setText(text);
     }
 
     @Override
@@ -197,5 +259,6 @@ public class OverlayEditorActivity extends Activity implements OverlayManager.Ho
         boolean busy = controls.isEditing() || controls.isShown(OverlayManager.DOCK) ||
                 !controls.isTablet() && (controls.isShown(OverlayManager.KEYBOARD) || controls.isShown(OverlayManager.TOUCHPAD));
         panel.setVisibility(busy ? View.GONE : View.VISIBLE);
+        sent.setVisibility(controls.isEditing() ? View.GONE : View.VISIBLE);
     }
 }

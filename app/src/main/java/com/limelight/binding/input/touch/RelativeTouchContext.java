@@ -84,8 +84,9 @@ public class RelativeTouchContext implements TouchContext {
             }
     };
 
-    private static final int TAP_MOVEMENT_THRESHOLD = 20;
-    private static final int TAP_DISTANCE_THRESHOLD = 25;
+    // In pixels. Twenty of them were a millimetre on today's screens, less than a finger rolls in a tap
+    private final int TAP_MOVEMENT_THRESHOLD;
+    private final int TAP_DISTANCE_THRESHOLD;
     private static final int TAP_TIME_THRESHOLD = 250;
     private static final int DRAG_TIME_THRESHOLD = 650;
 
@@ -102,6 +103,9 @@ public class RelativeTouchContext implements TouchContext {
         this.targetView = view;
         this.prefConfig = prefConfig;
         this.handler = new Handler(Looper.getMainLooper());
+        float density = view.getResources().getDisplayMetrics().density;
+        TAP_MOVEMENT_THRESHOLD = Math.max(20, Math.round(10 * density));
+        TAP_DISTANCE_THRESHOLD = 2 * TAP_MOVEMENT_THRESHOLD;
     }
 
     @Override
@@ -124,10 +128,9 @@ public class RelativeTouchContext implements TouchContext {
             return false;
         }
 
-        // If this input wasn't the last finger down, do not report
-        // a tap. This ensures we don't report duplicate taps for each
-        // finger on a multi-finger tap gesture
-        if (actionIndex + 1 != maxPointerCountInGesture) {
+        // The first finger to go up reports the tap, whichever it is, so that
+        // two fingers make one right click and three none
+        if (pointerCount != maxPointerCountInGesture || pointerCount > 2) {
             return false;
         }
 
@@ -137,7 +140,7 @@ public class RelativeTouchContext implements TouchContext {
 
     private byte getMouseButtonIndex()
     {
-        if (actionIndex == 1) {
+        if (!confirmedDrag && pointerCount == 2) {
             return MouseButtonPacket.BUTTON_RIGHT;
         }
         else {

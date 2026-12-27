@@ -187,4 +187,32 @@
     <string name="tap_none">Không làm gì</string>
     <string name="title_own_page">Bản mới và mã nguồn</string>
     <string name="summary_own_page">Trang GitHub của app này. Asteria và Athena là cùng một app với hai tên.</string>
+    <string name="title_try_touch">Thử chạm và cử chỉ</string>
+    <string name="summary_try_touch">Xem màn hình gửi gì cho app. ColorOS có cử chỉ 3 ngón riêng để chụp màn hình và chia đôi màn hình.</string>
+    <string name="touch_system_gestures">Máy cũng dùng 3 ngón để chụp màn hình hoặc chia đôi. App vẫn lấy lại được cú chạm, nhưng cả hai có thể cùng chạy. Nên tắt cử chỉ đó trong Cài đặt của máy.</string>
+    <string name="touch_tap_seen">Chạm %1$d ngón</string>
+    <string name="touch_rescued">Máy đã hủy cú chạm, app lấy lại được</string>
+    <string name="title_system_shortcuts">Gửi Alt+Tab và phím Windows sang PC</string>
+    <string name="summary_system_shortcuts">Từ bàn phím rời, khi đang stream. Phím Home và Đa nhiệm vẫn thuộc về máy.</string>
+    <string name="title_keyboard_service">Dịch vụ bàn phím</string>
+    <string name="summary_keyboard_service">Bản Android này cần nó cho Alt+Tab. Chạm vào đây rồi bật mục của app này.</string>
+    <string name="summary_keyboard_service_on">Đang bật. Alt+Tab được gửi sang PC.</string>
+    <string-array name="keep_stream_names">
+        <item>Ngắt ngay</item>
+        <item>1 phút</item>
+        <item>5 phút</item>
+        <item>15 phút</item>
+        <item>30 phút</item>
+    </string-array>
+    <string name="title_keep_stream">Giữ luồng stream khi rời đi</string>
+    <string name="summary_keep_stream">Quay lại trong khoảng này là có hình ngay, không phải kết nối lại. Lúc đó PC vẫn gửi hình nên tốn thêm chút pin và dữ liệu mạng. Chế độ 3D thì luôn ngắt ngay.</string>
+    <string name="title_keep_stream_sound">Vẫn phát tiếng khi ẩn</string>
+    <string name="summary_keep_stream_sound">Tiếng của PC không tắt khi cửa sổ stream bị ẩn.</string>
+    <string name="hidden_channel">Luồng stream đang ẩn</string>
+    <string name="hidden_title">Vẫn đang kết nối với %1$s</string>
+    <string name="hidden_end">Ngắt kết nối</string>
+    <string name="reconnecting">Đang kết nối lại…</string>
+    <plurals name="hidden_text">
+        <item quantity="other">Chạm để quay lại. Tự ngắt sau %1$d phút.</item>
+    </plurals>
 </resources>

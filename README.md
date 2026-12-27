@@ -21,6 +21,8 @@ application id: installing one replaces the other and keeps your PCs and setting
 - **Quick menu**: press Back or tap the picture with three fingers. Hold an entry for its own settings, or to move it
   between the front and "Other settings". Aspect ratio, resolution, frame rate and bitrate can be changed while
   streaming, the stream reconnects by itself.
+- **Leaving the stream**: go to another app, turn the screen off or tuck the floating window away, and the stream waits
+  for 5 minutes (off, 1, 5, 15 or 30). Coming back shows the picture at once instead of connecting again.
 - **Settings**: what is changed often comes first, the rest is under "Advanced", and related settings link to each
   other. Hold a setting to pin it to the first page. Search works without accents.
 - **On-screen controls**: own layouts with a gamepad, shortcut buttons and macros, a floating keyboard, and a floating
@@ -63,3 +65,4 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
 
 - Bấm Back hoặc chạm 3 ngón để mở menu nhanh, giữ một ô để chỉnh hoặc chuyển chỗ.
 - Giữ một mục trong Cài đặt để ghim ra trang đầu hoặc cất vào Nâng cao.
+- Thoát ra hoặc ẩn cửa sổ nổi thì luồng stream vẫn chờ 5 phút (chỉnh được), quay lại là có hình ngay.

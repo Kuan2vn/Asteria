@@ -1004,14 +1004,16 @@ final class SettingsBoard extends FrameLayout {
                     java.util.Arrays.fill(y, lowest + height + gap / 2);
                     continue;
                 }
-                Integer before = known.get(page + params.key);
+                // Search results are other cards under the same names
+                String name = page + '/' + query + '/' + params.key;
+                Integer before = known.get(name);
                 if (before != null && before < columns) {
                     column = before;
                 } else {
                     for (int k = 1; k < columns; k++) {
                         if (y[k] < y[column]) column = k;
                     }
-                    known.put(page + params.key, column);
+                    known.put(name, column);
                 }
                 int x = left + column * (one + gap);
                 if (place) child.layout(x, y[column], x + one, y[column] + height);

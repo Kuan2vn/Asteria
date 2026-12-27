@@ -26,7 +26,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -43,6 +42,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.limelight.Game;
 import com.limelight.GameMenu;
+import com.limelight.KeyboardCapture;
+import com.limelight.TouchGate;
 import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.StartExternalDisplayControlReceiver;
@@ -190,7 +191,33 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         checkNotificationPermission();
         initTouchEventHandling();
         setupInactivityTimeoutForBrightness();
+        KeyboardCapture.set(this, prefConfig.systemShortcuts);
         requestFocusToGameActivity(false);
+    }
+
+    private TouchGate touchGate;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (touchGate == null) {
+            touchGate = new TouchGate(this, new TouchGate.Screen() {
+                @Override
+                public boolean pass(android.view.MotionEvent event) {
+                    return ExternalDisplayControlActivity.super.dispatchTouchEvent(event);
+                }
+
+                @Override
+                public OverlayManager controls() {
+                    return controls == null ? null : controls.overlay;
+                }
+
+                @Override
+                public Runnable onTap(int fingers) {
+                    return Game.instance == null ? null : Game.instance.tapAction(fingers);
+                }
+            });
+        }
+        return touchGate.dispatch(event);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -467,9 +494,7 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
      * Toggles the visibility of the on-screen software keyboard.
      */
     private void _toggleKeyboard() {
-        LimeLog.info("Toggling keyboard overlay on ExternalDisplayControlActivity");
-        InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        inputManager.toggleSoftInput(0, 0);
+        SoftKeyboard.toggle(this, rootLayout);
     }
 
     private void _toggleFullKeyboard() {
