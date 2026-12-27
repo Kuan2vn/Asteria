@@ -29,8 +29,11 @@ import java.util.Set;
 @Config(sdk = {33}, shadows = {com.limelight.shadows.ShadowMoonBridge.class, com.limelight.shadows.ShadowGameManager.class})
 @RunWith(RobolectricTestRunner.class)
 public class OverlayTest {
-    /** Glass in millimetres: OnePlus 15, Oppo Pad Pro, a small old phone, a floating window. */
-    private static final float[][] SCREENS = {{156, 72}, {273, 193}, {110, 62}, {90, 60}};
+    /** Glass in millimetres: OnePlus 15, OnePlus Pad Pro. */
+    private static final float[] PHONE = {156.5f, 71.8f}, TABLET = {250, 177};
+    /** Also an old 16:9 phone and a small one, a wide 21:9 one, tablets of 8.8, 11, 13 and 14.6 inches, a foldable inside, a floating window. */
+    private static final float[][] SCREENS = {PHONE, TABLET, {122, 68.5f}, {110, 62}, {126, 58}, {166, 71}, {189, 118}, {237, 148}, {275, 206}, {314, 196},
+            {147, 141}, {90, 60}};
 
     private Context context;
     private final List<String> sent = new ArrayList<>();
@@ -62,34 +65,169 @@ public class OverlayTest {
         return metrics;
     }
 
+    private void fits(String where, OverlayLayout layout, Area area) {
+        List<RectF> places = layout.places(area);
+        for (int n = 0; n < places.size(); n++) {
+            RectF r = places.get(n);
+            OverlayItem item = layout.items.get(n);
+            assertTrue(where + " outside: " + item.title(context) + r,
+                    r.left >= -0.01f && r.top >= -0.01f && r.right <= area.width + 0.01f && r.bottom <= area.height + 0.01f);
+            for (int i = 0; i < n; i++) {
+                RectF both = new RectF(), other = places.get(i);
+                // The camera area lies under the rest, and round things may share empty corners
+                boolean apart = layout.items.get(i).free ||
+                        isRound(layout, item) && isRound(layout, layout.items.get(i)) && Math.hypot(r.centerX() - other.centerX(), r.centerY() - other.centerY()) >
+                                (r.width() + other.width()) / 2 - 0.6f;
+                if (!apart && both.setIntersect(other, r)) {
+                    assertTrue(where + ": " + layout.items.get(i).title(context) + places.get(i) + " / " + item.title(context) + r,
+                            both.width() < 0.6f || both.height() < 0.6f);
+                }
+            }
+        }
+    }
+
     @Test public void templatesFitEveryScreenWithoutOverlaps() {
         for (int template = 0; template <= OverlayLayout.FEW; template++) {
             for (float[] screen : SCREENS) {
                 OverlayLayout layout = OverlayLayout.create(template, "x", screen[0], screen[1]);
                 for (int turn = 0; turn < 2; turn++) {
-                    float width = screen[turn], height = screen[1 - turn];
-                    String where = "template " + template + " on " + width + "x" + height;
-                    List<RectF> places = new ArrayList<>();
-                    for (OverlayItem item : layout.items) {
-                        RectF r = layout.place(item, width, height);
-                        assertTrue(where + " outside: " + item.title(context) + r,
-                                r.left >= -0.01f && r.top >= -0.01f && r.right <= width + 0.01f && r.bottom <= height + 0.01f);
-                        for (int i = 0; i < places.size(); i++) {
-                            RectF both = new RectF(), other = places.get(i);
-                            // The camera area lies under the rest, and round things may share empty corners
-                            boolean apart = layout.items.get(i).free ||
-                                    isRound(layout, item) && isRound(layout, layout.items.get(i)) && Math.hypot(r.centerX() - other.centerX(), r.centerY() - other.centerY()) >
-                                            (r.width() + other.width()) / 2 - 0.6f;
-                            if (!apart && both.setIntersect(other, r)) {
-                                assertTrue(where + ": " + layout.items.get(i).title(context) + places.get(i) + " / " + item.title(context) + r,
-                                        both.width() < 0.6f || both.height() < 0.6f);
+                    fits("template " + template + " on " + screen[turn] + "x" + screen[1 - turn], layout, new Area(screen[turn], screen[1 - turn]));
+                }
+            }
+        }
+    }
+
+    /** Wherever the thumbs rest, nothing lies on something else or leaves the screen. */
+    @Test public void templatesFollowTheThumbs() {
+        float[][] thumbs = {{12, 15}, {25, 30}, {38, 55}, {45, 100}};
+        for (int template = 0; template <= OverlayLayout.FEW; template++) {
+            for (float[] screen : SCREENS) {
+                OverlayLayout layout = OverlayLayout.create(template, "x", screen[0], screen[1]);
+                for (int turn = 0; turn < 2; turn++) {
+                    for (float[] left : thumbs) {
+                        for (float[] right : thumbs) {
+                            for (float size : new float[]{0.7f, 1}) {
+                                Area area = new Area(screen[turn], screen[1 - turn]);
+                                area.left = left;
+                                area.right = right;
+                                area.size = size;
+                                fits("template " + template + " on " + area.width + "x" + area.height + " thumbs " + left[0] + " " + right[0] + " size " + size, layout, area);
                             }
                         }
-                        places.add(r);
                     }
                 }
             }
         }
+    }
+
+    private static RectF find(OverlayLayout layout, String type, String target, Area area) {
+        for (OverlayItem item : layout.items) {
+            if (item.type.equals(type) && item.target.equals(target) && !item.free) return layout.place(item, area);
+        }
+        throw new AssertionError(type + " " + target);
+    }
+
+    /** The stick goes under the thumb that was shown, on the tablet as on the phone, and editing does not move it again. */
+    @Test public void sticksLieUnderTheThumbs() {
+        for (float[] screen : new float[][]{PHONE, TABLET}) {
+            OverlayLayout layout = OverlayLayout.create(OverlayLayout.SHOOTER, "x", screen[0], screen[1]);
+            Area area = new Area(screen[0], screen[1]);
+            area.left = new float[]{27, 29};
+            area.right = new float[]{30, 31};
+            area.size = 0.9f;
+            for (int i = 0; i < 2; i++) {
+                RectF left = find(layout, OverlayItem.STICK, OverlayItem.PAD_LEFT, area), right = find(layout, OverlayItem.STICK, OverlayItem.PAD_RIGHT, area);
+                assertEquals(27, left.centerX(), 0.1f);
+                assertEquals(screen[1] - 29, left.centerY(), 0.1f);
+                assertEquals(screen[0] - 30, right.centerX(), 0.1f);
+                assertEquals(screen[1] - 31, right.centerY(), 0.1f);
+                layout.adopt(area);
+            }
+            // Edited here, it still follows when the hands move
+            area.left = new float[]{29, 33};
+            assertEquals(29, find(layout, OverlayItem.STICK, OverlayItem.PAD_LEFT, area).centerX(), 0.1f);
+        }
+    }
+
+    /** Buttons are as large as a thumb needs, no matter how many pixels or inches there are. */
+    @Test public void buttonsSuitThumbsOnEveryScreen() {
+        for (float[] screen : new float[][]{PHONE, TABLET, {166, 71}, {189, 118}, {237, 148}, {275, 206}, {314, 196}, {147, 141}}) {
+            OverlayLayout layout = OverlayLayout.create(OverlayLayout.SHOOTER, "x", screen[0], screen[1]);
+            Area area = new Area(screen[0], screen[1]);
+            String where = screen[0] + "x" + screen[1];
+            for (int i = 0; i < layout.items.size(); i++) {
+                RectF r = layout.places(area).get(i);
+                if (r.centerY() > screen[1] / 3 && !layout.items.get(i).free) assertTrue(where + layout.items.get(i).title(context) + r, Math.min(r.width(), r.height()) >= 9);
+            }
+            RectF stick = find(layout, OverlayItem.STICK, OverlayItem.PAD_LEFT, area);
+            assertTrue(where + stick, stick.centerX() >= 20 && stick.centerX() <= 32 && stick.width() <= 30);
+            // A tablet is held further up than a phone
+            assertTrue(where + stick, screen[1] < 100 ? screen[1] - stick.centerY() < 30 : screen[1] - stick.centerY() > 38);
+        }
+    }
+
+    /** OnePlus 15 has its hole in the middle of a short side, on the left or, turned around, on the right. */
+    @Test public void nothingLiesOnTheCameraHole() {
+        for (int template = 0; template <= OverlayLayout.FEW; template++) {
+            for (float x : new float[]{2, PHONE[0] - 7}) {
+                OverlayLayout layout = OverlayLayout.create(template, "x", PHONE[0], PHONE[1]);
+                Area area = new Area(PHONE[0], PHONE[1]);
+                RectF hole = new RectF(x, 33, x + 5, 38);
+                area.holes.add(hole);
+                fits("template " + template + " beside the hole", layout, area);
+                for (int i = 0; i < layout.items.size(); i++) {
+                    RectF r = layout.places(area).get(i);
+                    assertFalse("template " + template + " " + layout.items.get(i).title(context) + r, !layout.items.get(i).free && RectF.intersects(r, hole));
+                }
+                // Whatever has been arranged by hand stays there
+                layout.adopt(new Area(PHONE[0], PHONE[1]));
+                assertEquals(layout.places(new Area(PHONE[0], PHONE[1])).toString(), layout.places(area).toString());
+            }
+        }
+    }
+
+    /** A layout from the tablet can be used on the phone, on the outer screen of a foldable, and the other way round. */
+    @Test public void layoutsMoveBetweenScreens() {
+        float[][] screens = {PHONE, TABLET, {147, 141}, {140, 62}, {314, 196}};
+        for (float[] from : screens) {
+            for (float[] to : screens) {
+                for (LayoutPresets.Preset preset : LayoutPresets.ALL) {
+                    if (preset.template == OverlayLayout.EMPTY) continue;
+                    OverlayLayout layout = OverlayLayout.create(preset.template, "x", from[0], from[1]);
+                    String where = "template " + preset.template + " from " + from[0] + " to " + to[0];
+                    fits(where, layout, new Area(to[0], to[1]));
+                }
+                OverlayLayout layout = OverlayLayout.create(OverlayLayout.SHOOTER, "x", from[0], from[1]);
+                float moved = find(layout, OverlayItem.STICK, OverlayItem.PAD_LEFT, new Area(to[0], to[1])).width();
+                float own = find(OverlayLayout.create(OverlayLayout.SHOOTER, "x", to[0], to[1]), OverlayItem.STICK, OverlayItem.PAD_LEFT, new Area(to[0], to[1])).width();
+                assertTrue(from[0] + " to " + to[0] + ": " + moved + " instead of " + own, moved > own * 0.8f && moved < own * 1.02f);
+                Area held = new Area(to[0], to[1]);
+                held.left = new float[]{50, 60};
+                assertEquals(moved, find(layout, OverlayItem.STICK, OverlayItem.PAD_LEFT, held).width(), 0.01f);
+            }
+        }
+    }
+
+    @Test public void theFitIsKeptForEachScreen() {
+        OverlayStore store = new OverlayStore(context);
+        OverlayStore.Screen phone = store.screen(1272, 2772);
+        phone.correction = 1.25f;
+        phone.wide.size = 0.9f;
+        phone.wide.left = new float[]{400, 500};
+        store.saveScreens();
+        OverlayStore again = new OverlayStore(context);
+        OverlayStore.Screen back = again.screen(2772, 1272);
+        assertEquals(1.25f, back.correction, 0.001f);
+        assertEquals(0.9f, back.wide.size, 0.001f);
+        assertEquals(500, back.wide.left[1], 0.001f);
+        assertNull(back.wide.right);
+        assertNull(back.upright.left);
+        assertEquals(1, again.screen(3000, 2120).correction, 0);
+        DisplayMetrics metrics = metrics();
+        Mm mm = new Mm(metrics);
+        float before = mm.x;
+        mm.read(metrics, 1.25f);
+        assertEquals(before * 1.25f, mm.x, 0.001f);
     }
 
     private static boolean isRound(OverlayLayout layout, OverlayItem item) {
@@ -149,7 +287,7 @@ public class OverlayTest {
         for (int x = 0; x < 126; x++) {
             for (int y = 15; y < 55; y++) {
                 boolean covered = false;
-                for (OverlayItem item : layout.items) covered |= item.free && layout.place(item, 126, 58).contains(x + 0.4f, y);
+                for (OverlayItem item : layout.items) covered |= item.free && layout.place(item, new Area(126, 58)).contains(x + 0.4f, y);
                 assertTrue(x + " " + y, covered);
             }
         }
@@ -168,12 +306,12 @@ public class OverlayTest {
 
     @Test public void allButtonsGrowTogether() {
         OverlayLayout layout = OverlayLayout.create(OverlayLayout.SHOOTER, "x", 273, 193);
-        layout.adopt(273, 193);
+        layout.adopt(new Area(273, 193));
         OverlayLayout before = layout.copy();
         layout.resize(before, 1.2f, 273, 193);
         layout.resize(before, 1.2f, 273, 193);
         for (int i = 0; i < layout.items.size(); i++) {
-            assertEquals(before.place(before.items.get(i), 273, 193).width() * 1.2f, layout.place(layout.items.get(i), 273, 193).width(), 0.1f);
+            assertEquals(before.place(before.items.get(i), new Area(273, 193)).width() * 1.2f, layout.place(layout.items.get(i), new Area(273, 193)).width(), 0.1f);
         }
     }
 
@@ -419,20 +557,20 @@ public class OverlayTest {
     @Test public void editingOneOrientationKeepsTheOther() {
         OverlayLayout layout = OverlayLayout.create(OverlayLayout.GAMEPAD, "x", 156, 72);
         OverlayItem a = layout.items.get(3);
-        RectF before = layout.place(a, 156, 72), upright = layout.place(a, 72, 156);
-        layout.adopt(72, 156);
-        assertEquals(upright.centerX(), layout.place(a, 72, 156).centerX(), 0.05f);
-        assertEquals(upright.centerY(), layout.place(a, 72, 156).centerY(), 0.05f);
+        RectF before = layout.place(a, new Area(156, 72)), upright = layout.place(a, new Area(72, 156));
+        layout.adopt(new Area(72, 156));
+        assertEquals(upright.centerX(), layout.place(a, new Area(72, 156)).centerX(), 0.05f);
+        assertEquals(upright.centerY(), layout.place(a, new Area(72, 156)).centerY(), 0.05f);
         layout.setPlace(a, new RectF(10, 10, 20, 20), 72, 156);
-        assertEquals(before.toString(), layout.place(a, 156, 72).toString());
-        assertEquals(15, layout.place(a, 72, 156).centerX(), 0.05f);
+        assertEquals(before.toString(), layout.place(a, new Area(156, 72)).toString());
+        assertEquals(15, layout.place(a, new Area(72, 156)).centerX(), 0.05f);
     }
 
     @Test public void aRowInTheMiddleStaysTogetherAfterEditing() {
         OverlayLayout layout = OverlayLayout.create(OverlayLayout.GAMEPAD_AND_SHORTCUTS, "x", 156, 72);
-        layout.adopt(154, 72);
+        layout.adopt(new Area(154, 72));
         // With the keyboard in the lower half
-        RectF esc = layout.place(layout.items.get(16), 156, 36), enter = layout.place(layout.items.get(21), 156, 36);
+        RectF esc = layout.place(layout.items.get(16), new Area(156, 36)), enter = layout.place(layout.items.get(21), new Area(156, 36));
         assertEquals("Esc", layout.items.get(16).title(context));
         assertEquals(78, (esc.centerX() + enter.centerX()) / 2, 0.1f);
         assertTrue(enter.right - esc.left < 50);
@@ -545,7 +683,7 @@ public class OverlayTest {
         assertTrue(names.toString(), names.stream().anyMatch(n -> n.endsWith("*")));
         for (OverlayItem item : old.items) {
             if (!item.title(context).equals("A")) continue;
-            RectF r = old.place(item, old.landscapeWidth, old.landscapeHeight);
+            RectF r = old.place(item, new Area(old.landscapeWidth, old.landscapeHeight));
             assertEquals(2500, r.centerX() * 450 / 25.4, 2);
             assertEquals(1000, r.centerY() * 450 / 25.4, 2);
         }

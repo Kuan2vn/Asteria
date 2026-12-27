@@ -143,6 +143,7 @@ public final class LayoutImport {
         ((android.view.WindowManager) context.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(metrics);
         Mm mm = new Mm(metrics);
         OverlayStore store = new OverlayStore(context);
+        mm.read(metrics, store.screen(metrics.widthPixels, metrics.heightPixels).correction);
         if (store.isEmpty()) firstLayouts(context, store, metrics.widthPixels, metrics.heightPixels, mm);
         JSONObject json = new JSONObject(text);
         OverlayLayout layout;

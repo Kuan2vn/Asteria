@@ -15,7 +15,7 @@ import java.util.List;
 /** Keeps the layouts, and where the keyboard and touchpad windows were left. */
 final class OverlayStore {
     private static final String FILE = "screen_controls";
-    private static final String LAYOUTS = "layouts", ACTIVE = "active", WINDOWS = "windows";
+    private static final String LAYOUTS = "layouts", ACTIVE = "active", WINDOWS = "windows", SCREENS = "screens";
 
     /** Place, size and opacity of a floating window. */
     static final class WindowState {
@@ -44,6 +44,84 @@ final class OverlayStore {
         }
     }
 
+    /** How the device is held in one orientation. */
+    static final class Grip {
+        float size = 1;
+        /** Where the thumbs rest, in pixels from their side edge of the screen and from its bottom. Null until shown. */
+        float[] left, right;
+
+        private JSONObject toJson() throws JSONException {
+            JSONObject o = new JSONObject().put("size", size);
+            if (left != null) o.put("left", new JSONArray().put(left[0]).put(left[1]));
+            if (right != null) o.put("right", new JSONArray().put(right[0]).put(right[1]));
+            return o;
+        }
+
+        private static Grip fromJson(JSONObject o) throws JSONException {
+            Grip grip = new Grip();
+            if (o == null) return grip;
+            grip.size = Math.max(0.5f, Math.min(2, (float) o.optDouble("size", 1)));
+            JSONArray left = o.optJSONArray("left"), right = o.optJSONArray("right");
+            if (left != null) grip.left = new float[]{(float) left.getDouble(0), (float) left.getDouble(1)};
+            if (right != null) grip.right = new float[]{(float) right.getDouble(0), (float) right.getDouble(1)};
+            return grip;
+        }
+    }
+
+    /** What is known about one screen. A foldable has two. */
+    static final class Screen {
+        final int width, height;
+        /** Real pixels per millimetre, compared to what the device says. */
+        float correction = 1;
+        Grip wide = new Grip(), upright = new Grip();
+
+        private Screen(int width, int height) {
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    private final List<Screen> screens = new ArrayList<>();
+
+    /** Of a screen with this many pixels, in any orientation. */
+    Screen screen(int width, int height) {
+        int wide = Math.max(width, height), high = Math.min(width, height);
+        for (Screen screen : screens) {
+            if (screen.width == wide && screen.height == high) return screen;
+        }
+        Screen screen = new Screen(wide, high);
+        screens.add(screen);
+        return screen;
+    }
+
+    private void readScreens() {
+        try {
+            JSONArray list = new JSONArray(prefs.getString(SCREENS, "[]"));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                Screen screen = screen(o.getInt("width"), o.getInt("height"));
+                screen.correction = Math.max(0.5f, Math.min(2, (float) o.optDouble("correction", 1)));
+                screen.wide = Grip.fromJson(o.optJSONObject("wide"));
+                screen.upright = Grip.fromJson(o.optJSONObject("upright"));
+            }
+        } catch (JSONException e) {
+            LimeLog.warning("Damaged screen sizes: " + e);
+        }
+    }
+
+    void saveScreens() {
+        try {
+            JSONArray list = new JSONArray();
+            for (Screen s : screens) {
+                list.put(new JSONObject().put("width", s.width).put("height", s.height).put("correction", s.correction)
+                        .put("wide", s.wide.toJson()).put("upright", s.upright.toJson()));
+            }
+            prefs.edit().putString(SCREENS, list.toString()).apply();
+        } catch (JSONException e) {
+            LimeLog.warning("Could not save the screen sizes: " + e);
+        }
+    }
+
     final List<OverlayLayout> layouts = new ArrayList<>();
     private int active;
 
@@ -58,6 +136,7 @@ final class OverlayStore {
 
     OverlayStore(Context context) {
         prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        readScreens();
         try {
             JSONArray list = new JSONArray(prefs.getString(LAYOUTS, "[]"));
             for (int i = 0; i < list.length(); i++) {

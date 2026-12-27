@@ -51,6 +51,7 @@ final class LayoutSheets {
         wide.topMargin = ui.dp(4);
         list.addView(ui.button(R.drawable.ic_ov_layers, ui.context.getString(R.string.ov_all_presets, LayoutPresets.ALL.length), true,
                 () -> LayoutGallery.open(manager, taken)), wide);
+        list.addView(fit(manager, sheet));
         LayoutPresets.Preset fitting = LayoutGallery.fitting(manager);
         if (fitting != null) {
             list.addView(ui.heading(ui.string(R.string.ov_fits_game)));
@@ -97,6 +98,15 @@ final class LayoutSheets {
         list.addView(ui.note(ui.string(R.string.ov_layouts_hint)));
     }
 
+    private static View fit(OverlayManager manager, Sheet sheet) {
+        Ui ui = manager.ui;
+        return ui.entry(R.drawable.ic_set_touch, ui.string(R.string.ov_fit), ui.string(R.string.ov_fit_hint), Ui.TEXT, () -> {
+            manager.closeLayer(sheet);
+            manager.showLayout();
+            manager.openFit();
+        });
+    }
+
     static void look(OverlayManager manager, Runnable before) {
         Sheet sheet = manager.openSheet(manager.ui.string(R.string.ov_look), CENTER);
         Ui ui = manager.ui;
@@ -108,12 +118,13 @@ final class LayoutSheets {
             manager.applyLook();
         }, manager.store::save));
         list.addView(ui.note(ui.string(R.string.ov_opacity_all_hint)));
+        list.addView(fit(manager, sheet));
         OverlayLayout[] start = new OverlayLayout[1];
         list.addView(ui.slider(ui.string(R.string.ov_size_all), 60, 150, 5, 100, v -> v + "%", v -> {
             OverlayLayout layout = manager.store.active();
             if (start[0] == null) {
                 if (before != null) before.run();
-                layout.adopt(manager.areaWidthMm(), manager.areaHeightMm());
+                layout.adopt(manager.area());
                 start[0] = layout.copy();
             }
             layout.resize(start[0], v / 100f, manager.areaWidthMm(), manager.areaHeightMm());

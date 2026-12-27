@@ -94,7 +94,8 @@ final class LayoutPresets {
     }
 
     /** Center of a ring from the corner of the screen, and how far its buttons are from there, in face buttons. */
-    private static final float CENTER = 2.55f, RING = 1.88f;
+    static final float CENTER = 2.55f;
+    private static final float RING = 1.88f;
     /** The large button between the thumb and the corner, which takes the room of two. */
     private static final float WIDE = 2.3f;
 
@@ -108,7 +109,7 @@ final class LayoutPresets {
         this.u = u;
         this.low = low;
         width = layout.landscapeWidth / u;
-        tall = Math.min(7.5f * u, layout.landscapeHeight + low - 1.8f * u);
+        tall = Math.min(7.5f * u - low, layout.landscapeHeight - 1.8f * u);
     }
 
     static void fill(OverlayLayout layout, int template, float u, float low) {
@@ -402,7 +403,7 @@ final class LayoutPresets {
     /** The camera turns with a finger anywhere between the two rings. It goes first, so the buttons on it keep their touches. */
     private OverlayItem camera(int tap) {
         float from = CENTER + 2.6f, room = Math.max(2.2f, Math.min(4.6f, width - from - 6.2f));
-        OverlayItem camera = control(STICK, PAD_RIGHT).shape(ButtonShape.HIDDEN).at(1, 1, -(from + room / 2) * u, low - 0.3f * u - tall / 2, room * u, tall);
+        OverlayItem camera = control(STICK, PAD_RIGHT).shape(ButtonShape.HIDDEN).at(1, 1, -(from + room / 2) * u, -0.3f * u - tall / 2, room * u, tall);
         camera.free = true;
         // Two quick taps would press it three times
         if (tap != 0) camera.on(TAP, tap).on(TWICE);

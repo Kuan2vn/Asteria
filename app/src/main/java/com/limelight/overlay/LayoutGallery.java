@@ -117,7 +117,7 @@ final class LayoutGallery {
     /** Picture, name, games and what is special. A tap takes the layout. */
     static View card(OverlayManager manager, Preset preset, Runnable picked) {
         Ui ui = manager.ui;
-        OverlayLayout layout = OverlayLayout.create(preset.template, ui.string(preset.name), manager.areaWidthMm(), manager.areaHeightMm());
+        OverlayLayout layout = OverlayLayout.create(preset.template, ui.string(preset.name), manager.screen().width / manager.mm.x, manager.screen().height / manager.mm.y);
         // A new layout looks like the one before it
         layout.theme = manager.store.active().theme;
         layout.opacity = manager.store.active().opacity;

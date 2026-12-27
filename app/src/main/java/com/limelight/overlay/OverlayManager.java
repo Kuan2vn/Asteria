@@ -2,7 +2,10 @@ package com.limelight.overlay;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Rect;
 import android.graphics.RectF;
+import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -57,6 +60,28 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     private LayoutEditor editor;
     private int closedForEditor;
 
+    private OverlayStore.Screen screen;
+    private final DisplayManager displays;
+    private int rotation = -1;
+    /** Turned upside down the area is as large as before, but the camera hole is on the other side. */
+    private final DisplayManager.DisplayListener turned = new DisplayManager.DisplayListener() {
+        @Override
+        public void onDisplayAdded(int id) {
+        }
+
+        @Override
+        public void onDisplayRemoved(int id) {
+        }
+
+        @Override
+        public void onDisplayChanged(int id) {
+            int now = activity.getWindowManager().getDefaultDisplay().getRotation();
+            if (now == rotation) return;
+            rotation = now;
+            root.post(OverlayManager.this::arrange);
+        }
+    };
+
     private final View.OnLayoutChangeListener resized = (v, l, t, r, b, ol, ot, or, ob) -> {
         if (r - l != or - ol || b - t != ob - ot) v.post(this::arrange);
     };
@@ -68,10 +93,10 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         ui = new Ui(activity);
         mm = new Mm(activity.getResources().getDisplayMetrics());
         store = new OverlayStore(activity);
+        readScreen();
         dispatcher = new InputDispatcher(host);
         if (store.isEmpty()) {
-            android.util.DisplayMetrics screen = realScreen(activity);
-            LayoutImport.firstLayouts(activity, store, screen.widthPixels, screen.heightPixels, mm);
+            LayoutImport.firstLayouts(activity, store, screen.width, screen.height, mm);
         }
         bubble = ui.text("", 18, 0xFFFFFFFF);
         bubble.setGravity(Gravity.CENTER);
@@ -80,6 +105,15 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         bubble.setElevation(BUBBLE_LEVEL);
         root.addView(bubble, new FrameLayout.LayoutParams(0, 0));
         root.addOnLayoutChangeListener(resized);
+        displays = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
+        displays.registerDisplayListener(turned, null);
+    }
+
+    /** The screen the app is on now. Unfolding a device changes it. */
+    private void readScreen() {
+        android.util.DisplayMetrics real = realScreen(activity);
+        screen = store.screen(real.widthPixels, real.heightPixels);
+        mm.read(activity.getResources().getDisplayMetrics(), screen.correction);
     }
 
     /** The whole screen, also when the app runs in a small window. */
@@ -194,6 +228,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     public void destroy() {
         releaseAll();
         root.removeOnLayoutChangeListener(resized);
+        displays.unregisterDisplayListener(turned);
     }
 
     /** Back closes what is on top first. */
@@ -211,6 +246,57 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
 
     float areaHeightMm() {
         return (root.getHeight() - inset) / mm.y;
+    }
+
+    OverlayStore.Screen screen() {
+        return screen;
+    }
+
+    OverlayStore.Grip grip() {
+        return root.getHeight() > root.getWidth() ? screen.upright : screen.wide;
+    }
+
+    /** Pixels between the area and the left, right and lower edge of the screen, where the hands are. */
+    int[] margins() {
+        android.util.DisplayMetrics real = realScreen(activity);
+        int[] at = new int[2];
+        root.getLocationOnScreen(at);
+        return new int[]{at[0], real.widthPixels - at[0] - root.getWidth(), real.heightPixels - at[1] - root.getHeight()};
+    }
+
+    /** The room there is now. */
+    Area area() {
+        Area area = new Area(areaWidthMm(), areaHeightMm());
+        hold(area, grip(), margins());
+        if (Build.VERSION.SDK_INT >= 28 && root.getRootWindowInsets() != null && root.getRootWindowInsets().getDisplayCutout() != null) {
+            int[] at = new int[2];
+            root.getLocationInWindow(at);
+            for (Rect hole : root.getRootWindowInsets().getDisplayCutout().getBoundingRects()) {
+                area.holes.add(new RectF((hole.left - at[0]) / mm.x, (hole.top - at[1]) / mm.y, (hole.right - at[0]) / mm.x, (hole.bottom - at[1]) / mm.y));
+            }
+        }
+        return area;
+    }
+
+    /** The room there would be in the given orientation. */
+    Area area(boolean upright) {
+        if (root.getHeight() > root.getWidth() == upright) return area();
+        Area area = new Area(areaHeightMm(), areaWidthMm());
+        hold(area, upright ? screen.upright : screen.wide, new int[3]);
+        return area;
+    }
+
+    boolean isWholeScreen() {
+        return Math.max(root.getWidth(), root.getHeight()) >= screen.width * 0.85f && Math.min(root.getWidth(), root.getHeight()) >= screen.height * 0.85f;
+    }
+
+    /** Nobody holds a small window by its edges, and above the keyboard the thumbs are elsewhere. */
+    private void hold(Area area, OverlayStore.Grip grip, int[] margins) {
+        if (!isWholeScreen()) return;
+        area.size = grip.size;
+        if (inset > 0) return;
+        if (grip.left != null) area.left = new float[]{(grip.left[0] - margins[0]) / mm.x, (grip.left[1] - margins[2]) / mm.y};
+        if (grip.right != null) area.right = new float[]{(grip.right[0] - margins[1]) / mm.x, (grip.right[1] - margins[2]) / mm.y};
     }
 
     boolean isTablet() {
@@ -249,8 +335,9 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     void placeItems() {
         if (root.getWidth() == 0) return;
         OverlayLayout layout = store.active();
+        List<RectF> places = layout.places(area());
         for (ItemView view : items) {
-            RectF place = layout.place(view.item, areaWidthMm(), areaHeightMm());
+            RectF place = places.get(layout.items.indexOf(view.item));
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
             int width = mm.w(place.width()), height = mm.h(place.height());
             if (params.width != width || params.height != height) {
@@ -602,8 +689,9 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         show(DOCK, false);
     }
 
-    private void arrange() {
+    void arrange() {
         if (suspended) return;
+        readScreen();
         placeDock();
         placeItems();
         placePanel(keyboardPanel);
@@ -639,6 +727,10 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
 
     private void closeLayers() {
         while (!layers.isEmpty()) closeLayer(layers.get(layers.size() - 1));
+    }
+
+    void openFit() {
+        openLayer(new FitPage(this));
     }
 
     Sheet openSheet(String title, int gravity) {

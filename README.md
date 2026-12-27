@@ -31,6 +31,9 @@ application id: installing one replaces the other and keeps your PCs and setting
   stream is offered first. One place can do several things: tap, hold, pull to aim or to press one of four other
   buttons, push the stick beyond its rim to run. All of it can be changed for each button, with combinations, turbo and
   macros. Every button can be moved, resized, made see-through or given another shape. Twelve themes.
+- **Fits hands and screen**: buttons have their real size in millimetres on a phone, a tablet or a foldable. Rest both
+  thumbs on the screen for a second and all layouts move there. They keep clear of the camera hole, and a pull from the
+  edge does not go back. If a device reports a wrong screen size, a bank card sets it right.
 - **Keyboard and touchpad**: a floating keyboard, shortcut buttons, and a floating touchpad with the gestures of a
   Windows precision touchpad.
 - **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.

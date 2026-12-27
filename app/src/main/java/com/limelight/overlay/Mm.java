@@ -5,11 +5,16 @@ import android.util.DisplayMetrics;
 /** Real sizes on the glass, so a key is as wide as a finger on a phone and on a tablet alike. */
 final class Mm {
     /** Pixels per millimetre. */
-    final float x, y;
+    float x, y;
 
     Mm(DisplayMetrics metrics) {
-        x = dpi(metrics.xdpi, metrics.densityDpi) / 25.4f;
-        y = dpi(metrics.ydpi, metrics.densityDpi) / 25.4f;
+        read(metrics, 1);
+    }
+
+    /** The correction is what measuring the screen with a card has shown, 1 if the device tells the truth. */
+    void read(DisplayMetrics metrics, float correction) {
+        x = dpi(metrics.xdpi, metrics.densityDpi) / 25.4f * correction;
+        y = dpi(metrics.ydpi, metrics.densityDpi) / 25.4f * correction;
     }
 
     /** Some devices report a made-up panel density; the system density is a fair stand-in. */

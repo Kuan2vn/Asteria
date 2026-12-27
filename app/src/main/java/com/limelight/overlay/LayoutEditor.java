@@ -104,14 +104,14 @@ final class LayoutEditor extends FrameLayout {
     }
 
     private RectF place(OverlayItem item) {
-        return layout().place(item, manager.areaWidthMm(), manager.areaHeightMm());
+        return layout().place(item, manager.area());
     }
 
     /** Call before every change. The arrangement on screen becomes the one of this orientation. */
     private void remember() {
         history.add(layout().copy());
         if (history.size() > 40) history.remove(0);
-        layout().adopt(manager.areaWidthMm(), manager.areaHeightMm());
+        layout().adopt(manager.area());
     }
 
     private void undo() {
@@ -376,7 +376,7 @@ final class LayoutEditor extends FrameLayout {
     /** Next to the given place, or in the upper middle for something new. */
     private void insert(OverlayItem item, RectF beside) {
         remember();
-        float width = manager.areaWidthMm(), height = manager.areaHeightMm(), u = OverlayLayout.unit(width, height);
+        float width = manager.areaWidthMm(), height = manager.areaHeightMm(), u = OverlayLayout.unit(width, height) * manager.area().size;
         RectF r;
         if (beside != null) {
             r = new RectF(beside);
@@ -397,8 +397,8 @@ final class LayoutEditor extends FrameLayout {
     }
 
     private boolean overlaps(RectF r) {
-        for (OverlayItem other : layout().items) {
-            if (RectF.intersects(r, place(other))) return true;
+        for (RectF other : layout().places(manager.area())) {
+            if (RectF.intersects(r, other)) return true;
         }
         return false;
     }
@@ -411,12 +411,13 @@ final class LayoutEditor extends FrameLayout {
 
     private OverlayItem itemAt(float x, float y) {
         List<OverlayItem> items = layout().items;
+        List<RectF> places = layout().places(manager.area());
         for (int i = items.size() - 1; i >= 0; i--) {
             // Things lying on a wide camera area come first
-            if (place(items.get(i)).contains(x, y) && !items.get(i).free) return items.get(i);
+            if (places.get(i).contains(x, y) && !items.get(i).free) return items.get(i);
         }
-        for (OverlayItem item : items) {
-            if (place(item).contains(x, y)) return item;
+        for (int i = 0; i < items.size(); i++) {
+            if (places.get(i).contains(x, y)) return items.get(i);
         }
         return null;
     }
@@ -506,10 +507,8 @@ final class LayoutEditor extends FrameLayout {
     private void snap(RectF r) {
         guideX = guideY = null;
         float bestX = SNAP, bestY = SNAP, moveX = 0, moveY = 0;
-        List<RectF> others = new ArrayList<>();
-        for (OverlayItem other : layout().items) {
-            if (other != selected) others.add(place(other));
-        }
+        List<RectF> others = layout().places(manager.area());
+        others.remove(layout().items.indexOf(selected));
         float middle = manager.areaWidthMm() / 2;
         others.add(new RectF(middle, -1000, middle, -1000));
         for (RectF o : others) {
@@ -531,8 +530,7 @@ final class LayoutEditor extends FrameLayout {
         r.offset(moveX, moveY);
     }
 
-    private void drawFrame(Canvas canvas, OverlayItem item, float corner) {
-        RectF r = place(item);
+    private void drawFrame(Canvas canvas, OverlayItem item, RectF r, float corner) {
         boolean round = Math.abs(r.width() - r.height()) < 0.2f && (item.type.equals(OverlayItem.STICK) || item.type.equals(OverlayItem.BUTTON) &&
                 ButtonShape.of(item.shape, layout().shape, item.singleCode(), r.width(), r.height()).equals(ButtonShape.ROUND));
         if (round) corner = r.width() / 2 * mm.x;
@@ -546,16 +544,18 @@ final class LayoutEditor extends FrameLayout {
         paint.setStrokeWidth(Math.max(1, 0.12f * mm.x));
         paint.setColor(0x59FFFFFF);
         float corner = 1.2f * mm.x;
-        for (OverlayItem item : layout().items) {
-            if (item != selected) drawFrame(canvas, item, corner);
+        List<OverlayItem> items = layout().items;
+        List<RectF> places = layout().places(manager.area());
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i) != selected) drawFrame(canvas, items.get(i), places.get(i), corner);
         }
         paint.setColor(Ui.ACCENT);
         if (guideX != null) canvas.drawLine(guideX * mm.x, 0, guideX * mm.x, getHeight(), paint);
         if (guideY != null) canvas.drawLine(0, guideY * mm.y, getWidth(), guideY * mm.y, paint);
         if (selected != null) {
-            RectF r = place(selected);
+            RectF r = places.get(items.indexOf(selected));
             paint.setStrokeWidth(0.4f * mm.x);
-            drawFrame(canvas, selected, corner);
+            drawFrame(canvas, selected, r, corner);
             paint.setStyle(Paint.Style.FILL);
             canvas.drawCircle(r.right * mm.x, r.bottom * mm.y, 1.5f * mm.x, paint);
         }

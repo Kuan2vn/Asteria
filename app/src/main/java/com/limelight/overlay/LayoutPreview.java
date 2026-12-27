@@ -16,7 +16,7 @@ import java.util.List;
 final class LayoutPreview extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Mm mm;
-    private final float width, height;
+    private final Area area;
     private final OverlayLayout layout;
     private final List<ItemView> views = new ArrayList<>();
 
@@ -24,17 +24,17 @@ final class LayoutPreview extends View {
         super(manager.ui.context);
         this.layout = layout;
         mm = manager.mm;
-        width = Math.max(manager.areaWidthMm(), manager.areaHeightMm());
-        height = Math.min(manager.areaWidthMm(), manager.areaHeightMm());
+        area = manager.area(false);
     }
 
     /** Only for the pictures that are scrolled to. */
     private void build() {
         OverlayTheme theme = OverlayTheme.find(layout.theme);
-        for (OverlayItem item : layout.items) {
-            RectF r = layout.place(item, width, height);
-            ItemView view = new ItemView(getContext(), item, null, null, mm);
-            view.right = r.centerX() > width / 2;
+        List<RectF> places = layout.places(area);
+        for (int i = 0; i < places.size(); i++) {
+            RectF r = places.get(i);
+            ItemView view = new ItemView(getContext(), layout.items.get(i), null, null, mm);
+            view.right = r.centerX() > area.width / 2;
             view.setLook(theme, layout);
             view.layout(mm.w(r.left), mm.h(r.top), mm.w(r.right), mm.h(r.bottom));
             views.add(view);
@@ -44,7 +44,7 @@ final class LayoutPreview extends View {
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int w = MeasureSpec.getSize(widthSpec);
-        setMeasuredDimension(w, Math.round(w * height / width));
+        setMeasuredDimension(w, Math.round(w * area.height / area.width));
     }
 
     @Override
@@ -53,7 +53,7 @@ final class LayoutPreview extends View {
         float w = getWidth(), h = getHeight(), corner = h * 0.08f;
         paint.setShader(new LinearGradient(0, 0, w, h, 0xFF3D6FA8, 0xFFB46A8C, Shader.TileMode.CLAMP));
         canvas.drawRoundRect(0, 0, w, h, corner, corner, paint);
-        canvas.scale(w / (width * mm.x), h / (height * mm.y));
+        canvas.scale(w / (area.width * mm.x), h / (area.height * mm.y));
         for (ItemView view : views) {
             canvas.save();
             canvas.translate(view.getLeft(), view.getTop());

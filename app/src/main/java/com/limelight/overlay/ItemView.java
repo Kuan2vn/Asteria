@@ -5,11 +5,14 @@ import static com.limelight.overlay.InputCodes.*;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -77,6 +80,14 @@ final class ItemView extends View {
         main = new Press(item);
         for (Map.Entry<String, OverlayItem> action : item.more.entrySet()) more.put(action.getKey(), new Press(action.getValue()));
         setContentDescription(item.title(context));
+    }
+
+    /** A finger pulled inwards from a button at the edge must not become the back gesture. */
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        if (Build.VERSION.SDK_INT >= 29 && dispatcher != null && !item.free) {
+            setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, right - left, bottom - top)));
+        }
     }
 
     /** An action while a finger holds it. */
