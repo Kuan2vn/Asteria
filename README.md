@@ -26,9 +26,11 @@ application id: installing one replaces the other and keeps your PCs and setting
   quick menu does the same on purpose, "Quit Session" also closes the app on the PC.
 - **Settings**: what is changed often comes first, the rest is under "Advanced", and related settings link to each
   other. Hold a setting to pin it to the first page. Search works without accents.
-- **On-screen gamepad**: ready layouts for shooters, action games, racing, fighting games, four fingers and PSP style.
-  Hold RT and drag to shoot and aim with one thumb, push the stick beyond its rim to run. Every button can be moved,
-  resized, made see-through, given another shape or turned into a combination, turbo or macro. Twelve themes.
+- **On-screen gamepad**: 24 ready layouts on one page, sorted by kind or by the name of a game: shooters, Souls style,
+  attack with X and Y, magic, open world, turn-based, racing, fighting games and more. The layout that fits the game you
+  stream is offered first. One place can do several things: tap, hold, pull to aim or to press one of four other
+  buttons, push the stick beyond its rim to run. All of it can be changed for each button, with combinations, turbo and
+  macros. Every button can be moved, resized, made see-through or given another shape. Twelve themes.
 - **Keyboard and touchpad**: a floating keyboard, shortcut buttons, and a floating touchpad with the gestures of a
   Windows precision touchpad.
 - **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.
@@ -72,5 +74,6 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
 - Giữ một mục trong Cài đặt để ghim ra trang đầu hoặc cất vào Nâng cao.
 - Thoát ra hoặc ẩn cửa sổ nổi thì luồng stream vẫn chờ 5 phút (chỉnh được), quay lại là có hình ngay. Nút
   "Tạm dừng" trong menu nhanh cũng vậy, còn "Thoát phiên" thì đóng cả ứng dụng trên PC.
-- Tay cầm ảo có bố cục sẵn cho bắn súng, hành động, đua xe, đối kháng, bốn ngón và kiểu PSP. Khi tay cầm đang hiện, menu
-  nhanh có hàng Sửa nút, Bố cục, Kiểu dáng.
+- Tay cầm ảo có 24 bố cục sẵn, xếp theo loại hoặc theo tên game. Khi tay cầm đang hiện, menu nhanh có hàng Sửa nút,
+  Bố cục, Kiểu dáng. Vào Bố cục là thấy gợi ý hợp với game đang chơi và nút "Tất cả bố cục sẵn".
+- Một nút làm được nhiều việc: Sửa nút, chạm vào nút, phần "Một nút, nhiều việc" (chạm, giữ, kéo, đẩy quá mép).

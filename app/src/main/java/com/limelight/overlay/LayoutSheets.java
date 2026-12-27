@@ -41,19 +41,44 @@ final class LayoutSheets {
             changed.run();
             fillLayouts(manager, sheet, changed);
         };
+        Runnable taken = () -> {
+            manager.closeLayer(sheet);
+            changed.run();
+        };
         LinearLayout list = sheet.content;
         list.removeAllViews();
-        list.addView(ui.note(ui.string(R.string.ov_layouts_hint)));
+        LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wide.topMargin = ui.dp(4);
+        list.addView(ui.button(R.drawable.ic_ov_layers, ui.context.getString(R.string.ov_all_presets, LayoutPresets.ALL.length), true,
+                () -> LayoutGallery.open(manager, taken)), wide);
+        LayoutPresets.Preset fitting = LayoutGallery.fitting(manager);
+        if (fitting != null) {
+            list.addView(ui.heading(ui.string(R.string.ov_fits_game)));
+            list.addView(LayoutGallery.card(manager, fitting, taken));
+        }
+        list.addView(ui.heading(ui.string(R.string.ov_my_layouts)));
         for (int i = 0; i < store.layouts.size(); i++) {
             int index = i;
             boolean current = i == store.activeIndex();
-            list.addView(ui.entry(current ? R.drawable.ic_ov_check : R.drawable.ic_ov_layers, store.layouts.get(i).name, null,
+            String name = store.layouts.get(i).name;
+            LinearLayout row = (LinearLayout) ui.entry(current ? R.drawable.ic_ov_check : R.drawable.ic_ov_layers, name, null,
                     current ? Ui.ACCENT : Ui.TEXT, () -> {
                         manager.useLayout(index);
                         refresh.run();
-                    }));
+                    });
+            if (store.layouts.size() > 1) {
+                android.widget.ImageView delete = ui.iconButton(R.drawable.ic_ov_delete, ui.string(R.string.ov_delete) + " " + name, Ui.HINT, () ->
+                        ui.confirm(ui.context.getString(R.string.ov_delete_layout, name), ui.string(R.string.ov_delete), () -> {
+                            store.remove(index);
+                            manager.useLayout(store.activeIndex());
+                            refresh.run();
+                        }));
+                int pad = ui.dp(10);
+                delete.setPadding(pad, pad, pad, pad);
+                row.addView(delete, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
+            }
+            list.addView(row);
         }
-        list.addView(ui.heading(ui.string(R.string.ov_this_layout)));
         Ui.Flow actions = new Ui.Flow(ui.context, ui.dp(8));
         actions.addView(ui.button(R.drawable.ic_ov_edit, ui.string(R.string.ov_rename), false, () ->
                 ui.askText(ui.string(R.string.ov_rename), store.active().name, "", name -> {
@@ -67,61 +92,9 @@ final class LayoutSheets {
             manager.useLayout(store.activeIndex());
             refresh.run();
         }));
-        if (store.layouts.size() > 1) {
-            actions.addView(ui.button(R.drawable.ic_ov_delete, ui.string(R.string.ov_delete), false, () ->
-                    ui.confirm(ui.context.getString(R.string.ov_delete_layout, store.active().name), ui.string(R.string.ov_delete), () -> {
-                        store.remove(store.activeIndex());
-                        manager.useLayout(store.activeIndex());
-                        refresh.run();
-                    })));
-        }
+        list.addView(ui.heading(ui.string(R.string.ov_this_layout)));
         list.addView(actions);
-        list.addView(ui.heading(ui.string(R.string.ov_new_layout)));
-        list.addView(ui.note(ui.string(R.string.ov_new_layout_hint)));
-        int[][] templates = {
-                {OverlayLayout.SHOOTER, R.string.ov_layout_shooter, R.string.ov_layout_shooter_hint},
-                {OverlayLayout.ACTION, R.string.ov_layout_action, R.string.ov_layout_action_hint},
-                {OverlayLayout.CLAW, R.string.ov_layout_claw, R.string.ov_layout_claw_hint},
-                {OverlayLayout.RACING, R.string.ov_layout_racing, R.string.ov_layout_racing_hint},
-                {OverlayLayout.FIGHTING, R.string.ov_layout_fighting, R.string.ov_layout_fighting_hint},
-                {OverlayLayout.PSP, R.string.ov_layout_psp, R.string.ov_layout_psp_hint},
-                {OverlayLayout.GAMEPAD, R.string.ov_layout_gamepad_only, R.string.ov_layout_gamepad_only_hint},
-                {OverlayLayout.GAMEPAD_AND_SHORTCUTS, R.string.ov_layout_gamepad, R.string.ov_layout_gamepad_hint},
-                {OverlayLayout.KEYBOARD_AND_MOUSE, R.string.ov_layout_keys, R.string.ov_layout_keys_hint},
-                {OverlayLayout.EMPTY, R.string.ov_layout_empty, R.string.ov_layout_empty_hint}};
-        for (int[] template : templates) {
-            OverlayLayout layout = OverlayLayout.create(template[0], ui.string(template[1]), manager.areaWidthMm(), manager.areaHeightMm());
-            // A new layout looks like the one before it
-            layout.theme = store.active().theme;
-            layout.opacity = store.active().opacity;
-            list.addView(template(manager, layout, ui.string(template[2]), () -> {
-                store.add(layout);
-                manager.useLayout(store.activeIndex());
-                refresh.run();
-            }));
-        }
-    }
-
-    private static View template(OverlayManager manager, OverlayLayout layout, String hint, Runnable use) {
-        Ui ui = manager.ui;
-        LinearLayout row = ui.row();
-        row.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
-        row.addView(new LayoutPreview(manager, layout), new LinearLayout.LayoutParams(ui.dp(144), ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout words = ui.column();
-        words.addView(ui.text(layout.name, 15, Ui.TEXT));
-        words.addView(ui.text(hint, 12, Ui.HINT));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        params.leftMargin = ui.dp(12);
-        row.addView(words, params);
-        row.setContentDescription(layout.name);
-        row.setBackground(Block.pressable(row, Block.TILE, 14, 0));
-        row.setOnClickListener(v -> use.run());
-        ui.ring(row, ui.dp(14));
-        LinearLayout.LayoutParams outside = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        outside.topMargin = ui.dp(8);
-        LinearLayout frame = ui.column();
-        frame.addView(row, outside);
-        return frame;
+        list.addView(ui.note(ui.string(R.string.ov_layouts_hint)));
     }
 
     static void look(OverlayManager manager, Runnable before) {
@@ -358,6 +331,11 @@ final class LayoutSheets {
             turbo.repeat = true;
             combos.addView(ui.button(0, turbo.label, false, () -> pick.add(turbo)));
         }
+        // Held with a face button they are skills in many games
+        for (int code : new int[]{PAD_RT, PAD_LB, PAD_RB}) {
+            combos.addView(ui.button(0, ui.context.getString(R.string.ov_pad_ways, label(ui.context, code)), false,
+                    () -> pick.add(OverlayItem.button(code).faceWays())));
+        }
         OverlayItem hold = OverlayItem.button(PAD_LT).label(ui.context.getString(R.string.ov_pad_hold, label(ui.context, PAD_LT)));
         hold.toggle = true;
         combos.addView(ui.button(0, hold.label, false, () -> pick.add(hold)));
@@ -379,6 +357,12 @@ final class LayoutSheets {
             OverlayItem item = OverlayItem.control(control[0], control[1]);
             sticks.addView(ui.button(0, item.title(ui.context), false, () -> pick.add(item)));
         }
+        sticks.addView(ui.button(0, ui.string(R.string.ov_camera), false, () -> {
+            OverlayItem camera = OverlayItem.control(OverlayItem.STICK, OverlayItem.PAD_RIGHT).shape(ButtonShape.HIDDEN).on(OverlayItem.TWICE).on(OverlayItem.TAP, PAD_R3);
+            camera.free = true;
+            pick.add(camera);
+        }));
         list.addView(sticks);
+        list.addView(ui.note(ui.string(R.string.ov_camera_hint)));
     }
 }

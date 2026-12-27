@@ -21,6 +21,7 @@ final class Sheet extends FrameLayout {
     private final LinearLayout card;
     private final Ui ui;
     private final Runnable close;
+    private int widest = 360;
 
     Sheet(Ui ui, String title, int gravity, Runnable close) {
         super(ui.context);
@@ -51,7 +52,7 @@ final class Sheet extends FrameLayout {
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         LayoutParams params = (LayoutParams) card.getLayoutParams();
-        params.width = Math.min(ui.dp(360), View.MeasureSpec.getSize(widthSpec) - ui.dp(24));
+        params.width = Math.min(ui.dp(widest), View.MeasureSpec.getSize(widthSpec) - ui.dp(24));
         super.onMeasure(widthSpec, heightSpec);
     }
 
@@ -60,6 +61,13 @@ final class Sheet extends FrameLayout {
     public boolean onTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_UP) close.run();
         return true;
+    }
+
+    /** For a page with a lot to show. Returns the width it gets, in dp. */
+    int widen() {
+        widest = 880;
+        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+        return Math.min(widest, Math.round((getWidth() > 0 ? getWidth() : screen.widthPixels) / screen.density) - 24);
     }
 
     static int beside(View view, View root) {

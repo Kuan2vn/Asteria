@@ -196,6 +196,38 @@ final class OverlayTheme {
         }
     }
 
+    /** What the other gestures press, in small: the four directions, the long press, and beyond the rim of a stick. */
+    void drawMore(Canvas canvas, Context context, float width, float height, OverlayItem item, boolean down, int opacity) {
+        if (item.more.isEmpty() || item.type.equals(OverlayItem.DPAD)) return;
+        float half = Math.min(width, height) / 2, x = width / 2, y = height / 2;
+        if (item.type.equals(OverlayItem.STICK)) {
+            drawSmall(canvas, context, item.more.get(OverlayItem.RIM), x, y - half * 0.76f, half * 0.26f, down, opacity);
+            return;
+        }
+        boolean ways = item.drag.equals(OverlayItem.WAYS);
+        for (int i = 0; ways && i < 4; i++) {
+            float away = half * 0.66f;
+            drawSmall(canvas, context, item.more.get(OverlayItem.WAY[i]), x + (i == 2 ? -away : i == 3 ? away : 0),
+                    y + (i == 0 ? -away : i == 1 ? away : 0), half * 0.36f, down, opacity);
+        }
+        if (!ways || !item.more.containsKey(OverlayItem.WAY[1])) {
+            drawSmall(canvas, context, item.more.get(OverlayItem.HOLD), x, y + half * 0.62f, half * 0.32f, down, opacity);
+        }
+    }
+
+    private void drawSmall(Canvas canvas, Context context, OverlayItem action, float x, float y, float size, boolean down, int opacity) {
+        if (action == null) return;
+        int code = action.singleCode();
+        boolean colored = isColored(code);
+        int color = fade(down ? textPressed : colored ? faceColor(faces, code) : text, opacity, 1.6f);
+        if (colored && faces == SYMBOLS) {
+            drawSymbol(canvas, code, x, y, size * 0.32f, color, size * 0.12f);
+            return;
+        }
+        RectF area = new RectF(x - size, y - size / 2, x + size, y + size / 2);
+        drawLabel(canvas, code != 0 && faces == SYMBOLS && action.label.isEmpty() ? sonyName(context, code) : action.title(context), area, color, 0.92f);
+    }
+
     /** One small triangle on each side, pointing out. */
     private static void drawArrows(Canvas canvas, RectF area, int color) {
         paint.reset();

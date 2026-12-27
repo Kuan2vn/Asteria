@@ -17,7 +17,8 @@ import java.util.List;
 /** A named arrangement of buttons with its own look. */
 final class OverlayLayout {
     static final int GAMEPAD_AND_SHORTCUTS = 0, GAMEPAD = 1, KEYBOARD_AND_MOUSE = 2, EMPTY = 3,
-            SHOOTER = 4, ACTION = 5, CLAW = 6, RACING = 7, FIGHTING = 8, PSP = 9;
+            SHOOTER = 4, ACTION = 5, CLAW = 6, RACING = 7, FIGHTING = 8, PSP = 9, THIRD_PERSON = 10, STEALTH = 11, OPEN_WORLD = 12,
+            AXE = 13, SWORD = 14, BRAWL = 15, SKILLS = 16, STYLISH = 17, GHOST = 18, MAGIC = 19, TURNS = 20, TACTICS = 21, KOMBAT = 22, FEW = 23;
 
     /** Width of the gamepad with both halves next to each other, in face buttons. */
     private static final float GAMEPAD_UNITS = 13.6f;

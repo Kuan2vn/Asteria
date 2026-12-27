@@ -35,7 +35,8 @@ final class LayoutEditor extends FrameLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<OverlayLayout> history = new ArrayList<>();
     private final LinearLayout card, body;
-    private OverlayItem selected;
+    private OverlayItem selected, filled;
+    private ScrollView scroll;
 
     private int gesture;
     private boolean changed;
@@ -175,10 +176,15 @@ final class LayoutEditor extends FrameLayout {
         } else {
             fillSelected();
         }
-        ScrollView scroll = new ScrollView(ui.context);
+        // A change in the middle of a long card must not lose the place
+        int place = scroll != null && filled == selected ? scroll.getScrollY() : 0;
+        filled = selected;
+        scroll = new ScrollView(ui.context);
         if (body.getParent() != null) ((ViewGroup) body.getParent()).removeView(body);
         scroll.addView(body);
         card.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        ScrollView now = scroll;
+        if (place > 0) now.post(() -> now.scrollTo(0, place));
     }
 
     private void fillSelected() {
@@ -234,7 +240,8 @@ final class LayoutEditor extends FrameLayout {
                 manager.applyItemLook();
             }, null));
         }
-        body.addView(ui.text(ui.string(R.string.ov_shape), 15, Ui.TEXT), ui.spaced(4, 6, 0, 6));
+        if (!item.type.equals(OverlayItem.DPAD)) fillGestures(item, button);
+        body.addView(ui.heading(ui.string(R.string.ov_shape)));
         body.addView(LayoutSheets.shapes(manager, button ? ButtonShape.BUTTONS : item.type.equals(OverlayItem.DPAD) ? ButtonShape.DPADS : ButtonShape.STICKS,
                 item.shape, button ? OverlayItem.button(item.isMacro() ? InputCodes.PAD_X : item.steps.get(0).codes.get(0)) : item, true, picked -> {
                     remember();
@@ -249,28 +256,89 @@ final class LayoutEditor extends FrameLayout {
                 item.free = on;
                 manager.rebuildItems();
             }));
-            boolean pad = item.isGamepad();
-            int[] codes = pad ? new int[]{0, InputCodes.PAD_L3, InputCodes.PAD_LT, InputCodes.PAD_LB, InputCodes.PAD_RB, InputCodes.PAD_RT, InputCodes.PAD_A,
-                    InputCodes.PAD_B, InputCodes.PAD_X, InputCodes.PAD_Y, InputCodes.PAD_R3} : new int[]{0, InputCodes.VK_SHIFT, InputCodes.VK_CTRL, 0x20};
-            String[] names = new String[codes.length];
-            int now2 = 0;
-            for (int i = 0; i < codes.length; i++) {
-                names[i] = i == 0 ? ui.string(R.string.ov_nothing) : InputCodes.label(ui.context, codes[i]);
-                if (codes[i] == item.push) now2 = i;
-            }
-            option(R.string.ov_push, R.string.ov_push_hint, names, now2, picked -> item.push = codes[picked]);
         }
+    }
+
+    /** One place for the finger, several things to do with it. */
+    private void fillGestures(OverlayItem item, boolean button) {
+        body.addView(ui.heading(ui.string(R.string.ov_gestures)));
+        body.addView(ui.note(ui.string(button ? R.string.ov_gestures_button : R.string.ov_gestures_stick)));
         if (button) {
-            String[] targets = {"", OverlayItem.PAD_RIGHT, OverlayItem.PAD_LEFT, OverlayItem.MOUSE};
+            gesture(item, OverlayItem.HOLD, R.string.ov_on_hold);
+            String[] targets = {"", OverlayItem.PAD_RIGHT, OverlayItem.PAD_LEFT, OverlayItem.MOUSE, OverlayItem.WAYS};
             option(R.string.ov_drag, R.string.ov_drag_hint, new String[]{ui.string(R.string.ov_nothing), ui.string(R.string.ov_right_stick),
-                    ui.string(R.string.ov_left_stick), ui.string(R.string.ov_tab_mouse_only)}, java.util.Arrays.asList(targets).indexOf(item.drag),
-                    picked -> item.drag = targets[picked]);
+                    ui.string(R.string.ov_left_stick), ui.string(R.string.ov_tab_mouse_only), ui.string(R.string.ov_ways)},
+                    java.util.Arrays.asList(targets).indexOf(item.drag), picked -> {
+                        item.drag = targets[picked];
+                        if (item.drag.equals(OverlayItem.WAYS) && !hasWays(item)) item.faceWays();
+                        fill();
+                    });
+            if (item.drag.equals(OverlayItem.WAYS)) {
+                int[] names = {R.string.ov_on_up, R.string.ov_on_down, R.string.ov_on_left, R.string.ov_on_right};
+                for (int i = 0; i < 4; i++) gesture(item, OverlayItem.WAY[i], names[i]);
+                body.addView(ui.toggle(ui.string(R.string.ov_ways_with), ui.string(R.string.ov_ways_with_hint), !item.alone, on -> {
+                    remember();
+                    item.alone = !on;
+                    manager.rebuildItems();
+                }));
+                return;
+            }
+            if (item.drag.isEmpty()) return;
+        } else {
+            if (item.isGamepad()) {
+                String[] targets = {OverlayItem.PAD_LEFT, OverlayItem.PAD_RIGHT, OverlayItem.MOUSE};
+                option(R.string.ov_moves, 0, new String[]{ui.string(R.string.ov_left_stick), ui.string(R.string.ov_right_stick), ui.string(R.string.ov_tab_mouse_only)},
+                        java.util.Arrays.asList(targets).indexOf(item.target), picked -> item.target = targets[picked]);
+            }
+            gesture(item, OverlayItem.TAP, R.string.ov_on_tap);
+            gesture(item, OverlayItem.TWICE, R.string.ov_on_twice);
+            gesture(item, OverlayItem.HOLD, R.string.ov_on_rest);
+            gesture(item, OverlayItem.RIM, R.string.ov_on_rim);
         }
+        boolean[] remembered = new boolean[1];
+        body.addView(ui.slider(ui.string(R.string.ov_gain), 30, 300, 10, item.gain, v -> v + "%", v -> {
+            if (!remembered[0]) remember();
+            remembered[0] = true;
+            item.gain = v;
+        }, () -> remembered[0] = false));
+    }
+
+    private static boolean hasWays(OverlayItem item) {
+        for (String way : OverlayItem.WAY) {
+            if (item.more.containsKey(way)) return true;
+        }
+        return false;
+    }
+
+    /** What a gesture presses: any key, combination or macro. */
+    private void gesture(OverlayItem item, String gesture, int title) {
+        OverlayItem action = item.more.get(gesture);
+        LinearLayout row = ui.row();
+        row.setPadding(ui.dp(4), ui.dp(3), 0, ui.dp(3));
+        row.addView(ui.text(ui.string(title), 15, Ui.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        String name = action == null ? ui.string(R.string.ov_nothing) : action.title(ui.context);
+        TextView pick = ui.button(0, name, action != null, () -> manager.openLayer(new ShortcutEditor(manager, action, edited -> setGesture(item, gesture, edited))));
+        pick.setMaxWidth(ui.dp(130));
+        pick.setContentDescription(ui.string(title) + ": " + name);
+        row.addView(pick);
+        if (action != null) {
+            ImageView clear = ui.iconButton(R.drawable.ic_ov_close, ui.string(R.string.ov_delete) + " " + ui.string(title), Ui.HINT, () -> setGesture(item, gesture, null));
+            clear.setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9));
+            row.addView(clear, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
+        }
+        body.addView(row);
+    }
+
+    private void setGesture(OverlayItem item, String gesture, OverlayItem action) {
+        remember();
+        item.on(gesture, action);
+        manager.rebuildItems();
+        fill();
     }
 
     private void option(int title, int hint, String[] names, int chosen, Ui.OnInt pick) {
         body.addView(ui.text(ui.string(title), 15, Ui.TEXT), ui.spaced(4, 8, 0, 0));
-        body.addView(ui.text(ui.string(hint), 12, Ui.HINT), ui.spaced(4, 0, 0, 0));
+        if (hint != 0) body.addView(ui.text(ui.string(hint), 12, Ui.HINT), ui.spaced(4, 0, 0, 0));
         body.addView(ui.choices(names, Math.max(0, chosen), index -> {
             remember();
             pick.set(index);

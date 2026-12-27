@@ -5,14 +5,24 @@ import static com.limelight.overlay.InputCodes.*;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /** Button, stick or d-pad on the screen. */
 @SuppressLint("ViewConstructor")
 final class ItemView extends View {
-    private static final int DOUBLE_TAP_MS = 280;
+    private static final int DOUBLE_TAP_MS = 280, TAP_MS = 260, HOLD_MS = 300;
+    /** How long a press lasts that no finger holds. Games at 30 frames per second miss shorter ones. */
+    private static final int SHORT_MS = 60;
+    /** How far a resting finger may wander, and how far one goes to press a direction and back again, in millimetres. */
+    private static final float WANDER = 2, WAY_START = 3.2f, WAY_BACK = 2;
+    /** mm from the middle to the rim of a stick that follows the finger. */
+    private static final float FREE_RADIUS = 12;
     /** How far a finger pulls a button until the stick is all the way over, and where that starts, in millimetres. */
     private static final float PULL = 7, STILL = 0.6f;
     /** Mouse counts for each millimetre of pulling. */
@@ -41,16 +51,22 @@ final class ItemView extends View {
     /** Hidden buttons can be seen while they are arranged. */
     boolean editing;
 
-    private int fingers;
-    private boolean latched;
+    private final Press main;
+    private final Map<String, Press> more = new HashMap<>();
     private ItemView slidOnto;
-    private boolean pulled, beyond;
+    private boolean pulled;
     private float fromX, fromY;
+    /** What the finger presses now: the button or its long press, and one of the four directions. */
+    private Press pressed, way;
+    private long wayAt;
+    /** The finger is down, and it is not clear yet what it wants. */
+    private boolean waiting;
+    private final Runnable longer = this::longPress, end = this::endPress;
     // Stick and d-pad
     private int directions;
-    private boolean moving, clicked;
-    private float centerX, centerY, knobX, knobY;
-    private long lastTap;
+    private boolean moving, wandered, twice, beyond;
+    private float centerX, centerY, knobX, knobY, downX, downY;
+    private long downAt, lastTap;
 
     ItemView(Context context, OverlayItem item, InputDispatcher dispatcher, Neighbours neighbours, Mm mm) {
         super(context);
@@ -58,7 +74,72 @@ final class ItemView extends View {
         this.dispatcher = dispatcher;
         this.neighbours = neighbours;
         this.mm = mm;
+        main = new Press(item);
+        for (Map.Entry<String, OverlayItem> action : item.more.entrySet()) more.put(action.getKey(), new Press(action.getValue()));
         setContentDescription(item.title(context));
+    }
+
+    /** An action while a finger holds it. */
+    private final class Press {
+        private final OverlayItem action;
+        private final Runnable lift = this::up;
+        private int fingers;
+        private boolean latched;
+
+        Press(OverlayItem action) {
+            this.action = action;
+        }
+
+        boolean isLit() {
+            return fingers > 0 || latched;
+        }
+
+        void down() {
+            if (fingers++ > 0) return;
+            if (vibrate) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            if (action.isMacro() || action.repeat) {
+                if (!action.toggle) {
+                    dispatcher.play(this, action.steps, action.repeat);
+                } else if (dispatcher.isPlaying(this)) {
+                    dispatcher.stop(this);
+                    latched = false;
+                } else {
+                    dispatcher.play(this, action.steps, true);
+                    latched = true;
+                }
+            } else if (action.toggle && latched) {
+                latched = false;
+                dispatcher.release(action.steps.get(0).codes);
+            } else {
+                latched = action.toggle;
+                dispatcher.press(action.steps.get(0).codes);
+            }
+            invalidate();
+        }
+
+        void up() {
+            if (fingers == 0 || --fingers > 0) return;
+            if (action.repeat && !action.toggle) {
+                dispatcher.stop(this);
+            } else if (!action.isMacro() && !action.repeat && !action.toggle) {
+                dispatcher.release(action.steps.get(0).codes);
+            }
+            invalidate();
+        }
+
+        /** For a finger that is gone already. */
+        void tap() {
+            down();
+            dispatcher.later(lift, SHORT_MS);
+        }
+
+        void release() {
+            dispatcher.cancel(lift);
+            dispatcher.stop(this);
+            if (!action.isMacro() && !action.repeat && isLit()) dispatcher.release(action.steps.get(0).codes);
+            fingers = 0;
+            latched = false;
+        }
     }
 
     void setLook(OverlayTheme theme, OverlayLayout layout) {
@@ -91,7 +172,12 @@ final class ItemView extends View {
                 float cx = moving ? centerX : getWidth() / 2f, cy = moving ? centerY : getHeight() / 2f;
                 if (!moving && shape().equals(ButtonShape.HIDDEN)) break;
                 float size = 2 * radius();
-                theme.drawStick(canvas, mm, size, size, cx, cy, knobX, knobY, moving, clicked || beyond, opacity);
+                if (item.free) {
+                    // Only the picture stays inside
+                    cx = Math.max(size / 2, Math.min(getWidth() - size / 2, cx));
+                    cy = Math.max(size / 2, Math.min(getHeight() - size / 2, cy));
+                }
+                theme.drawStick(canvas, mm, size, size, cx, cy, knobX, knobY, moving, twice || beyond, opacity);
                 break;
             case OverlayItem.DPAD:
                 theme.drawDpad(canvas, mm, getWidth(), getHeight(), directions, opacity, shape());
@@ -100,17 +186,21 @@ final class ItemView extends View {
                 int code = item.singleCode();
                 theme.drawButton(canvas, getContext(), mm, getWidth(), getHeight(), code,
                         code == 0 || !item.label.isEmpty() ? item.title(getContext()) : "", isLit(), opacity,
-                        shape(), right, !item.drag.isEmpty());
+                        shape(), right, !item.drag.isEmpty() && !item.drag.equals(OverlayItem.WAYS));
+        }
+        if (!moving && !shape().equals(ButtonShape.HIDDEN)) {
+            theme.drawMore(canvas, getContext(), getWidth(), getHeight(), item, isLit(), opacity);
         }
     }
 
     private boolean isLit() {
-        return fingers > 0 || latched;
+        return main.isLit() || waiting || pressed != null;
     }
 
-    /** A stick that follows the finger needs room to move in. */
+    /** A stick that follows the finger needs room to move in, but in a large area the way must not grow with it. */
     private float radius() {
-        return Math.min(getWidth(), getHeight()) / 2f * (item.free ? 0.74f : 1);
+        float half = Math.min(getWidth(), getHeight()) / 2f;
+        return item.free ? Math.min(half * 0.74f, FREE_RADIUS * mm.x) : half;
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -133,94 +223,134 @@ final class ItemView extends View {
     private void touchButton(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (way != null) endPress();
                 fromX = event.getX();
                 fromY = event.getY();
-                press();
+                waiting = more.containsKey(OverlayItem.HOLD) || item.drag.equals(OverlayItem.WAYS) && item.alone;
+                if (waiting) dispatcher.later(longer, HOLD_MS);
+                else press(main);
+                invalidate();
                 break;
             case MotionEvent.ACTION_MOVE:
+                if (item.drag.equals(OverlayItem.WAYS)) {
+                    turnTo(event.getX(), event.getY());
+                    break;
+                }
                 if (!item.drag.isEmpty()) {
                     pull(event.getX(), event.getY());
                     break;
                 }
-                if (!isPad(item.singleCode()) || item.toggle || item.repeat) break;
+                if (!isPad(item.singleCode()) || item.toggle || item.repeat || !more.isEmpty()) break;
                 ItemView over = neighbours.padButtonAt(event.getRawX(), event.getRawY());
-                ItemView current = slidOnto != null ? slidOnto : this;
-                if (over != null && over != current && !over.item.toggle && !over.item.repeat) {
-                    current.lift();
-                    over.press();
-                    slidOnto = over == this ? null : over;
+                if (over != null && over != (slidOnto != null ? slidOnto : this) && !over.item.toggle && !over.item.repeat) {
+                    endSlide();
+                    if (over == this) {
+                        press(main);
+                    } else {
+                        slidOnto = over;
+                        over.main.down();
+                    }
                 }
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                (slidOnto != null ? slidOnto : this).lift();
-                slidOnto = null;
                 stopPulling();
+                if (waiting) {
+                    stopWaiting();
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP) main.tap();
+                }
+                long rest = way == null ? 0 : SHORT_MS - (SystemClock.uptimeMillis() - wayAt);
+                if (rest > 0) dispatcher.later(end, rest);
+                else endSlide();
                 break;
         }
+    }
+
+    /** Another finger may hold the button this one has slid onto, so that one only counts. */
+    private void endSlide() {
+        if (slidOnto != null) slidOnto.main.up();
+        slidOnto = null;
+        endPress();
+    }
+
+    private void press(Press press) {
+        pressed = press;
+        press.down();
+    }
+
+    private void stopWaiting() {
+        waiting = false;
+        dispatcher.cancel(longer);
+        invalidate();
+    }
+
+    /** The finger has rested long enough. Without an action for that, the button is simply held. */
+    private void longPress() {
+        waiting = false;
+        Press hold = more.get(OverlayItem.HOLD);
+        press(hold != null ? hold : main);
+    }
+
+    private void endPress() {
+        dispatcher.cancel(end);
+        if (way != null) way.up();
+        way = null;
+        if (pressed != null) pressed.up();
+        pressed = null;
+        invalidate();
+    }
+
+    /** Presses the action of the direction the finger goes. */
+    private void turnTo(float x, float y) {
+        float dx = (x - fromX) / mm.x, dy = (y - fromY) / mm.y;
+        Press next = null;
+        if (Math.hypot(dx, dy) > (way == null ? WAY_START : WAY_BACK)) {
+            next = more.get(OverlayItem.WAY[Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 2 : 3 : dy < 0 ? 0 : 1]);
+        }
+        if (next == way) return;
+        if (waiting && next != null) {
+            stopWaiting();
+            if (!item.alone) press(main);
+        }
+        if (way != null) way.up();
+        if (next != null) next.down();
+        way = next;
+        wayAt = SystemClock.uptimeMillis();
     }
 
     /** One finger holds the button and aims, turns or runs. */
     private void pull(float x, float y) {
         float dx = (x - fromX) / mm.x, dy = (y - fromY) / mm.y;
         if (item.drag.equals(OverlayItem.MOUSE)) {
-            int countsX = Math.round(dx * MOUSE_GAIN), countsY = Math.round(dy * MOUSE_GAIN);
-            if (countsX == 0 && countsY == 0) return;
-            // What is too little to send now counts the next time
-            fromX += countsX / MOUSE_GAIN * mm.x;
-            fromY += countsY / MOUSE_GAIN * mm.y;
-            dispatcher.moveMouse(countsX, countsY);
+            moveMouse(dx, dy);
             return;
         }
-        float far = (float) Math.hypot(dx, dy);
+        float far = (float) Math.hypot(dx, dy), reach = PULL * 100 / item.gain;
         if (!pulled && far < STILL) return;
         pulled = true;
-        float strength = Math.max(0, Math.min(1, (far - STILL) / PULL)), share = far == 0 ? 0 : strength / far;
+        float strength = Math.max(0, Math.min(1, (far - STILL) / reach)), share = far == 0 ? 0 : strength / far;
         dispatcher.stick(item.drag.equals(OverlayItem.PAD_LEFT), dx * share, dy * share);
-        if (far > PULL + STILL) {
+        if (far > reach + STILL) {
             // The middle follows, so turning back works at once
-            float rest = 1 - (PULL + STILL) / far;
+            float rest = 1 - (reach + STILL) / far;
             fromX += dx * rest * mm.x;
             fromY += dy * rest * mm.y;
         }
     }
 
+    private void moveMouse(float dx, float dy) {
+        float gain = MOUSE_GAIN * item.gain / 100;
+        int countsX = Math.round(dx * gain), countsY = Math.round(dy * gain);
+        if (countsX == 0 && countsY == 0) return;
+        // What is too little to send now counts the next time
+        fromX += countsX / gain * mm.x;
+        fromY += countsY / gain * mm.y;
+        dispatcher.moveMouse(countsX, countsY);
+    }
+
     private void stopPulling() {
         if (pulled) dispatcher.stick(item.drag.equals(OverlayItem.PAD_LEFT), 0, 0);
         pulled = false;
-    }
-
-    private void press() {
-        if (fingers++ > 0) return;
-        if (vibrate) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        if (item.isMacro() || item.repeat) {
-            if (!item.toggle) {
-                dispatcher.play(this, item.steps, item.repeat);
-            } else if (dispatcher.isPlaying(this)) {
-                dispatcher.stop(this);
-                latched = false;
-            } else {
-                dispatcher.play(this, item.steps, true);
-                latched = true;
-            }
-        } else if (item.toggle && latched) {
-            latched = false;
-            dispatcher.release(item.steps.get(0).codes);
-        } else {
-            latched = item.toggle;
-            dispatcher.press(item.steps.get(0).codes);
-        }
-        invalidate();
-    }
-
-    private void lift() {
-        if (fingers == 0 || --fingers > 0) return;
-        if (item.repeat && !item.toggle) {
-            dispatcher.stop(this);
-        } else if (!item.isMacro() && !item.repeat && !item.toggle) {
-            dispatcher.release(item.steps.get(0).codes);
-        }
-        invalidate();
     }
 
     private int[] keys() {
@@ -239,30 +369,42 @@ final class ItemView extends View {
                 centerX = getWidth() / 2f;
                 centerY = getHeight() / 2f;
                 if (item.free) {
-                    float r = radius();
-                    centerX = Math.max(r, Math.min(getWidth() - r, event.getX()));
-                    centerY = Math.max(r, Math.min(getHeight() - r, event.getY()));
+                    // Exactly under the finger: anything else would move before the finger does
+                    centerX = event.getX();
+                    centerY = event.getY();
                 }
-                if (isAnalog() && event.getEventTime() - lastTap < DOUBLE_TAP_MS) {
-                    clicked = true;
-                    if (vibrate) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    dispatcher.press(left ? PAD_L3 : PAD_R3);
+                downX = fromX = event.getX();
+                downY = fromY = event.getY();
+                downAt = event.getEventTime();
+                wandered = false;
+                if (more.containsKey(OverlayItem.TWICE) && downAt - lastTap < DOUBLE_TAP_MS) {
+                    twice = true;
+                    more.get(OverlayItem.TWICE).down();
+                } else if (more.containsKey(OverlayItem.HOLD)) {
+                    dispatcher.later(longer, HOLD_MS);
                 }
-                lastTap = event.getEventTime();
             case MotionEvent.ACTION_MOVE:
+                if (!wandered && Math.hypot((event.getX() - downX) / mm.x, (event.getY() - downY) / mm.y) > WANDER) {
+                    wandered = true;
+                    dispatcher.cancel(longer);
+                }
                 float travel = radius() * 0.75f;
                 knobX = (event.getX() - centerX) / travel;
                 knobY = (event.getY() - centerY) / travel;
                 float length = (float) Math.hypot(knobX, knobY);
-                if (item.push != 0) setBeyond(length > (beyond ? BACK : BEYOND));
-                if (length > 1) {
-                    knobX /= length;
-                    knobY /= length;
-                }
-                if (isAnalog()) dispatcher.stick(left, knobX, knobY);
+                if (more.containsKey(OverlayItem.RIM)) setBeyond(length > (beyond ? BACK : BEYOND));
+                float share = Math.min(item.gain / 100f, length > 0 ? 1 / length : 1);
+                knobX *= share;
+                knobY *= share;
+                if (item.target.equals(OverlayItem.MOUSE)) moveMouse((event.getX() - fromX) / mm.x, (event.getY() - fromY) / mm.y);
+                else if (isAnalog()) dispatcher.stick(left, knobX, knobY);
                 else steer(directionsOf(knobX, knobY, 0.35f));
                 break;
             case MotionEvent.ACTION_UP:
+                // Only a finger that stayed where it was has tapped, not one that turned the camera
+                boolean tapped = !wandered && pressed == null && event.getEventTime() - downAt < TAP_MS;
+                lastTap = tapped && !twice ? downAt : 0;
+                if (tapped && !twice && more.containsKey(OverlayItem.TAP)) more.get(OverlayItem.TAP).tap();
             case MotionEvent.ACTION_CANCEL:
                 letGo();
                 break;
@@ -273,9 +415,8 @@ final class ItemView extends View {
     private void setBeyond(boolean on) {
         if (beyond == on) return;
         beyond = on;
-        if (on && vibrate) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        if (on) dispatcher.press(item.push);
-        else dispatcher.release(item.push);
+        if (on) more.get(OverlayItem.RIM).down();
+        else more.get(OverlayItem.RIM).up();
     }
 
     private void touchDpad(MotionEvent event) {
@@ -320,13 +461,13 @@ final class ItemView extends View {
     private void letGo() {
         moving = false;
         knobX = knobY = 0;
+        dispatcher.cancel(longer);
         setBeyond(false);
+        endPress();
+        if (twice) more.get(OverlayItem.TWICE).up();
+        twice = false;
         if (item.type.equals(OverlayItem.STICK) && isAnalog()) {
             dispatcher.stick(item.target.equals(OverlayItem.PAD_LEFT), 0, 0);
-            if (clicked) {
-                clicked = false;
-                dispatcher.release(item.target.equals(OverlayItem.PAD_LEFT) ? PAD_L3 : PAD_R3);
-            }
         } else {
             steer(0);
         }
@@ -335,15 +476,15 @@ final class ItemView extends View {
     /** Lets go of everything this item holds, before it goes away. */
     void release() {
         if (item.type.equals(OverlayItem.BUTTON)) {
-            dispatcher.stop(this);
-            if (!item.isMacro() && !item.repeat && isLit()) dispatcher.release(item.steps.get(0).codes);
+            stopWaiting();
             stopPulling();
-            fingers = 0;
-            latched = false;
             slidOnto = null;
+            main.release();
         } else {
             letGo();
         }
+        endPress();
+        for (Press press : more.values()) press.release();
         invalidate();
     }
 }

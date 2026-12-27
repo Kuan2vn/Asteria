@@ -63,7 +63,7 @@ public class OverlayTest {
     }
 
     @Test public void templatesFitEveryScreenWithoutOverlaps() {
-        for (int template = 0; template <= OverlayLayout.PSP; template++) {
+        for (int template = 0; template <= OverlayLayout.FEW; template++) {
             for (float[] screen : SCREENS) {
                 OverlayLayout layout = OverlayLayout.create(template, "x", screen[0], screen[1]);
                 for (int turn = 0; turn < 2; turn++) {
@@ -99,7 +99,8 @@ public class OverlayTest {
 
     /** A game can ask for any of them. */
     @Test public void presetsHaveEveryButton() {
-        for (int template = OverlayLayout.SHOOTER; template <= OverlayLayout.FIGHTING; template++) {
+        for (int template = OverlayLayout.SHOOTER; template <= OverlayLayout.FEW; template++) {
+            if (template == OverlayLayout.PSP) continue;
             Set<Integer> codes = new HashSet<>();
             for (OverlayItem item : OverlayLayout.create(template, "x", 156, 72).items) {
                 assertTrue(item.isGamepad());
@@ -107,6 +108,61 @@ public class OverlayTest {
             }
             for (int code = PAD_A; code <= PAD_RT; code++) assertTrue(template + " without " + InputCodes.label(context, code), codes.contains(code));
             assertTrue(codes.contains(PAD_START) && codes.contains(PAD_BACK));
+        }
+    }
+
+    /** The names a host may give the games, and the button that has to run in each of them. */
+    @Test public void everyGameHasItsPreset() {
+        Object[][] games = {{"Baldur's Gate 3", OverlayLayout.TACTICS, 0}, {"Red Dead Redemption 2", OverlayLayout.OPEN_WORLD, PAD_A},
+                {"Grand Theft Auto V Enhanced", OverlayLayout.OPEN_WORLD, PAD_A}, {"GTA 5", OverlayLayout.OPEN_WORLD, PAD_A},
+                {"Devil May Cry 5", OverlayLayout.STYLISH, 0}, {"Batman\u2122: Arkham Knight", OverlayLayout.SWORD, PAD_A},
+                {"ELDEN RING", OverlayLayout.ACTION, PAD_B}, {"Mortal Kombat 11", OverlayLayout.KOMBAT, 0},
+                {"Sekiro\u2122: Shadows Die Twice", OverlayLayout.ACTION, PAD_B}, {"The Witcher 3: Wild Hunt", OverlayLayout.SWORD, PAD_A},
+                {"Call of Duty\u00ae: WWII", OverlayLayout.SHOOTER, PAD_L3}, {"Forza Horizon 5", OverlayLayout.RACING, 0},
+                {"God of War Ragnar\u00f6k", OverlayLayout.AXE, PAD_L3}, {"The Last of Us\u2122 Part I", OverlayLayout.STEALTH, PAD_LB},
+                {"UNCHARTED\u2122: Legacy of Thieves Collection", OverlayLayout.THIRD_PERSON, PAD_L3}, {"Hogwarts Legacy", OverlayLayout.MAGIC, PAD_L3},
+                {"HITMAN World of Assassination", OverlayLayout.STEALTH, PAD_LB}, {"Marvel\u2019s Spider-Man 2", OverlayLayout.SKILLS, PAD_L3},
+                {"Phantom Blade Zero", OverlayLayout.GHOST, PAD_RB}, {"Resident Evil Village", OverlayLayout.SHOOTER, PAD_L3},
+                {"Stellar Blade\u2122", OverlayLayout.SKILLS, PAD_L3}, {"Control", OverlayLayout.THIRD_PERSON, PAD_L3},
+                {"Control Ultimate Edition", OverlayLayout.THIRD_PERSON, PAD_L3}, {"CONTROL Resonant", OverlayLayout.BRAWL, PAD_L3},
+                {"Persona 3 Reload", OverlayLayout.TURNS, PAD_RT}, {"Persona 5 Royal", OverlayLayout.TURNS, PAD_RT},
+                {"Yakuza 0", OverlayLayout.BRAWL, PAD_L3}, {"Megabonk", OverlayLayout.FEW, 0}};
+        for (Object[] game : games) {
+            LayoutPresets.Preset preset = LayoutPresets.forApp((String) game[0]);
+            assertNotNull((String) game[0], preset);
+            assertEquals((String) game[0], game[1], preset.template);
+            for (OverlayItem item : OverlayLayout.create(preset.template, "x", 156, 72).items) {
+                if (!item.type.equals(OverlayItem.STICK) || !item.target.equals(OverlayItem.PAD_LEFT)) continue;
+                OverlayItem rim = item.more.get(OverlayItem.RIM);
+                assertEquals((String) game[0], game[2], rim == null ? 0 : rim.singleCode());
+            }
+        }
+        for (String other : new String[]{"Desktop", "Steam Big Picture", "Controller Test", "", null}) assertNull(other, LayoutPresets.forApp(other));
+        Set<Integer> shown = new HashSet<>();
+        for (LayoutPresets.Preset preset : LayoutPresets.ALL) assertTrue(shown.add(preset.template));
+        assertEquals(OverlayLayout.FEW + 1, shown.size());
+    }
+
+    /** On a phone every place without a button below the top row moves or looks. */
+    @Test public void fewButtonsLeaveNoGap() {
+        OverlayLayout layout = OverlayLayout.create(OverlayLayout.FEW, "x", 126, 58);
+        for (int x = 0; x < 126; x++) {
+            for (int y = 15; y < 55; y++) {
+                boolean covered = false;
+                for (OverlayItem item : layout.items) covered |= item.free && layout.place(item, 126, 58).contains(x + 0.4f, y);
+                assertTrue(x + " " + y, covered);
+            }
+        }
+    }
+
+    @Test public void aPresetIsTheSameUntilItIsChanged() throws Exception {
+        for (LayoutPresets.Preset preset : LayoutPresets.ALL) {
+            OverlayLayout fresh = OverlayLayout.create(preset.template, "x", 156, 72);
+            OverlayLayout kept = OverlayLayout.fromJson(new org.json.JSONObject(OverlayLayout.create(preset.template, "y", 156, 72).toJson().toString()));
+            assertTrue("" + preset.template, LayoutGallery.isSame(fresh, kept));
+            if (kept.items.isEmpty()) continue;
+            kept.items.get(0).landscape.dx += 1;
+            assertFalse(LayoutGallery.isSame(fresh, kept));
         }
     }
 
@@ -155,7 +211,7 @@ public class OverlayTest {
     }
 
     @Test public void pushingBeyondTheRimRuns() {
-        ItemView view = view(OverlayItem.control(OverlayItem.STICK, OverlayItem.PAD_LEFT).push(PAD_L3), 200);
+        ItemView view = view(OverlayItem.control(OverlayItem.STICK, OverlayItem.PAD_LEFT).on(OverlayItem.RIM, PAD_L3), 200);
         touch(view, 0, 100, 100);
         touch(view, 2, 100, 10);
         assertEquals("pad 0 0 0 0 32766", sent.get(sent.size() - 1));
@@ -166,6 +222,150 @@ public class OverlayTest {
         touch(view, 2, 100, -20);
         touch(view, 1, 100, -20);
         assertEquals("pad 0 0 0 0 0", sent.get(sent.size() - 1));
+    }
+
+    private static final String NONE = "pad 0 0 0 0 0";
+
+    private static String pad(int code) {
+        return "pad " + Integer.toHexString(InputCodes.padFlag(code)) + " 0 0 0 0";
+    }
+
+    private String last() {
+        return sent.get(sent.size() - 1);
+    }
+
+    /** A tap, a long press and a pull of the same button are three things. */
+    @Test public void oneButtonDoesThreeThings() {
+        float mm = new Mm(metrics()).x;
+        ItemView view = view(OverlayItem.button(PAD_X).on(OverlayItem.HOLD, PAD_Y).drag(OverlayItem.PAD_RIGHT), 200);
+        touch(view, 0, 100, 100);
+        assertTrue("waits for what the finger wants", sent.isEmpty());
+        pass(100);
+        touch(view, 1, 100, 100);
+        assertEquals(List.of(pad(PAD_X)), sent);
+        pass(100);
+        assertEquals(NONE, last());
+        sent.clear();
+        touch(view, 0, 100, 100);
+        pass(400);
+        assertEquals(List.of(pad(PAD_Y)), sent);
+        touch(view, 2, 100 + 30 * mm, 100);
+        assertTrue(last(), last().startsWith(pad(PAD_Y)) && last().endsWith("right 32766 0"));
+        touch(view, 1, 100 + 30 * mm, 100);
+        assertEquals(NONE, last());
+        assertFalse("the tap action stays out", sent.toString().contains(pad(PAD_X)));
+        // Taken away by the system while it waits. The last state is sent twice, so that comes first.
+        pass(100);
+        sent.clear();
+        touch(view, 0, 100, 100);
+        touch(view, 3, 100, 100);
+        pass(1000);
+        assertTrue(sent.toString(), sent.isEmpty());
+    }
+
+    /** RT and up is RT+Y, and a quick flick lasts long enough for the game to see it. */
+    @Test public void pullingARoundTriggerCastsSpells() {
+        float mm = new Mm(metrics()).x;
+        ItemView view = view(OverlayItem.button(PAD_RT).faceWays(), 200);
+        touch(view, 0, 100, 100);
+        assertEquals(List.of("pad 0 0 255 0 0"), sent);
+        touch(view, 2, 100, 100 - 5 * mm);
+        String both = "pad " + Integer.toHexString(InputCodes.padFlag(PAD_Y)) + " 0 255 0 0";
+        assertEquals(both, last());
+        touch(view, 1, 100, 100 - 5 * mm);
+        assertEquals("still down", both, last());
+        pass(100);
+        assertEquals(NONE, last());
+        assertEquals("the spell goes up before the trigger", "pad 0 0 255 0 0", sent.get(sent.size() - 2));
+        // From one direction straight to another
+        sent.clear();
+        touch(view, 0, 100, 100);
+        touch(view, 2, 100 - 5 * mm, 100);
+        touch(view, 2, 100 + 5 * mm, 100);
+        assertEquals("pad " + Integer.toHexString(InputCodes.padFlag(PAD_B)) + " 0 255 0 0", last());
+        pass(100);
+        touch(view, 1, 100 + 5 * mm, 100);
+        assertEquals(NONE, last());
+    }
+
+    @Test public void pullingCanLeaveOutTheButtonItself() {
+        float mm = new Mm(metrics()).x;
+        OverlayItem item = OverlayItem.button(PAD_A).faceWays();
+        item.alone = true;
+        ItemView view = view(item, 200);
+        touch(view, 0, 100, 100);
+        touch(view, 2, 100 - 5 * mm, 100);
+        assertEquals(List.of(pad(PAD_X)), sent);
+        pass(100);
+        touch(view, 1, 100 - 5 * mm, 100);
+        assertEquals(List.of(pad(PAD_X), NONE), sent);
+        pass(100);
+        sent.clear();
+        touch(view, 0, 100, 100);
+        pass(400);
+        assertEquals("held without a pull", List.of(pad(PAD_A)), sent);
+        touch(view, 1, 100, 100);
+        assertEquals(NONE, last());
+    }
+
+    /** The free area turns the camera, and a tap or a resting finger press something. */
+    @Test public void theCameraAreaTapsAndHolds() {
+        float mm = new Mm(metrics()).x;
+        OverlayItem item = OverlayItem.control(OverlayItem.STICK, OverlayItem.PAD_RIGHT).on(OverlayItem.TWICE).on(OverlayItem.TAP, PAD_R3).on(OverlayItem.HOLD, PAD_RB);
+        item.free = true;
+        ItemView view = view(item, 1000);
+        touch(view, 0, 500, 500);
+        touch(view, 1, 500, 500);
+        assertEquals(pad(PAD_R3), last());
+        pass(100);
+        assertEquals(NONE, last());
+        // A finger near the edge does not turn it by itself, and the way is short in a large area
+        sent.clear();
+        touch(view, 0, 990, 990);
+        assertTrue(sent.toString(), sent.stream().allMatch(NONE::equals));
+        touch(view, 2, 990 - 9 * mm, 990);
+        assertTrue(last(), last().endsWith("right -32766 0"));
+        touch(view, 3, 990 - 9 * mm, 990);
+        pass(1000);
+        // Turning is no tap and no long press
+        sent.clear();
+        touch(view, 0, 500, 500);
+        touch(view, 2, 500 + 5 * mm, 500);
+        pass(1000);
+        touch(view, 1, 500 + 5 * mm, 500);
+        assertTrue(sent.toString(), sent.stream().allMatch(s -> s.startsWith("pad 0 ")));
+        sent.clear();
+        touch(view, 0, 500, 500);
+        pass(400);
+        assertEquals(pad(PAD_RB), last());
+        touch(view, 2, 500 + 5 * mm, 500);
+        assertTrue(last(), last().startsWith(pad(PAD_RB) + " right"));
+        touch(view, 1, 500 + 5 * mm, 500);
+        assertEquals(NONE, last());
+    }
+
+    /** GTA and Red Dead want A again and again for a sprint. */
+    @Test public void theRimCanRepeat() {
+        ItemView view = view(OverlayItem.control(OverlayItem.STICK, OverlayItem.PAD_LEFT).on(OverlayItem.RIM, OverlayItem.button(PAD_A).repeat()), 200);
+        touch(view, 0, 100, 100);
+        touch(view, 2, 100, -20);
+        pass(1000);
+        String down = "pad " + Integer.toHexString(InputCodes.padFlag(PAD_A)) + " 0 0 0 32766";
+        assertTrue(sent.stream().filter(down::equals).count() > 8);
+        view.release();
+        assertEquals(NONE, last());
+        int count = sent.size();
+        pass(1000);
+        assertEquals(count, sent.size());
+    }
+
+    /** Files of plus10 know "push" and always click a stick with two taps. */
+    @Test public void olderLayoutsKeepTheirRim() throws Exception {
+        OverlayItem item = OverlayItem.fromJson(new org.json.JSONObject(
+                "{\"type\":\"stick\",\"target\":\"left\",\"push\":" + PAD_L3 + ",\"landscape\":[0,1,20,-20,25,25]}"));
+        assertEquals(PAD_L3, item.more.get(OverlayItem.RIM).singleCode());
+        assertEquals(PAD_L3, item.more.get(OverlayItem.TWICE).singleCode());
+        assertTrue(OverlayItem.fromJson(item.on(OverlayItem.RIM).on(OverlayItem.TWICE).toJson()).more.isEmpty());
     }
 
     /** Down, down and right, then right with X held longer. */
@@ -194,7 +394,9 @@ public class OverlayTest {
         macro.opacity = 80;
         macro.repeat = true;
         macro.steps.get(0).hold = 300;
-        macro.shape(ButtonShape.PILL).drag(OverlayItem.MOUSE).push(PAD_L3);
+        macro.shape(ButtonShape.PILL).drag(OverlayItem.MOUSE).on(OverlayItem.HOLD, macro.copy().label("Dán")).on(OverlayItem.WAY[0], PAD_L3);
+        macro.alone = true;
+        macro.gain = 170;
         layout.items.add(macro);
         layout.theme = "neon";
         layout.shape = ButtonShape.HEXAGON;
@@ -204,7 +406,11 @@ public class OverlayTest {
         assertEquals(json, back.toJson().toString());
         OverlayItem same = back.items.get(back.items.size() - 1);
         assertEquals(300, same.steps.get(0).hold);
-        assertEquals("pill mouse " + PAD_L3, same.shape + " " + same.drag + " " + same.push);
+        assertEquals("pill mouse 170 true", same.shape + " " + same.drag + " " + same.gain + " " + same.alone);
+        assertEquals("Dán", same.more.get(OverlayItem.HOLD).label);
+        assertEquals(3, same.more.get(OverlayItem.HOLD).steps.size());
+        assertTrue(same.more.get(OverlayItem.HOLD).repeat);
+        assertEquals(PAD_L3, same.more.get(OverlayItem.WAY[0]).singleCode());
         assertEquals("hexagon arrows", back.shape + " " + back.dpad);
         assertEquals(Integer.valueOf(80), back.items.get(back.items.size() - 1).opacity);
         assertNull(back.items.get(0).opacity);

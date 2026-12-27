@@ -17,13 +17,19 @@ final class LayoutPreview extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Mm mm;
     private final float width, height;
+    private final OverlayLayout layout;
     private final List<ItemView> views = new ArrayList<>();
 
     LayoutPreview(OverlayManager manager, OverlayLayout layout) {
         super(manager.ui.context);
+        this.layout = layout;
         mm = manager.mm;
         width = Math.max(manager.areaWidthMm(), manager.areaHeightMm());
         height = Math.min(manager.areaWidthMm(), manager.areaHeightMm());
+    }
+
+    /** Only for the pictures that are scrolled to. */
+    private void build() {
         OverlayTheme theme = OverlayTheme.find(layout.theme);
         for (OverlayItem item : layout.items) {
             RectF r = layout.place(item, width, height);
@@ -43,6 +49,7 @@ final class LayoutPreview extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (views.isEmpty()) build();
         float w = getWidth(), h = getHeight(), corner = h * 0.08f;
         paint.setShader(new LinearGradient(0, 0, w, h, 0xFF3D6FA8, 0xFFB46A8C, Shader.TileMode.CLAMP));
         canvas.drawRoundRect(0, 0, w, h, corner, corner, paint);

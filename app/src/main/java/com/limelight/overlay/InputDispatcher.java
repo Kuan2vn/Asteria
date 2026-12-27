@@ -154,6 +154,15 @@ final class InputDispatcher {
         player.run();
     }
 
+    /** Views may be gone or not there yet, so what they wait for is kept here. */
+    void later(Runnable action, long ms) {
+        handler.postDelayed(action, ms);
+    }
+
+    void cancel(Runnable action) {
+        handler.removeCallbacks(action);
+    }
+
     boolean isPlaying(Object owner) {
         return running.containsKey(owner);
     }

@@ -10,7 +10,10 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** One button, stick or d-pad of a layout. */
 final class OverlayItem {
@@ -19,6 +22,11 @@ final class OverlayItem {
     static final String PAD_LEFT = "left", PAD_RIGHT = "right", PAD_DPAD = "dpad", WASD = "wasd", ARROWS = "arrows";
     /** What a finger does that pulls on a held button; PAD_LEFT and PAD_RIGHT are the sticks. */
     static final String MOUSE = "mouse";
+    /** Pulling a held button presses the action of that direction. */
+    static final String WAYS = "ways";
+    /** What else a finger can do with an item. The names are stored in layouts. A button knows HOLD and the four directions, a stick the first four. */
+    static final String TAP = "tap", TWICE = "twice", HOLD = "hold", RIM = "rim";
+    static final String[] WAY = {"up", "down", "left", "right"};
 
     /** Keys pressed together, or a pause when wait is above zero. */
     static final class Step {
@@ -105,10 +113,14 @@ final class OverlayItem {
     boolean free;
     /** One of the shapes of {@link ButtonShape}, empty to follow the layout. */
     String shape = "";
-    /** Held and pulled, a button also moves a stick or the mouse, so one thumb can shoot and aim. Empty for no. */
+    /** Held and pulled, a button also moves a stick or the mouse, or presses one of four others. Empty for no. */
     String drag = "";
-    /** Pressed while the finger pushes a stick beyond its rim, like L3 to run. 0 for nothing. */
-    int push;
+    /** The four directions are pressed without the button itself, not together with it. */
+    boolean alone;
+    /** How quickly pulling moves a stick or the mouse, in percent. */
+    int gain = 100;
+    /** Actions of the other gestures. Only their steps, label, toggle and repeat count. */
+    final Map<String, OverlayItem> more = new LinkedHashMap<>();
     Placement landscape, portrait;
 
     static OverlayItem button(Integer... codes) {
@@ -121,7 +133,14 @@ final class OverlayItem {
         OverlayItem item = new OverlayItem();
         item.type = type;
         item.target = target;
+        item.clickOnTwice();
         return item;
+    }
+
+    /** A stick clicks with two quick taps unless something else is chosen. */
+    private void clickOnTwice() {
+        if (type.equals(STICK) && target.equals(PAD_LEFT)) on(TWICE, InputCodes.PAD_L3);
+        if (type.equals(STICK) && target.equals(PAD_RIGHT)) on(TWICE, InputCodes.PAD_R3);
     }
 
     OverlayItem shape(String shape) {
@@ -134,8 +153,26 @@ final class OverlayItem {
         return this;
     }
 
-    OverlayItem push(int code) {
-        push = code;
+    OverlayItem on(String gesture, Integer... codes) {
+        return on(gesture, codes.length == 0 ? null : button(codes));
+    }
+
+    /** Null for nothing. */
+    OverlayItem on(String gesture, OverlayItem action) {
+        if (action == null) more.remove(gesture);
+        else more.put(gesture, action);
+        return this;
+    }
+
+    /** The same place as on a gamepad: Y up, A down, X left, B right. */
+    OverlayItem faceWays() {
+        int[] codes = {InputCodes.PAD_Y, InputCodes.PAD_A, InputCodes.PAD_X, InputCodes.PAD_B};
+        for (int i = 0; i < 4; i++) on(WAY[i], codes[i]);
+        return drag(WAYS);
+    }
+
+    OverlayItem repeat() {
+        repeat = true;
         return this;
     }
 
@@ -175,7 +212,7 @@ final class OverlayItem {
         if (!label.isEmpty()) return label;
         switch (type) {
             case STICK:
-                return context.getString(target.equals(PAD_LEFT) ? R.string.ov_left_stick :
+                return context.getString(target.equals(MOUSE) ? R.string.ov_tab_mouse_only : target.equals(PAD_LEFT) ? R.string.ov_left_stick :
                         target.equals(PAD_RIGHT) ? R.string.ov_right_stick :
                         target.equals(WASD) ? R.string.ov_stick_wasd : R.string.ov_stick_arrows);
             case DPAD:
@@ -194,9 +231,8 @@ final class OverlayItem {
         }
     }
 
-    JSONObject toJson() throws JSONException {
-        JSONObject o = new JSONObject().put("type", type);
-        if (!target.isEmpty()) o.put("target", target);
+    /** What an action needs: keys, name, and whether it stays down or repeats. */
+    private void putKeys(JSONObject o) throws JSONException {
         if (!steps.isEmpty()) {
             JSONArray list = new JSONArray();
             for (Step step : steps) {
@@ -207,13 +243,50 @@ final class OverlayItem {
             o.put("steps", list);
         }
         if (!label.isEmpty()) o.put("label", label);
-        if (opacity != null) o.put("opacity", opacity.intValue());
         if (toggle) o.put("toggle", true);
         if (repeat) o.put("repeat", true);
+    }
+
+    private void readKeys(JSONObject o) throws JSONException {
+        JSONArray list = o.optJSONArray("steps");
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject s = list.getJSONObject(i);
+            Step step = new Step();
+            step.wait = Math.max(0, Math.min(10000, s.optInt("wait")));
+            step.hold = Math.max(20, Math.min(10000, s.optInt("hold", InputDispatcher.TAP_MS)));
+            JSONArray keys = s.optJSONArray("keys");
+            for (int k = 0; keys != null && k < keys.length(); k++) {
+                step.codes.add(keys.getInt(k));
+            }
+            if (step.wait > 0 || !step.codes.isEmpty()) steps.add(step);
+        }
+        if (type.equals(BUTTON) && steps.isEmpty()) {
+            throw new JSONException("Button without keys");
+        }
+        label = o.optString("label");
+        toggle = o.optBoolean("toggle");
+        repeat = o.optBoolean("repeat");
+    }
+
+    JSONObject toJson() throws JSONException {
+        JSONObject o = new JSONObject().put("type", type);
+        if (!target.isEmpty()) o.put("target", target);
+        putKeys(o);
+        if (opacity != null) o.put("opacity", opacity.intValue());
         if (free) o.put("free", true);
         if (!shape.isEmpty()) o.put("shape", shape);
         if (!drag.isEmpty()) o.put("drag", drag);
-        if (push != 0) o.put("push", push);
+        if (alone) o.put("alone", true);
+        if (gain != 100) o.put("gain", gain);
+        if (!more.isEmpty() || type.equals(STICK)) {
+            JSONObject actions = new JSONObject();
+            for (Map.Entry<String, OverlayItem> action : more.entrySet()) {
+                JSONObject keys = new JSONObject();
+                action.getValue().putKeys(keys);
+                actions.put(action.getKey(), keys);
+            }
+            o.put("more", actions);
+        }
         if (landscape != null) o.put("landscape", landscape.toJson());
         if (portrait != null) o.put("portrait", portrait.toJson());
         return o;
@@ -226,29 +299,26 @@ final class OverlayItem {
             throw new JSONException("Unknown type " + item.type);
         }
         item.target = o.optString("target");
-        JSONArray list = o.optJSONArray("steps");
-        for (int i = 0; list != null && i < list.length(); i++) {
-            JSONObject s = list.getJSONObject(i);
-            Step step = new Step();
-            step.wait = Math.max(0, Math.min(10000, s.optInt("wait")));
-            step.hold = Math.max(20, Math.min(10000, s.optInt("hold", InputDispatcher.TAP_MS)));
-            JSONArray keys = s.optJSONArray("keys");
-            for (int k = 0; keys != null && k < keys.length(); k++) {
-                step.codes.add(keys.getInt(k));
-            }
-            if (step.wait > 0 || !step.codes.isEmpty()) item.steps.add(step);
-        }
-        if (item.type.equals(BUTTON) && item.steps.isEmpty()) {
-            throw new JSONException("Button without keys");
-        }
-        item.label = o.optString("label");
+        item.readKeys(o);
         item.opacity = o.has("opacity") ? Math.max(0, Math.min(100, o.getInt("opacity"))) : null;
-        item.toggle = o.optBoolean("toggle");
-        item.repeat = o.optBoolean("repeat");
         item.free = o.optBoolean("free");
         item.shape = o.optString("shape");
         item.drag = o.optString("drag");
-        item.push = o.optInt("push");
+        item.alone = o.optBoolean("alone");
+        item.gain = Math.max(20, Math.min(400, o.optInt("gain", 100)));
+        JSONObject actions = o.optJSONObject("more");
+        if (actions == null) {
+            // Written before 20.2.6-plus11
+            item.clickOnTwice();
+            if (o.optInt("push") != 0) item.on(RIM, o.optInt("push"));
+        } else {
+            for (Iterator<String> i = actions.keys(); i.hasNext(); ) {
+                String gesture = i.next();
+                OverlayItem action = new OverlayItem();
+                action.readKeys(actions.getJSONObject(gesture));
+                item.on(gesture, action);
+            }
+        }
         item.landscape = Placement.fromJson(o.optJSONArray("landscape"));
         item.portrait = Placement.fromJson(o.optJSONArray("portrait"));
         if (item.landscape == null && item.portrait == null) {
