@@ -53,7 +53,7 @@ final class SettingsPlan {
         RELATED.put("screen.window", new String[]{"list_video_scale_mode", "checkbox_use_virtual_display"});
         RELATED.put("screen.full", new String[]{"list_video_scale_mode", "list_resolution"});
         RELATED.put("screen.zoom", new String[]{"list_video_scale_mode", "mouse_mode_list"});
-        RELATED.put("screen.virtual", new String[]{"list_resolution", "checkbox_follow_window"});
+        RELATED.put("screen.virtual", new String[]{"list_resolution"});
         RELATED.put("menu.quick", new String[]{"list_tap_three", "look_stream", "checkbox_show_overlay_zoom_toggle_button", "checkbox_enable_perf_overlay"});
         RELATED.put("menu.notice", new String[]{"checkbox_enable_perf_overlay", "checkbox_smart_clipboard_sync"});
         RELATED.put("touch.mode", new String[]{"edit_screen_controls", "checkbox_show_overlay_zoom_toggle_button", "checkbox_vibrate_keyboard"});

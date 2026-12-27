@@ -23,7 +23,9 @@ public final class InputCodes {
             APP_NEXT_LAYOUT = 0x129;
     public static final int PAD_A = 0x201, PAD_B = 0x202, PAD_X = 0x203, PAD_Y = 0x204, PAD_LB = 0x205, PAD_RB = 0x206,
             PAD_LT = 0x207, PAD_RT = 0x208, PAD_L3 = 0x209, PAD_R3 = 0x20A, PAD_BACK = 0x20B, PAD_START = 0x20C,
-            PAD_GUIDE = 0x20D, PAD_TOUCHPAD = 0x20E, PAD_UP = 0x20F, PAD_DOWN = 0x210, PAD_LEFT = 0x211, PAD_RIGHT = 0x212;
+            PAD_GUIDE = 0x20D, PAD_TOUCHPAD = 0x20E, PAD_UP = 0x20F, PAD_DOWN = 0x210, PAD_LEFT = 0x211, PAD_RIGHT = 0x212,
+            // The left and the right stick pushed all the way: up, down, left, right
+            PAD_LS_UP = 0x213, PAD_RS_UP = 0x217, PAD_RS_RIGHT = 0x21A;
 
     /** What the pages of the key picker offer besides the keys of {@link KeyboardView}. */
     public static final int[] MOUSE = {MOUSE_LEFT, MOUSE_RIGHT, MOUSE_MIDDLE, MOUSE_BACK, MOUSE_FORWARD,
@@ -33,7 +35,8 @@ public final class InputCodes {
     public static final int[] EXTRA = {0x2C, 0x2D, 0x24, 0x23, 0x21, 0x22, 0x5D, 0xC0, 0xA1, 0xA3, 0xA5, 0x13, 0x91, 0x90, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69,
             0x6A, 0x6B, 0x6D, 0x6E, 0x6F, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87};
     public static final int[] GAMEPAD = {PAD_A, PAD_B, PAD_X, PAD_Y, PAD_LB, PAD_RB, PAD_LT, PAD_RT, PAD_L3, PAD_R3,
-            PAD_BACK, PAD_START, PAD_GUIDE, PAD_TOUCHPAD, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT};
+            PAD_BACK, PAD_START, PAD_GUIDE, PAD_TOUCHPAD, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT,
+            PAD_LS_UP, PAD_LS_UP + 1, PAD_LS_UP + 2, PAD_LS_UP + 3, PAD_RS_UP, PAD_RS_UP + 1, PAD_RS_UP + 2, PAD_RS_RIGHT};
     public static final int[] APP = {APP_MENU, APP_KEYBOARD, APP_TOUCHPAD, APP_DOCK, APP_GAMEPAD, APP_SHORTCUTS,
             APP_ANDROID_KEYBOARD, APP_STATS, APP_NEXT_LAYOUT};
 
@@ -43,7 +46,7 @@ public final class InputCodes {
             ControllerPacket.PLAY_FLAG, ControllerPacket.SPECIAL_BUTTON_FLAG, ControllerPacket.TOUCHPAD_FLAG,
             ControllerPacket.UP_FLAG, ControllerPacket.DOWN_FLAG, ControllerPacket.LEFT_FLAG, ControllerPacket.RIGHT_FLAG};
     private static final String[] PAD_NAMES = {"A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3", "Back", "Start",
-            "Guide", "Touchpad", "↑", "↓", "←", "→"};
+            "Guide", "Touchpad", "↑", "↓", "←", "→", "LS↑", "LS↓", "LS←", "LS→", "RS↑", "RS↓", "RS←", "RS→"};
 
     private InputCodes() {
     }
@@ -65,7 +68,7 @@ public final class InputCodes {
     }
 
     static boolean isPad(int code) {
-        return code >= PAD_A && code <= PAD_RIGHT;
+        return code >= PAD_A && code <= PAD_RS_RIGHT;
     }
 
     static boolean isModifier(int code) {
@@ -79,7 +82,7 @@ public final class InputCodes {
     }
 
     static int padFlag(int code) {
-        return PAD_FLAGS[code - PAD_A];
+        return code < PAD_LS_UP ? PAD_FLAGS[code - PAD_A] : 0;
     }
 
     /** The Windows key of an Android key code, or 0. */

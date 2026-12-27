@@ -13,6 +13,12 @@ import android.view.View;
 @SuppressLint("ViewConstructor")
 final class ItemView extends View {
     private static final int DOUBLE_TAP_MS = 280;
+    /** How far a finger pulls a button until the stick is all the way over, and where that starts, in millimetres. */
+    private static final float PULL = 7, STILL = 0.6f;
+    /** Mouse counts for each millimetre of pulling. */
+    private static final float MOUSE_GAIN = 14;
+    /** Where the finger counts as beyond the rim of a stick, and as back again, as a share of its travel. */
+    private static final float BEYOND = 1.5f, BACK = 1.25f;
     private static final int[] PAD_KEYS = {PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT};
     private static final int[] WASD_KEYS = {'W', 'S', 'A', 'D'};
     private static final int[] ARROW_KEYS = {0x26, 0x28, 0x25, 0x27};
@@ -28,11 +34,18 @@ final class ItemView extends View {
     private final Mm mm;
     private OverlayTheme theme;
     private int opacity;
+    private String sharedShape = "", sharedDpad = "";
     boolean vibrate;
+    /** On the right half of the screen. */
+    boolean right;
+    /** Hidden buttons can be seen while they are arranged. */
+    boolean editing;
 
     private int fingers;
     private boolean latched;
     private ItemView slidOnto;
+    private boolean pulled, beyond;
+    private float fromX, fromY;
     // Stick and d-pad
     private int directions;
     private boolean moving, clicked;
@@ -48,28 +61,46 @@ final class ItemView extends View {
         setContentDescription(item.title(context));
     }
 
-    void setLook(OverlayTheme theme, int opacity) {
+    void setLook(OverlayTheme theme, OverlayLayout layout) {
         this.theme = theme;
-        this.opacity = opacity;
+        opacity = item.opacity != null ? item.opacity : layout.opacity;
+        sharedShape = layout.shape;
+        sharedDpad = layout.dpad;
         invalidate();
+    }
+
+    private String shape() {
+        if (editing && item.shape.equals(ButtonShape.HIDDEN)) return item.type.equals(OverlayItem.BUTTON) ? ButtonShape.SOFT : "";
+        if (item.type.equals(OverlayItem.STICK)) return item.shape;
+        if (item.type.equals(OverlayItem.DPAD)) return item.shape.isEmpty() ? sharedDpad : item.shape;
+        return ButtonShape.of(item.shape, sharedShape, item.singleCode(), getWidth(), getHeight());
+    }
+
+    /** Whether a finger at this point of the view is for it, and not beside a round button. */
+    boolean covers(float x, float y) {
+        return x >= 0 && y >= 0 && x < getWidth() && y < getHeight() &&
+                (!item.type.equals(OverlayItem.BUTTON) || ButtonShape.covers(shape(), getWidth(), getHeight(), x, y));
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (theme == null) return;
+        // New views are drawn once before they have a size
+        if (theme == null || getWidth() == 0 || getHeight() == 0) return;
         switch (item.type) {
             case OverlayItem.STICK:
                 float cx = moving ? centerX : getWidth() / 2f, cy = moving ? centerY : getHeight() / 2f;
+                if (!moving && shape().equals(ButtonShape.HIDDEN)) break;
                 float size = 2 * radius();
-                theme.drawStick(canvas, mm, size, size, cx, cy, knobX, knobY, moving, clicked, opacity);
+                theme.drawStick(canvas, mm, size, size, cx, cy, knobX, knobY, moving, clicked || beyond, opacity);
                 break;
             case OverlayItem.DPAD:
-                theme.drawDpad(canvas, mm, getWidth(), getHeight(), directions, opacity);
+                theme.drawDpad(canvas, mm, getWidth(), getHeight(), directions, opacity, shape());
                 break;
             default:
                 int code = item.singleCode();
                 theme.drawButton(canvas, getContext(), mm, getWidth(), getHeight(), code,
-                        code == 0 || !item.label.isEmpty() ? item.title(getContext()) : "", isLit(), opacity);
+                        code == 0 || !item.label.isEmpty() ? item.title(getContext()) : "", isLit(), opacity,
+                        shape(), right, !item.drag.isEmpty());
         }
     }
 
@@ -85,6 +116,7 @@ final class ItemView extends View {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !covers(event.getX(), event.getY())) return false;
         switch (item.type) {
             case OverlayItem.STICK:
                 touchStick(event);
@@ -101,9 +133,15 @@ final class ItemView extends View {
     private void touchButton(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                fromX = event.getX();
+                fromY = event.getY();
                 press();
                 break;
             case MotionEvent.ACTION_MOVE:
+                if (!item.drag.isEmpty()) {
+                    pull(event.getX(), event.getY());
+                    break;
+                }
                 if (!isPad(item.singleCode()) || item.toggle || item.repeat) break;
                 ItemView over = neighbours.padButtonAt(event.getRawX(), event.getRawY());
                 ItemView current = slidOnto != null ? slidOnto : this;
@@ -117,8 +155,39 @@ final class ItemView extends View {
             case MotionEvent.ACTION_CANCEL:
                 (slidOnto != null ? slidOnto : this).lift();
                 slidOnto = null;
+                stopPulling();
                 break;
         }
+    }
+
+    /** One finger holds the button and aims, turns or runs. */
+    private void pull(float x, float y) {
+        float dx = (x - fromX) / mm.x, dy = (y - fromY) / mm.y;
+        if (item.drag.equals(OverlayItem.MOUSE)) {
+            int countsX = Math.round(dx * MOUSE_GAIN), countsY = Math.round(dy * MOUSE_GAIN);
+            if (countsX == 0 && countsY == 0) return;
+            // What is too little to send now counts the next time
+            fromX += countsX / MOUSE_GAIN * mm.x;
+            fromY += countsY / MOUSE_GAIN * mm.y;
+            dispatcher.moveMouse(countsX, countsY);
+            return;
+        }
+        float far = (float) Math.hypot(dx, dy);
+        if (!pulled && far < STILL) return;
+        pulled = true;
+        float strength = Math.max(0, Math.min(1, (far - STILL) / PULL)), share = far == 0 ? 0 : strength / far;
+        dispatcher.stick(item.drag.equals(OverlayItem.PAD_LEFT), dx * share, dy * share);
+        if (far > PULL + STILL) {
+            // The middle follows, so turning back works at once
+            float rest = 1 - (PULL + STILL) / far;
+            fromX += dx * rest * mm.x;
+            fromY += dy * rest * mm.y;
+        }
+    }
+
+    private void stopPulling() {
+        if (pulled) dispatcher.stick(item.drag.equals(OverlayItem.PAD_LEFT), 0, 0);
+        pulled = false;
     }
 
     private void press() {
@@ -185,6 +254,7 @@ final class ItemView extends View {
                 knobX = (event.getX() - centerX) / travel;
                 knobY = (event.getY() - centerY) / travel;
                 float length = (float) Math.hypot(knobX, knobY);
+                if (item.push != 0) setBeyond(length > (beyond ? BACK : BEYOND));
                 if (length > 1) {
                     knobX /= length;
                     knobY /= length;
@@ -198,6 +268,14 @@ final class ItemView extends View {
                 break;
         }
         invalidate();
+    }
+
+    private void setBeyond(boolean on) {
+        if (beyond == on) return;
+        beyond = on;
+        if (on && vibrate) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if (on) dispatcher.press(item.push);
+        else dispatcher.release(item.push);
     }
 
     private void touchDpad(MotionEvent event) {
@@ -242,6 +320,7 @@ final class ItemView extends View {
     private void letGo() {
         moving = false;
         knobX = knobY = 0;
+        setBeyond(false);
         if (item.type.equals(OverlayItem.STICK) && isAnalog()) {
             dispatcher.stick(item.target.equals(OverlayItem.PAD_LEFT), 0, 0);
             if (clicked) {
@@ -258,6 +337,7 @@ final class ItemView extends View {
         if (item.type.equals(OverlayItem.BUTTON)) {
             dispatcher.stop(this);
             if (!item.isMacro() && !item.repeat && isLit()) dispatcher.release(item.steps.get(0).codes);
+            stopPulling();
             fingers = 0;
             latched = false;
             slidOnto = null;

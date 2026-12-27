@@ -26,6 +26,8 @@ final class InputDispatcher {
     private int buttons;
     private byte leftTrigger, rightTrigger;
     private short leftX, leftY, rightX, rightY;
+    /** Directions of the sticks held by buttons, one bit for each code from PAD_LS_UP on. */
+    private int tilted;
     private final Runnable sendPadAgain = this::sendPad;
 
     InputDispatcher(InputSink sink) {
@@ -88,7 +90,10 @@ final class InputDispatcher {
                 stop(code);
             }
         } else if (isPad(code)) {
-            if (code == PAD_LT) {
+            if (code >= PAD_LS_UP) {
+                int bit = 1 << code - PAD_LS_UP;
+                tilted = down ? tilted | bit : tilted & ~bit;
+            } else if (code == PAD_LT) {
                 leftTrigger = (byte) (down ? 0xFF : 0);
             } else if (code == PAD_RT) {
                 rightTrigger = (byte) (down ? 0xFF : 0);
@@ -121,7 +126,18 @@ final class InputDispatcher {
     }
 
     private void sendPad() {
-        sink.gamepad(buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY);
+        sink.gamepad(buttons, leftTrigger, rightTrigger, axis(2, leftX), axis(0, leftY), axis(6, rightX), axis(4, rightY));
+    }
+
+    /** Buttons that push the stick win over the stick itself. Up and right are positive. */
+    private short axis(int firstBit, short stick) {
+        int less = firstBit % 4 == 0 ? firstBit + 1 : firstBit, more = firstBit % 4 == 0 ? firstBit : firstBit + 1;
+        int way = (tilted >> more & 1) - (tilted >> less & 1);
+        return way == 0 ? stick : (short) (way * 0x7FFE);
+    }
+
+    void moveMouse(int dx, int dy) {
+        sink.mouseMove(dx, dy);
     }
 
     /** Some hosts drop a gamepad packet that comes right after another, which would leave a stick stuck. */
@@ -186,7 +202,7 @@ final class InputDispatcher {
             } else {
                 down = step;
                 press(step.codes);
-                handler.postDelayed(this, TAP_MS);
+                handler.postDelayed(this, step.hold);
             }
         }
 

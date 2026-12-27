@@ -22,11 +22,15 @@ application id: installing one replaces the other and keeps your PCs and setting
   between the front and "Other settings". Aspect ratio, resolution, frame rate and bitrate can be changed while
   streaming, the stream reconnects by itself.
 - **Leaving the stream**: go to another app, turn the screen off or tuck the floating window away, and the stream waits
-  for 5 minutes (off, 1, 5, 15 or 30). Coming back shows the picture at once instead of connecting again.
+  for 5 minutes (off, 1, 5, 15 or 30). Coming back shows the picture at once instead of connecting again. "Pause" in the
+  quick menu does the same on purpose, "Quit Session" also closes the app on the PC.
 - **Settings**: what is changed often comes first, the rest is under "Advanced", and related settings link to each
   other. Hold a setting to pin it to the first page. Search works without accents.
-- **On-screen controls**: own layouts with a gamepad, shortcut buttons and macros, a floating keyboard, and a floating
-  touchpad with the gestures of a Windows precision touchpad.
+- **On-screen gamepad**: ready layouts for shooters, action games, racing, fighting games, four fingers and PSP style.
+  Hold RT and drag to shoot and aim with one thumb, push the stick beyond its rim to run. Every button can be moved,
+  resized, made see-through, given another shape or turned into a combination, turbo or macro. Twelve themes.
+- **Keyboard and touchpad**: a floating keyboard, shortcut buttons, and a floating touchpad with the gestures of a
+  Windows precision touchpad.
 - **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.
 
 Interface texts of the new parts are in English and Vietnamese.
@@ -51,7 +55,8 @@ cd Asteria
 
 Streaming itself is the work of the [Moonlight](https://github.com/moonlight-stream) team and of
 [ClassicOldSong](https://github.com/ClassicOldSong), who made Artemis and Apollo. This is an independent build, please
-don't report its problems to them. Changes in this fork by [Kuan2vn](https://github.com/Kuan2vn).
+don't report its problems to them. The ready gamepad layouts follow ideas that players share for
+[Better xCloud](https://github.com/redphx/better-xcloud). Changes in this fork by [Kuan2vn](https://github.com/Kuan2vn).
 
 [GNU General Public License v3.0](LICENSE.txt), like the projects it comes from.
 
@@ -65,4 +70,7 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
 
 - Bấm Back hoặc chạm 3 ngón để mở menu nhanh, giữ một ô để chỉnh hoặc chuyển chỗ.
 - Giữ một mục trong Cài đặt để ghim ra trang đầu hoặc cất vào Nâng cao.
-- Thoát ra hoặc ẩn cửa sổ nổi thì luồng stream vẫn chờ 5 phút (chỉnh được), quay lại là có hình ngay.
+- Thoát ra hoặc ẩn cửa sổ nổi thì luồng stream vẫn chờ 5 phút (chỉnh được), quay lại là có hình ngay. Nút
+  "Tạm dừng" trong menu nhanh cũng vậy, còn "Thoát phiên" thì đóng cả ứng dụng trên PC.
+- Tay cầm ảo có bố cục sẵn cho bắn súng, hành động, đua xe, đối kháng, bốn ngón và kiểu PSP. Khi tay cầm đang hiện, menu
+  nhanh có hàng Sửa nút, Bố cục, Kiểu dáng.

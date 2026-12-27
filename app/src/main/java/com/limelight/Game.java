@@ -1285,7 +1285,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Set requested orientation for possible new screen size
         setPreferredOrientationForActivity();
         updateVideoScaling();
-        scheduleFollowWindow();
 
         // Hide on-screen overlays in PiP mode
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1833,24 +1832,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return currentOrientation == Configuration.ORIENTATION_PORTRAIT ? new int[]{size[1], size[0]} : size;
     }
 
-    private final Runnable followWindow = () -> {
-        if (!connected || reframing || isInPip() || isOnExternalDisplay()) {
-            return;
-        }
-        int[] size = isWindowed() || fittedAboveInset ? sizeForWindow() : new int[]{baseWidth, baseHeight};
-        double now = (double) displayWidth / displayHeight, want = (double) size[0] / size[1];
-        if ((isWindowed() || sizeOverridden) && Math.abs(want / now - 1) > 0.03) {
-            changeStreamSize(size[0], size[1]);
-        }
-    };
-
-    private void scheduleFollowWindow() {
-        if (prefConfig.followWindow && timerHandler != null) {
-            timerHandler.removeCallbacks(followWindow);
-            timerHandler.postDelayed(followWindow, 1500);
-        }
-    }
-
     /**
      * Reconnects with another resolution. The host resizes its virtual display when the session is
      * resumed, and recreating the activity keeps a floating window where it is.
@@ -1961,7 +1942,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         setPreferredOrientationForActivity();
         updateVideoScaling();
-        scheduleFollowWindow();
     }
 
     @Override
@@ -2035,7 +2015,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         if (mayStayHidden() && !isInPip()) {
             // Android only lets it start while the app is still on the screen, or has just left it
-            StreamKeeper.start(this, pcName, prefConfig.keepStreamMinutes);
+            StreamKeeper.start(this, pcName, minutesToKeep());
         }
     }
 
@@ -2045,19 +2025,51 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         StreamKeeper.stop(this);
     }
 
+    /** The user asked to wait, which counts more than a setting that ends the stream at once. */
+    private boolean paused;
+
+    private int minutesToKeep() {
+        return paused ? Math.max(5, prefConfig.keepStreamMinutes) : prefConfig.keepStreamMinutes;
+    }
+
+    /** Whether {@link #pause()} can keep the stream alive. */
+    boolean canPause() {
+        return connected && prefConfig.renderMode == 0 && !isOnExternalDisplay();
+    }
+
+    /** Leaves for the home screen and keeps the stream, so coming back takes no time. */
+    void pause() {
+        if (prefConfig.smartClipboardSync) {
+            getClipboard(-1);
+        }
+        setPaused(true);
+        Toast.makeText(this, getString(R.string.stream_paused, minutesToKeep()), Toast.LENGTH_LONG).show();
+        if (!moveTaskToBack(true)) {
+            finish();
+        }
+    }
+
+    private void setPaused(boolean on) {
+        if (paused == on) return;
+        paused = on;
+        // Not into the small window
+        suppressPipRefCount += on ? 1 : -1;
+        updatePipAutoEnter();
+    }
+
     /** True if the stream should go on after the window has gone. The 3D modes can only draw on their first surface. */
     private boolean mayStayHidden() {
-        return prefConfig.keepStreamMinutes > 0 && prefConfig.renderMode == 0 && (attemptedConnection || connected) && !displayedFailureDialog &&
+        return minutesToKeep() > 0 && prefConfig.renderMode == 0 && (attemptedConnection || connected) && !displayedFailureDialog &&
                 !isFinishing() && !isChangingConfigurations() && !isOnExternalDisplay();
     }
 
     private final Runnable hiddenTooLong = this::endHidden;
 
     private void hide() {
-        LimeLog.info("Hidden, the stream goes on for " + prefConfig.keepStreamMinutes + " minutes");
+        LimeLog.info("Hidden, the stream goes on for " + minutesToKeep() + " minutes");
         hidden = true;
-        StreamKeeper.start(this, pcName, prefConfig.keepStreamMinutes);
-        timerHandler.postDelayed(hiddenTooLong, prefConfig.keepStreamMinutes * 60_000L);
+        StreamKeeper.start(this, pcName, minutesToKeep());
+        timerHandler.postDelayed(hiddenTooLong, minutesToKeep() * 60_000L);
         setInputGrabState(false);
         controllerHandler.setPaused(true);
         if (audioRenderer != null) {
@@ -2077,6 +2089,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     @Override
     protected void onStart() {
         super.onStart();
+        setPaused(false);
         if (!hidden) {
             return;
         }

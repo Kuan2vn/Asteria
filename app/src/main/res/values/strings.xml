@@ -746,8 +746,6 @@
     <string name="device_preset_applied">Tuned for %1$s</string>
     <string name="resolution_prefix_panel_ratio">Same shape as the screen</string>
     <string name="custom_resolution_snapped">Adjusted to %1$s to match the shape of the screen</string>
-    <string name="title_follow_window">Follow the window shape</string>
-    <string name="summary_follow_window">When a floating window is resized, reconnect so that the virtual display gets the same shape. The picture stops for a few seconds each time.</string>
     <string name="game_menu_aspect">Aspect Ratio</string>
     <string name="aspect_match_window">Match screen / window</string>
     <string name="aspect_custom">Custom…</string>
@@ -836,4 +834,6 @@
     <string name="set_on">shown</string>
     <string name="set_off">hidden</string>
     <string name="set_search_section">%1$s  ›  %2$s</string>
+    <string name="game_menu_pause">Pause</string>
+    <string name="stream_paused">The stream waits for %1$d minutes. Open the app again to go on.</string>
 </resources>

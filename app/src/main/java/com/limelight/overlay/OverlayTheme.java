@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -16,13 +17,17 @@ import android.graphics.drawable.Drawable;
 import androidx.core.content.ContextCompat;
 
 import com.limelight.R;
+import com.limelight.look.Look;
+import com.limelight.look.Palette;
 
 /** Looks of the on-screen controls. Everything is drawn, so it stays sharp at any size. */
 final class OverlayTheme {
     static final String DEFAULT = "glass";
+    /** Takes its colours from the look of the app. */
+    private static final String APP = "app";
 
     // How the A, B, X and Y buttons stand out
-    private static final int PLAIN = 0, LETTERS = 1, SYMBOLS = 2, FILLED = 3;
+    private static final int PLAIN = 0, LETTERS = 1, SYMBOLS = 2, FILLED = 3, ARCADE = 4;
 
     final String id;
     final int name;
@@ -70,7 +75,19 @@ final class OverlayTheme {
                     0xFFB8F8FF, 0xFFFFFFFF, 0.6f, PLAIN).glow(),
             new OverlayTheme("artemis", R.string.ov_theme_artemis, 0xFF3A3A3A, 0xFF3A3A3A, 0xFFBDBDBD, 0x99FFFFFF, 0.15f,
                     0xFFFFFFFF, 0xFF202020, 0.4f, PLAIN).pictures(),
+            new OverlayTheme("psp", R.string.ov_theme_psp, 0x4D1A1D24, 0x4D1A1D24, 0xCCFFFFFF, 0xF2FFFFFF, 0.2f,
+                    0xFFFFFFFF, 0xFF16181D, 0.8f, SYMBOLS),
+            new OverlayTheme("arcade", R.string.ov_theme_arcade, 0xFF4A4F5C, 0xFF20232B, 0xFFFFFFFF, 0xFF0E1014, 0.35f,
+                    0xFFFFFFFF, 0xFF16181D, 0.5f, ARCADE).bevel(),
+            app(),
     };
+
+    private static OverlayTheme app() {
+        Palette p = Look.now;
+        int solid = 0xFF000000;
+        return new OverlayTheme(APP, R.string.ov_theme_app, Look.mix(p.raised | solid, p.accent | solid, 0.12), p.card | solid, p.fill | solid,
+                Look.alpha(p.accent, 0.9), 0.18f, p.text | solid, p.onFill | solid, 0.55f, PLAIN);
+    }
 
     private OverlayTheme glow() {
         glow = true;
@@ -89,7 +106,7 @@ final class OverlayTheme {
 
     static OverlayTheme find(String id) {
         for (OverlayTheme theme : ALL) {
-            if (theme.id.equals(id)) return theme;
+            if (theme.id.equals(id)) return id.equals(APP) ? app() : theme;
         }
         return ALL[0];
     }
@@ -97,7 +114,7 @@ final class OverlayTheme {
     // The drawing below runs on the main thread only, so the tools can be shared
     private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final RectF rect = new RectF();
-    private static final Path path = new Path(), edge = new Path();
+    private static final Path path = new Path(), edge = new Path(), outline = new Path();
 
     /** Fills fade first, outlines later and labels last, so faint buttons stay readable. */
     static int fade(int color, int opacity, float strength) {
@@ -124,43 +141,50 @@ final class OverlayTheme {
 
     private static int faceColor(int style, int code) {
         switch (code) {
-            case PAD_A: return style == SYMBOLS ? 0xFF8DB4F5 : style == FILLED ? 0xFFC8414F : 0xFF6CC24A;
-            case PAD_B: return style == SYMBOLS ? 0xFFFF7A78 : style == FILLED ? 0xFFE0B13C : 0xFFF0524F;
-            case PAD_X: return style == SYMBOLS ? 0xFFF08CC8 : style == FILLED ? 0xFF4A6FC4 : 0xFF4FA3F7;
-            default: return style == SYMBOLS ? 0xFF5FD6A8 : style == FILLED ? 0xFF4FA05E : 0xFFFFC83D;
+            case PAD_A: return style == SYMBOLS ? 0xFF8DB4F5 : style == FILLED ? 0xFFC8414F : style == ARCADE ? 0xFF2FA84F : 0xFF6CC24A;
+            case PAD_B: return style == SYMBOLS ? 0xFFFF7A78 : style == FILLED ? 0xFFE0B13C : style == ARCADE ? 0xFFD93A3A : 0xFFF0524F;
+            case PAD_X: return style == SYMBOLS ? 0xFFF08CC8 : style == FILLED ? 0xFF4A6FC4 : style == ARCADE ? 0xFF2F7BE0 : 0xFF4FA3F7;
+            case PAD_Y: return style == SYMBOLS ? 0xFF5FD6A8 : style == FILLED ? 0xFF4FA05E : style == ARCADE ? 0xFFE5A81C : 0xFFFFC83D;
+            case PAD_LB: return 0xFF1BA3A3;
+            case PAD_RB: return 0xFFE8742A;
+            case PAD_LT: return 0xFFC5508F;
+            default: return 0xFF7A4FD0;
         }
     }
 
-    private static boolean isFace(int code) {
-        return code >= PAD_A && code <= PAD_Y;
-    }
-
-    private static boolean isRound(int code) {
-        return isFace(code) || code == PAD_L3 || code == PAD_R3 || code == PAD_GUIDE;
+    /** Whether the button has a colour of its own in this theme. */
+    private boolean isColored(int code) {
+        return faces != PLAIN && ButtonShape.isFace(code) || faces == ARCADE && code >= PAD_A && code <= PAD_RT;
     }
 
     void drawButton(Canvas canvas, Context context, Mm mm, float width, float height, int code, String label,
                     boolean down, int opacity) {
-        if (pictures && drawPicture(canvas, context, width, height, code, down, opacity)) {
+        drawButton(canvas, context, mm, width, height, code, label, down, opacity, ButtonShape.of("", "", code, width, height), false, false);
+    }
+
+    /** The shape is one of {@link ButtonShape}, and right for a button of the right hand. Small arrows show that it can be pulled. */
+    void drawButton(Canvas canvas, Context context, Mm mm, float width, float height, int code, String label,
+                    boolean down, int opacity, String shape, boolean right, boolean arrows) {
+        boolean round = shape.equals(ButtonShape.ROUND);
+        if (pictures && (round || shape.equals(ButtonShape.SOFT) || shape.equals(ButtonShape.SHOULDER)) &&
+                drawPicture(canvas, context, width, height, code, down, opacity)) {
             return;
         }
+        if (shape.equals(ButtonShape.HIDDEN) && !down) return;
         float line = strokeMm * mm.x, inset = line / 2 + (glow ? 0.9f * mm.x : 0.15f * mm.x);
         rect.set(inset, inset, width - inset, height - inset);
-        boolean round = isRound(code);
-        if (round) {
-            float side = Math.min(rect.width(), rect.height()) / 2, cx = width / 2, cy = height / 2;
-            rect.set(cx - side, cy - side, cx + side, cy + side);
-        }
-        float corner = round ? rect.width() / 2 : corner(rect.width(), rect.height());
-        boolean face = isFace(code) && faces != PLAIN;
-        int faceColor = face ? faceColor(faces, code) : 0;
+        ButtonShape.fit(shape, rect);
+        ButtonShape.outline(outline, shape, rect, corner(rect.width(), rect.height()), right);
+        boolean colored = isColored(code), filled = colored && (faces == FILLED || faces == ARCADE);
+        int own = colored ? faceColor(faces, code) : 0;
 
-        drawShape(canvas, mm, corner, line, down, opacity, faces == FILLED && face ? faceColor : 0);
+        drawShape(canvas, mm, line, down, opacity, filled ? own : 0);
 
-        int color = down ? textPressed : face && faces != FILLED ? faceColor : faces == FILLED && face ? 0xFFFFFFFF : text;
+        int color = down ? textPressed : filled ? 0xFFFFFFFF : colored ? own : text;
         color = fade(color, opacity, 1.7f);
-        if (face && faces == SYMBOLS) {
-            drawSymbol(canvas, code, width / 2, height / 2, rect.width() * 0.21f, color, mm.x * 0.42f);
+        if (arrows) drawArrows(canvas, rect, fade(color, 100, 0.55f));
+        if (colored && faces == SYMBOLS) {
+            drawSymbol(canvas, code, width / 2, height / 2, Math.min(rect.width(), rect.height()) * 0.21f, color, mm.x * 0.42f);
             return;
         }
         int icon = label.isEmpty() ? InputCodes.icon(code) : 0;
@@ -168,8 +192,29 @@ final class OverlayTheme {
             drawIcon(canvas, context, icon, rect, 0.52f, color);
         } else {
             String shown = !label.isEmpty() ? label : faces == SYMBOLS ? sonyName(context, code) : InputCodes.label(context, code);
-            drawLabel(canvas, shown, rect, color, round ? 0.46f : 0.42f);
+            drawLabel(canvas, shown, rect, color, round ? shown.length() > 1 ? 0.38f : 0.46f : 0.42f);
         }
+    }
+
+    /** One small triangle on each side, pointing out. */
+    private static void drawArrows(Canvas canvas, RectF area, int color) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setColor(color);
+        float half = Math.min(area.width(), area.height()) / 2, a = half * 0.11f, away = half * 0.78f;
+        for (int i = 0; i < 4; i++) {
+            float dx = i == 2 ? -1 : i == 3 ? 1 : 0, dy = i == 0 ? -1 : i == 1 ? 1 : 0;
+            drawTriangle(canvas, area.centerX() + dx * away, area.centerY() + dy * away, dx, dy, a);
+        }
+    }
+
+    private static void drawTriangle(Canvas canvas, float x, float y, float dx, float dy, float a) {
+        path.reset();
+        path.moveTo(x + dx * a, y + dy * a);
+        path.lineTo(x - dx * a * 0.6f + dy * a, y - dy * a * 0.6f + dx * a);
+        path.lineTo(x - dx * a * 0.6f - dy * a, y - dy * a * 0.6f - dx * a);
+        path.close();
+        canvas.drawPath(path, paint);
     }
 
     /** A key of the keyboard: the shape of the buttons, with what Shift types in the corner. */
@@ -177,7 +222,9 @@ final class OverlayTheme {
                  boolean down, boolean locked, int opacity) {
         rect.set(area.left + gap, area.top + gap, area.right - gap, area.bottom - gap);
         float corner = Math.min(corner(rect.width(), rect.height()), 1.6f * mm.x) * 0.8f;
-        drawShape(canvas, mm, corner, Math.min(strokeMm, 0.12f) * mm.x, down, opacity, 0);
+        outline.reset();
+        outline.addRoundRect(rect, corner, corner, Path.Direction.CW);
+        drawShape(canvas, mm, Math.min(strokeMm, 0.12f) * mm.x, down, opacity, 0);
         int color = textColor(opacity, down);
         int icon = code == VK_LWIN ? InputCodes.icon(code) : 0;
         if (icon != 0) {
@@ -206,38 +253,38 @@ final class OverlayTheme {
         return fade(back, opacity, 0.85f);
     }
 
-    /** Draws the shared rect. */
-    private void drawShape(Canvas canvas, Mm mm, float corner, float line, boolean down, int opacity, int fill) {
+    /** Draws the shared outline, which fills the shared rect. */
+    private void drawShape(Canvas canvas, Mm mm, float line, boolean down, int opacity, int fill) {
         paint.reset();
         paint.setAntiAlias(true);
         paint.setStyle(Paint.Style.FILL);
         if (bevel && !down) {
             // Only the edge below the button, so the shade does not darken a see-through body
-            paint.setColor(fade(0xFF2E2B3A, opacity, 1.2f));
-            path.reset();
-            path.addRoundRect(rect, corner, corner, Path.Direction.CW);
-            rect.offset(0, 0.35f * mm.y);
-            edge.reset();
-            edge.addRoundRect(rect, corner, corner, Path.Direction.CW);
-            rect.offset(0, -0.35f * mm.y);
-            edge.op(path, Path.Op.DIFFERENCE);
+            paint.setColor(fade(faces == ARCADE ? 0xFF0A0B0E : 0xFF2E2B3A, opacity, 1.2f));
+            outline.offset(0, 0.35f * mm.y, edge);
+            edge.op(outline, Path.Op.DIFFERENCE);
             canvas.drawPath(edge, paint);
         }
+        int from = fill != 0 ? lighten(fill) : top, to = fill != 0 ? fill : bottom;
+        boolean shiny = !down && from != to;
         if (down) {
             paint.setColor(fade(pressed, opacity, 1.4f));
+        } else if ((to >>> 24) == 0) {
+            // Outlines keep a hint of shade, or white lines vanish on a white picture
+            paint.setColor(fade(0x40000000, opacity, 1.2f));
+        } else if (from == to) {
+            paint.setColor(fade(to, opacity, body));
         } else {
-            int from = fill != 0 ? lighten(fill) : top, to = fill != 0 ? fill : bottom;
-            if ((to >>> 24) == 0) {
-                // Outlines keep a hint of shade, or white lines vanish on a white picture
-                paint.setColor(fade(0x40000000, opacity, 1.2f));
-            } else if (from == to) {
-                paint.setColor(fade(to, opacity, body));
-            } else {
-                paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, fade(from, opacity, body), fade(to, opacity, body),
-                        Shader.TileMode.CLAMP));
-            }
+            paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, fade(from, opacity, body), fade(to, opacity, body),
+                    Shader.TileMode.CLAMP));
         }
-        canvas.drawRoundRect(rect, corner, corner, paint);
+        canvas.drawPath(outline, paint);
+        if (shiny) {
+            // Light from above
+            paint.setShader(new LinearGradient(0, rect.top, 0, rect.top + rect.height() * 0.55f, fade(0x40FFFFFF, opacity, 1.2f), 0x00FFFFFF,
+                    Shader.TileMode.CLAMP));
+            canvas.drawPath(outline, paint);
+        }
         paint.setShader(null);
         if (line > 0) {
             paint.setStyle(Paint.Style.STROKE);
@@ -248,12 +295,17 @@ final class OverlayTheme {
                 for (int i = 3; i > 0; i--) {
                     paint.setStrokeWidth(line + i * 0.45f * mm.x);
                     paint.setColor(fade(color & 0xFFFFFF | 0x2C000000, opacity, 1.4f));
-                    canvas.drawRoundRect(rect, corner, corner, paint);
+                    canvas.drawPath(outline, paint);
                 }
                 paint.setStrokeWidth(line);
             }
-            paint.setColor(fade(color, opacity, 1.2f));
-            canvas.drawRoundRect(rect, corner, corner, paint);
+            color = fade(color, opacity, 1.2f);
+            paint.setColor(color);
+            if (shiny && !bevel) {
+                paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, color, fade(color, 45, 1), Shader.TileMode.CLAMP));
+            }
+            canvas.drawPath(outline, paint);
+            paint.setShader(null);
         }
     }
 
@@ -369,65 +421,105 @@ final class OverlayTheme {
         rect.set(centerX - radius, centerY - radius, centerX + radius, centerY + radius);
         paint.reset();
         paint.setAntiAlias(true);
-        paint.setColor(fade((bottom >>> 24) == 0 ? 0xFF000000 : bottom, opacity, 0.55f));
+        // A bowl: clear in the middle, darker towards the rim
+        int base = (bottom >>> 24) < 0x80 ? 0xFF000000 : bottom;
+        paint.setShader(new RadialGradient(centerX, centerY, radius, new int[]{fade(base, opacity, 0.35f), fade(base, opacity, 0.45f), fade(base, opacity, 0.8f)},
+                new float[]{0, 0.6f, 1}, Shader.TileMode.CLAMP));
         canvas.drawCircle(centerX, centerY, radius, paint);
+        paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(line);
-        paint.setColor(fade((stroke >>> 24) == 0 ? 0x66FFFFFF : stroke, opacity, down ? 1.2f : 0.8f));
+        int rim = (stroke >>> 24) == 0 ? 0x66FFFFFF : stroke;
+        paint.setColor(fade(clicked ? pressed : rim, opacity, down ? 1.2f : 0.8f));
         canvas.drawCircle(centerX, centerY, radius, paint);
 
         float x = centerX + knobX * travel, y = centerY + knobY * travel;
         rect.set(x - knob, y - knob, x + knob, y + knob);
-        drawShape(canvas, mm, knob, line, clicked, opacity, 0);
+        ButtonShape.outline(outline, ButtonShape.ROUND, rect, 0, false);
+        drawShape(canvas, mm, line, clicked, opacity, 0);
+        // The hollow for the thumb
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(line * 0.8f);
+        paint.setColor(fade(clicked ? textPressed : rim, opacity, 0.5f));
+        canvas.drawCircle(x, y, knob * 0.68f, paint);
     }
 
-    /** Directions are the PAD_*_FLAG bits: up 1, down 2, left 4, right 8. */
-    void drawDpad(Canvas canvas, Mm mm, float width, float height, int directions, int opacity) {
+    /** Directions are the PAD_*_FLAG bits: up 1, down 2, left 4, right 8. The shape is empty for a cross. */
+    void drawDpad(Canvas canvas, Mm mm, float width, float height, int directions, int opacity, String shape) {
+        if (shape.equals(ButtonShape.HIDDEN) && directions == 0) return;
         float line = Math.max(strokeMm, 0.14f) * mm.x, pad = line + (glow ? mm.x : 0);
         float size = Math.min(width, height) - 2 * pad, arm = size * 0.34f;
-        float l = (width - size) / 2, t = (height - size) / 2, r = l + size, b = t + size;
-        float cx = width / 2, cy = height / 2, c = arm * 0.3f * Math.max(0.3f, roundness);
-        path.reset();
-        path.addRoundRect(new RectF(cx - arm / 2, t, cx + arm / 2, b), c, c, Path.Direction.CW);
-        Path across = new Path();
-        across.addRoundRect(new RectF(l, cy - arm / 2, r, cy + arm / 2), c, c, Path.Direction.CW);
-        path.op(across, Path.Op.UNION);
-        paint.reset();
-        paint.setAntiAlias(true);
-        paint.setColor(fade((bottom >>> 24) == 0 ? 0x40000000 : bottom, opacity, body));
-        canvas.drawPath(path, paint);
+        float cx = width / 2, cy = height / 2;
+        if (shape.equals(ButtonShape.ARROWS)) {
+            drawArrowKeys(canvas, mm, cx, cy, size, directions, opacity, line);
+            return;
+        }
+        float half = size / 2, in = arm / 2, c = arm * 0.3f * Math.max(0.3f, roundness);
+        boolean disc = shape.equals(ButtonShape.DISC);
+        if (disc) {
+            rect.set(cx - half, cy - half, cx + half, cy + half);
+            ButtonShape.outline(outline, ButtonShape.ROUND, rect, 0, false);
+            drawShape(canvas, mm, line, false, opacity, 0);
+            // The cross lies on the disc
+            half *= 0.8f;
+            in *= 0.8f;
+        }
+        rect.set(cx - in, cy - half, cx + in, cy + half);
+        outline.reset();
+        outline.addRoundRect(rect, c, c, Path.Direction.CW);
+        rect.set(cx - half, cy - in, cx + half, cy + in);
+        edge.reset();
+        edge.addRoundRect(rect, c, c, Path.Direction.CW);
+        outline.op(edge, Path.Op.UNION);
+        rect.set(cx - half, cy - half, cx + half, cy + half);
+        drawShape(canvas, mm, disc ? line * 0.7f : line, false, opacity, 0);
 
         // Pressed arms light up
+        paint.reset();
+        paint.setAntiAlias(true);
         paint.setColor(fade(pressed, opacity, 1.4f));
         canvas.save();
-        canvas.clipPath(path);
-        float in = arm / 2;
-        if ((directions & 1) != 0) canvas.drawRect(cx - in, t, cx + in, cy - in, paint);
-        if ((directions & 2) != 0) canvas.drawRect(cx - in, cy + in, cx + in, b, paint);
-        if ((directions & 4) != 0) canvas.drawRect(l, cy - in, cx - in, cy + in, paint);
-        if ((directions & 8) != 0) canvas.drawRect(cx + in, cy - in, r, cy + in, paint);
+        canvas.clipPath(outline);
+        if ((directions & 1) != 0) canvas.drawRect(cx - in, cy - half, cx + in, cy - in, paint);
+        if ((directions & 2) != 0) canvas.drawRect(cx - in, cy + in, cx + in, cy + half, paint);
+        if ((directions & 4) != 0) canvas.drawRect(cx - half, cy - in, cx - in, cy + in, paint);
+        if ((directions & 8) != 0) canvas.drawRect(cx + in, cy - in, cx + half, cy + in, paint);
         canvas.restore();
-
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(line);
-        paint.setColor(fade((stroke >>> 24) == 0 ? 0x66FFFFFF : stroke, opacity, 1.2f));
-        canvas.drawPath(path, paint);
-
-        paint.setStyle(Paint.Style.FILL);
-        float a = arm * 0.2f, away = size / 2 - arm * 0.5f;
         for (int i = 0; i < 4; i++) {
-            boolean lit = (directions & 1 << i) != 0;
-            float dx = i == 2 ? -1 : i == 3 ? 1 : 0, dy = i == 0 ? -1 : i == 1 ? 1 : 0;
-            float tx = cx + dx * away, ty = cy + dy * away;
-            paint.setColor(textColor(opacity, lit));
-            path.reset();
-            path.moveTo(tx + dx * a, ty + dy * a);
-            path.lineTo(tx - dx * a * 0.6f + dy * a, ty - dy * a * 0.6f + dx * a);
-            path.lineTo(tx - dx * a * 0.6f - dy * a, ty - dy * a * 0.6f - dx * a);
-            path.close();
-            canvas.drawPath(path, paint);
+            float dx = i == 2 ? -1 : i == 3 ? 1 : 0, dy = i == 0 ? -1 : i == 1 ? 1 : 0, away = half - in;
+            paint.setColor(textColor(opacity, (directions & 1 << i) != 0));
+            drawTriangle(canvas, cx + dx * away, cy + dy * away, dx, dy, in * 0.4f);
         }
     }
+
+    /** Four separate keys, each with a point towards the middle. */
+    private void drawArrowKeys(Canvas canvas, Mm mm, float cx, float cy, float size, int directions, int opacity, float line) {
+        float half = size / 2, wide = size * 0.17f, tip = size * 0.045f, neck = tip + wide * 0.95f, c = wide * 0.45f;
+        for (int i = 0; i < 4; i++) {
+            boolean lit = (directions & 1 << i) != 0;
+            outline.reset();
+            outline.moveTo(0, -tip);
+            outline.lineTo(-wide, -neck);
+            outline.lineTo(-wide, -half + c);
+            outline.quadTo(-wide, -half, -wide + c, -half);
+            outline.lineTo(wide - c, -half);
+            outline.quadTo(wide, -half, wide, -half + c);
+            outline.lineTo(wide, -neck);
+            outline.close();
+            turn.reset();
+            turn.setRotate(new int[]{0, 180, -90, 90}[i]);
+            turn.postTranslate(cx, cy);
+            outline.transform(turn);
+            outline.computeBounds(rect, true);
+            drawShape(canvas, mm, line, lit, opacity, 0);
+            float dx = i == 2 ? -1 : i == 3 ? 1 : 0, dy = i == 0 ? -1 : i == 1 ? 1 : 0, away = half * 0.68f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(textColor(opacity, lit));
+            drawTriangle(canvas, cx + dx * away, cy + dy * away, dx, dy, wide * 0.42f);
+        }
+    }
+
+    private static final android.graphics.Matrix turn = new android.graphics.Matrix();
 
     /** The button pictures Artemis came with. */
     private static boolean drawPicture(Canvas canvas, Context context, float width, float height, int code, boolean down, int opacity) {

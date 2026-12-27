@@ -497,6 +497,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         boolean wide = isWide();
         LinearLayout content = ui.column();
         addTiles(content, menu.quick, wide ? 6 : 3);
+        addControlsRow(content);
         if (device != null) {
             for (MenuOption option : device.getGameMenuOptions()) {
                 content.addView(entry(R.drawable.ic_set_pad, option.label, null, option));
@@ -514,9 +515,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
         LinearLayout footer = ui.row();
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         half.rightMargin = ui.dp(10);
-        footer.addView(ui.button(R.drawable.ic_ov_close, getString(R.string.game_menu_disconnect), true, () -> {
+        boolean pause = game.canPause();
+        footer.addView(ui.button(pause ? R.drawable.ic_ov_pause : R.drawable.ic_ov_close,
+                getString(pause ? R.string.game_menu_pause : R.string.game_menu_disconnect), true, () -> {
             hideMenu();
-            game.disconnect();
+            if (pause) game.pause();
+            else game.disconnect();
         }), half);
         footer.addView(ui.button(R.drawable.ic_ov_stop, getString(R.string.game_menu_quit_session), false, () -> {
             hideMenu();
@@ -524,6 +528,28 @@ public class GameMenu implements Game.GameMenuCallbacks {
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         View arrange = ui.button(0, getString(R.string.qm_arrange_short), false, this::arrange);
         showCard(getString(R.string.quick_menu_title), arrange, content, footer, wide ? 720 : 420);
+    }
+
+    /** While buttons are on the screen, everything about them is one tap away. */
+    private void addControlsRow(LinearLayout list) {
+        OverlayManager controls = game.getControls();
+        if (controls == null || (controls.shown() & (OverlayManager.GAMEPAD | OverlayManager.SHORTCUTS)) == 0) return;
+        Ui.Flow row = new Ui.Flow(ui.context, ui.dp(8));
+        row.addView(ui.button(R.drawable.ic_ov_edit, getString(R.string.ov_editor), false, () -> {
+            hideMenu();
+            controls.openEditor();
+        }));
+        row.addView(ui.button(R.drawable.ic_ov_layers, getString(R.string.ov_layouts), false, () -> {
+            hideMenu();
+            controls.openLayouts();
+        }));
+        row.addView(ui.button(R.drawable.ic_ov_palette, getString(R.string.qm_controls_look), false, () -> {
+            hideMenu();
+            controls.openLook();
+        }));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMargins(0, ui.dp(4), 0, ui.dp(6));
+        list.addView(row, params);
     }
 
     private String namesOf(List<QuickMenu.Item> items) {

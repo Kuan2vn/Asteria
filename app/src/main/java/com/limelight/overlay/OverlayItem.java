@@ -17,11 +17,15 @@ final class OverlayItem {
     static final String BUTTON = "button", STICK = "stick", DPAD = "dpad";
     // What a stick or d-pad controls
     static final String PAD_LEFT = "left", PAD_RIGHT = "right", PAD_DPAD = "dpad", WASD = "wasd", ARROWS = "arrows";
+    /** What a finger does that pulls on a held button; PAD_LEFT and PAD_RIGHT are the sticks. */
+    static final String MOUSE = "mouse";
 
     /** Keys pressed together, or a pause when wait is above zero. */
     static final class Step {
         final List<Integer> codes = new ArrayList<>();
         int wait;
+        /** How long the keys stay down, in milliseconds. */
+        int hold = InputDispatcher.TAP_MS;
 
         Step(Integer... codes) {
             Collections.addAll(this.codes, codes);
@@ -99,6 +103,12 @@ final class OverlayItem {
     boolean repeat;
     /** The center of a stick is where the finger lands. */
     boolean free;
+    /** One of the shapes of {@link ButtonShape}, empty to follow the layout. */
+    String shape = "";
+    /** Held and pulled, a button also moves a stick or the mouse, so one thumb can shoot and aim. Empty for no. */
+    String drag = "";
+    /** Pressed while the finger pushes a stick beyond its rim, like L3 to run. 0 for nothing. */
+    int push;
     Placement landscape, portrait;
 
     static OverlayItem button(Integer... codes) {
@@ -112,6 +122,26 @@ final class OverlayItem {
         item.type = type;
         item.target = target;
         return item;
+    }
+
+    OverlayItem shape(String shape) {
+        this.shape = shape;
+        return this;
+    }
+
+    OverlayItem drag(String target) {
+        drag = target;
+        return this;
+    }
+
+    OverlayItem push(int code) {
+        push = code;
+        return this;
+    }
+
+    OverlayItem label(String label) {
+        this.label = label;
+        return this;
     }
 
     OverlayItem at(float anchorX, float anchorY, float dx, float dy, float width, float height) {
@@ -170,8 +200,9 @@ final class OverlayItem {
         if (!steps.isEmpty()) {
             JSONArray list = new JSONArray();
             for (Step step : steps) {
-                list.put(step.wait > 0 ? new JSONObject().put("wait", step.wait) :
-                        new JSONObject().put("keys", new JSONArray(step.codes)));
+                JSONObject s = step.wait > 0 ? new JSONObject().put("wait", step.wait) : new JSONObject().put("keys", new JSONArray(step.codes));
+                if (step.wait == 0 && step.hold != InputDispatcher.TAP_MS) s.put("hold", step.hold);
+                list.put(s);
             }
             o.put("steps", list);
         }
@@ -180,6 +211,9 @@ final class OverlayItem {
         if (toggle) o.put("toggle", true);
         if (repeat) o.put("repeat", true);
         if (free) o.put("free", true);
+        if (!shape.isEmpty()) o.put("shape", shape);
+        if (!drag.isEmpty()) o.put("drag", drag);
+        if (push != 0) o.put("push", push);
         if (landscape != null) o.put("landscape", landscape.toJson());
         if (portrait != null) o.put("portrait", portrait.toJson());
         return o;
@@ -197,6 +231,7 @@ final class OverlayItem {
             JSONObject s = list.getJSONObject(i);
             Step step = new Step();
             step.wait = Math.max(0, Math.min(10000, s.optInt("wait")));
+            step.hold = Math.max(20, Math.min(10000, s.optInt("hold", InputDispatcher.TAP_MS)));
             JSONArray keys = s.optJSONArray("keys");
             for (int k = 0; keys != null && k < keys.length(); k++) {
                 step.codes.add(keys.getInt(k));
@@ -211,6 +246,9 @@ final class OverlayItem {
         item.toggle = o.optBoolean("toggle");
         item.repeat = o.optBoolean("repeat");
         item.free = o.optBoolean("free");
+        item.shape = o.optString("shape");
+        item.drag = o.optString("drag");
+        item.push = o.optInt("push");
         item.landscape = Placement.fromJson(o.optJSONArray("landscape"));
         item.portrait = Placement.fromJson(o.optJSONArray("portrait"));
         if (item.landscape == null && item.portrait == null) {

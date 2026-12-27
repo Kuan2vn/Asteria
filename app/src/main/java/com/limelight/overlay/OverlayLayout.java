@@ -16,7 +16,8 @@ import java.util.List;
 
 /** A named arrangement of buttons with its own look. */
 final class OverlayLayout {
-    static final int GAMEPAD_AND_SHORTCUTS = 0, GAMEPAD = 1, KEYBOARD_AND_MOUSE = 2, EMPTY = 3;
+    static final int GAMEPAD_AND_SHORTCUTS = 0, GAMEPAD = 1, KEYBOARD_AND_MOUSE = 2, EMPTY = 3,
+            SHOOTER = 4, ACTION = 5, CLAW = 6, RACING = 7, FIGHTING = 8, PSP = 9;
 
     /** Width of the gamepad with both halves next to each other, in face buttons. */
     private static final float GAMEPAD_UNITS = 13.6f;
@@ -24,6 +25,8 @@ final class OverlayLayout {
     String name = "";
     String theme = OverlayTheme.DEFAULT;
     int opacity = 50;
+    /** Shape of the buttons and of the d-pad that have none of their own. Empty to follow the theme. */
+    String shape = "", dpad = "";
     /** Size in millimetres of the screen each arrangement was made on. */
     float landscapeWidth, landscapeHeight, portraitWidth, portraitHeight;
     final List<OverlayItem> items = new ArrayList<>();
@@ -78,6 +81,17 @@ final class OverlayLayout {
         }
     }
 
+    /** Makes every button of the arrangement larger or smaller than it was in the given copy of this layout. */
+    void resize(OverlayLayout before, float factor, float width, float height) {
+        for (int i = 0; i < items.size(); i++) {
+            Placement p = height > width ? before.items.get(i).portrait : before.items.get(i).landscape;
+            // Away from the edge it is held by, so the groups keep their arrangement
+            p = new Placement(p.anchorX, p.anchorY, p.dx * factor, p.dy * factor, p.width * factor, p.height * factor);
+            if (height > width) items.get(i).portrait = p;
+            else items.get(i).landscape = p;
+        }
+    }
+
     void setPlace(OverlayItem item, RectF r, float width, float height) {
         Placement p = new Placement(0, 0, 0, 0, r.width(), r.height());
         p.moveTo(r.centerX(), r.centerY(), width, height);
@@ -105,7 +119,10 @@ final class OverlayLayout {
         for (OverlayItem item : items) {
             list.put(item.toJson());
         }
-        return new JSONObject().put("name", name).put("theme", theme).put("opacity", opacity)
+        JSONObject o = new JSONObject().put("name", name).put("theme", theme).put("opacity", opacity);
+        if (!shape.isEmpty()) o.put("shape", shape);
+        if (!dpad.isEmpty()) o.put("dpad", dpad);
+        return o
                 .put("landscapeWidth", landscapeWidth).put("landscapeHeight", landscapeHeight)
                 .put("portraitWidth", portraitWidth).put("portraitHeight", portraitHeight).put("items", list);
     }
@@ -115,6 +132,8 @@ final class OverlayLayout {
         layout.name = o.getString("name");
         layout.theme = o.optString("theme", OverlayTheme.DEFAULT);
         layout.opacity = Math.max(0, Math.min(100, o.optInt("opacity", 50)));
+        layout.shape = o.optString("shape");
+        layout.dpad = o.optString("dpad");
         layout.landscapeWidth = (float) o.optDouble("landscapeWidth", 0);
         layout.landscapeHeight = (float) o.optDouble("landscapeHeight", 0);
         layout.portraitWidth = (float) o.optDouble("portraitWidth", 0);
@@ -160,6 +179,10 @@ final class OverlayLayout {
         }
         if (template == KEYBOARD_AND_MOUSE) {
             addKeyboardAndMouse(layout.items, u, low);
+        }
+        if (template >= SHOOTER) {
+            LayoutPresets.fill(layout, template, u, low);
+            return layout;
         }
         // Held upright, a phone has no room for both halves next to each other, but plenty below the picture
         if (height < GAMEPAD_UNITS * u && !layout.items.isEmpty()) {

@@ -643,8 +643,6 @@
     <string name="device_preset_applied">Đã chỉnh cho %1$s</string>
     <string name="resolution_prefix_panel_ratio">Đúng tỉ lệ màn hình</string>
     <string name="custom_resolution_snapped">Đã chỉnh thành %1$s cho khớp tỉ lệ màn hình</string>
-    <string name="title_follow_window">Tự khớp theo cửa sổ</string>
-    <string name="summary_follow_window">Khi kéo đổi cỡ cửa sổ nổi, tự kết nối lại để màn ảo có cùng tỉ lệ. Mỗi lần hình sẽ dừng vài giây.</string>
     <string name="game_menu_aspect">Tỉ lệ khung hình</string>
     <string name="aspect_match_window">Khớp màn hình / cửa sổ</string>
     <string name="aspect_custom">Tự nhập…</string>
@@ -796,4 +794,6 @@
     <string name="profile_manager_failed_to_save">Không lưu được hồ sơ.</string>
     <string name="profile_manager_failed_to_load">Không đọc được hồ sơ.</string>
     <string name="profile_manager_active_profile">Đang dùng hồ sơ: %s</string>
+    <string name="game_menu_pause">Tạm dừng</string>
+    <string name="stream_paused">Luồng stream chờ %1$d phút. Mở lại app là vào tiếp ngay.</string>
 </resources>

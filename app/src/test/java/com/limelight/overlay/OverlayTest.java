@@ -40,7 +40,8 @@ public class OverlayTest {
         @Override public void mouseMove(int dx, int dy) { }
         @Override public void scroll(int vertical, int horizontal) { sent.add("w" + vertical + "," + horizontal); }
         @Override public void gamepad(int buttons, byte lt, byte rt, short lx, short ly, short rx, short ry) {
-            String state = "pad " + Integer.toHexString(buttons) + " " + (lt & 0xFF) + " " + (rt & 0xFF) + " " + lx + " " + ly;
+            String state = "pad " + Integer.toHexString(buttons) + " " + (lt & 0xFF) + " " + (rt & 0xFF) + " " + lx + " " + ly +
+                    (rx != 0 || ry != 0 ? " right " + rx + " " + ry : "");
             if (sent.isEmpty() || !sent.get(sent.size() - 1).equals(state)) sent.add(state);
         }
         @Override public void app(int code) { sent.add("app" + Integer.toHexString(code)); }
@@ -62,7 +63,7 @@ public class OverlayTest {
     }
 
     @Test public void templatesFitEveryScreenWithoutOverlaps() {
-        for (int template = 0; template < 3; template++) {
+        for (int template = 0; template <= OverlayLayout.PSP; template++) {
             for (float[] screen : SCREENS) {
                 OverlayLayout layout = OverlayLayout.create(template, "x", screen[0], screen[1]);
                 for (int turn = 0; turn < 2; turn++) {
@@ -74,8 +75,12 @@ public class OverlayTest {
                         assertTrue(where + " outside: " + item.title(context) + r,
                                 r.left >= -0.01f && r.top >= -0.01f && r.right <= width + 0.01f && r.bottom <= height + 0.01f);
                         for (int i = 0; i < places.size(); i++) {
-                            RectF both = new RectF();
-                            if (both.setIntersect(places.get(i), r)) {
+                            RectF both = new RectF(), other = places.get(i);
+                            // The camera area lies under the rest, and round things may share empty corners
+                            boolean apart = layout.items.get(i).free ||
+                                    isRound(layout, item) && isRound(layout, layout.items.get(i)) && Math.hypot(r.centerX() - other.centerX(), r.centerY() - other.centerY()) >
+                                            (r.width() + other.width()) / 2 - 0.6f;
+                            if (!apart && both.setIntersect(other, r)) {
                                 assertTrue(where + ": " + layout.items.get(i).title(context) + places.get(i) + " / " + item.title(context) + r,
                                         both.width() < 0.6f || both.height() < 0.6f);
                             }
@@ -87,6 +92,99 @@ public class OverlayTest {
         }
     }
 
+    private static boolean isRound(OverlayLayout layout, OverlayItem item) {
+        return item.type.equals(OverlayItem.STICK) || ButtonShape.of(item.shape, layout.shape, item.singleCode(),
+                item.landscape.width, item.landscape.height).equals(ButtonShape.ROUND);
+    }
+
+    /** A game can ask for any of them. */
+    @Test public void presetsHaveEveryButton() {
+        for (int template = OverlayLayout.SHOOTER; template <= OverlayLayout.FIGHTING; template++) {
+            Set<Integer> codes = new HashSet<>();
+            for (OverlayItem item : OverlayLayout.create(template, "x", 156, 72).items) {
+                assertTrue(item.isGamepad());
+                codes.add(item.singleCode());
+            }
+            for (int code = PAD_A; code <= PAD_RT; code++) assertTrue(template + " without " + InputCodes.label(context, code), codes.contains(code));
+            assertTrue(codes.contains(PAD_START) && codes.contains(PAD_BACK));
+        }
+    }
+
+    @Test public void allButtonsGrowTogether() {
+        OverlayLayout layout = OverlayLayout.create(OverlayLayout.SHOOTER, "x", 273, 193);
+        layout.adopt(273, 193);
+        OverlayLayout before = layout.copy();
+        layout.resize(before, 1.2f, 273, 193);
+        layout.resize(before, 1.2f, 273, 193);
+        for (int i = 0; i < layout.items.size(); i++) {
+            assertEquals(before.place(before.items.get(i), 273, 193).width() * 1.2f, layout.place(layout.items.get(i), 273, 193).width(), 0.1f);
+        }
+    }
+
+    private ItemView view(OverlayItem item, int side) {
+        ItemView view = new ItemView(context, item, dispatcher, (x, y) -> null, new Mm(metrics()));
+        view.setLook(OverlayTheme.find("glass"), new OverlayLayout());
+        view.layout(0, 0, side, side);
+        return view;
+    }
+
+    private static boolean touch(ItemView view, int action, float x, float y) {
+        android.view.MotionEvent event = android.view.MotionEvent.obtain(1000, 1000, action, x, y, 0);
+        boolean taken = view.onTouchEvent(event);
+        event.recycle();
+        return taken;
+    }
+
+    @Test public void oneFingerShootsAndAims() {
+        float mm = new Mm(metrics()).x;
+        ItemView view = view(OverlayItem.button(PAD_RT).shape(ButtonShape.ROUND).drag(OverlayItem.PAD_RIGHT), 200);
+        // The empty corner beside a round button belongs to what is behind it
+        assertFalse(touch(view, 0, 5, 5));
+        assertTrue(sent.isEmpty());
+        assertTrue(touch(view, 0, 100, 100));
+        assertEquals(List.of("pad 0 0 255 0 0"), sent);
+        touch(view, 2, 100 + 0.3f * mm, 100);
+        assertEquals(1, sent.size());
+        touch(view, 2, 100 + 40 * mm, 100);
+        assertEquals("pad 0 0 255 0 0 right 32766 0", sent.get(sent.size() - 1));
+        // Turning back works at once
+        touch(view, 2, 100 + 30 * mm, 100);
+        assertTrue(sent.get(sent.size() - 1), sent.get(sent.size() - 1).contains("right -"));
+        touch(view, 1, 100 + 30 * mm, 100);
+        assertEquals("pad 0 0 0 0 0", sent.get(sent.size() - 1));
+    }
+
+    @Test public void pushingBeyondTheRimRuns() {
+        ItemView view = view(OverlayItem.control(OverlayItem.STICK, OverlayItem.PAD_LEFT).push(PAD_L3), 200);
+        touch(view, 0, 100, 100);
+        touch(view, 2, 100, 10);
+        assertEquals("pad 0 0 0 0 32766", sent.get(sent.size() - 1));
+        touch(view, 2, 100, -20);
+        assertEquals("pad " + Integer.toHexString(InputCodes.padFlag(PAD_L3)) + " 0 0 0 32766", sent.get(sent.size() - 1));
+        touch(view, 2, 100, 20);
+        assertEquals("pad 0 0 0 0 32766", sent.get(sent.size() - 1));
+        touch(view, 2, 100, -20);
+        touch(view, 1, 100, -20);
+        assertEquals("pad 0 0 0 0 0", sent.get(sent.size() - 1));
+    }
+
+    /** Down, down and right, then right with X held longer. */
+    @Test public void sticksAndHoldsWorkInMacros() {
+        List<OverlayItem.Step> steps = new ArrayList<>();
+        steps.add(new OverlayItem.Step(PAD_LS_UP + 1));
+        steps.add(new OverlayItem.Step(PAD_LS_UP + 1, PAD_LS_UP + 3));
+        OverlayItem.Step last = new OverlayItem.Step(PAD_LS_UP + 3);
+        last.hold = 500;
+        steps.add(last);
+        dispatcher.play(this, steps, false);
+        assertEquals("pad 0 0 0 0 -32766", sent.get(sent.size() - 1));
+        pass(400);
+        assertEquals("pad 0 0 0 32766 0", sent.get(sent.size() - 1));
+        assertTrue(sent.contains("pad 0 0 0 32766 -32766"));
+        pass(400);
+        assertEquals("pad 0 0 0 0 0", sent.get(sent.size() - 1));
+    }
+
     @Test public void jsonKeepsEverything() throws Exception {
         OverlayLayout layout = OverlayLayout.create(OverlayLayout.GAMEPAD_AND_SHORTCUTS, "Của tôi", 156, 72);
         OverlayItem macro = OverlayItem.button(VK_CTRL, (int) 'C').at(0.5f, 0.5f, 1, 2, 12, 8);
@@ -95,11 +193,19 @@ public class OverlayTest {
         macro.label = "Chép";
         macro.opacity = 80;
         macro.repeat = true;
+        macro.steps.get(0).hold = 300;
+        macro.shape(ButtonShape.PILL).drag(OverlayItem.MOUSE).push(PAD_L3);
         layout.items.add(macro);
         layout.theme = "neon";
+        layout.shape = ButtonShape.HEXAGON;
+        layout.dpad = ButtonShape.ARROWS;
         String json = layout.toJson().toString();
         OverlayLayout back = OverlayLayout.fromJson(new org.json.JSONObject(json));
         assertEquals(json, back.toJson().toString());
+        OverlayItem same = back.items.get(back.items.size() - 1);
+        assertEquals(300, same.steps.get(0).hold);
+        assertEquals("pill mouse " + PAD_L3, same.shape + " " + same.drag + " " + same.push);
+        assertEquals("hexagon arrows", back.shape + " " + back.dpad);
         assertEquals(Integer.valueOf(80), back.items.get(back.items.size() - 1).opacity);
         assertNull(back.items.get(0).opacity);
     }

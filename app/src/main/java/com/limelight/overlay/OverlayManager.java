@@ -229,6 +229,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
             if (editor == null && !isVisible(item)) continue;
             ItemView view = new ItemView(ui.context, item, dispatcher, this, mm);
             view.vibrate = vibrate;
+            view.editing = editor != null;
             view.setElevation(ITEM_LEVEL);
             // Elevation is for the order only
             view.setOutlineProvider(null);
@@ -257,6 +258,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
                 params.height = height;
                 view.setLayoutParams(params);
             }
+            view.right = place.centerX() > areaWidthMm() / 2;
             view.setX(place.left * mm.x);
             view.setY(place.top * mm.y);
         }
@@ -291,7 +293,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         OverlayLayout layout = store.active();
         OverlayTheme theme = OverlayTheme.find(layout.theme);
         for (ItemView view : items) {
-            view.setLook(theme, view.item.opacity != null ? view.item.opacity : layout.opacity);
+            view.setLook(theme, layout);
         }
     }
 
@@ -320,8 +322,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         float x = rawX - origin[0], y = rawY - origin[1];
         for (int i = items.size() - 1; i >= 0; i--) {
             ItemView view = items.get(i);
-            if (InputCodes.isPad(view.item.singleCode()) && x >= view.getX() && x < view.getX() + view.getWidth() &&
-                    y >= view.getY() && y < view.getY() + view.getHeight()) {
+            if (InputCodes.isPad(view.item.singleCode()) && view.covers(x - view.getX(), y - view.getY())) {
                 return view;
             }
         }
@@ -374,7 +375,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
 
     private boolean isButtonAt(float x, float y) {
         for (ItemView view : items) {
-            if (isUnder(view, x, y)) return true;
+            if (isUnder(view, x, y) && view.covers(x - view.getX(), y - view.getY())) return true;
         }
         return false;
     }
@@ -648,6 +649,13 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         return sheet[0];
     }
 
+    /** Shows what the layout in use is made for, or a layout picked while everything is hidden would show nothing. */
+    void showLayout() {
+        for (OverlayItem item : store.active().items) {
+            show(item.isGamepad() ? GAMEPAD : SHORTCUTS, true);
+        }
+    }
+
     /** Buttons can be moved, changed and added until it is closed. */
     public void openEditor() {
         if (editor != null || suspended) return;
@@ -667,15 +675,20 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     }
 
     public void openLayouts() {
-        LayoutSheets.layouts(this, null);
+        LayoutSheets.layouts(this, this::showLayout);
     }
 
     public void openLook() {
         LayoutSheets.look(this, null);
     }
 
+    /** Shown the way people ask for it, from solid to barely there, although the layouts store how solid it is. */
+    View clearness(int title, int opacity, Ui.OnInt change, Runnable done) {
+        return ui.slider(ui.string(title), 0, 95, 5, 100 - opacity, v -> v + "%", v -> change.set(100 - v), done);
+    }
+
     private void addSharedOpacity(LinearLayout into) {
-        into.addView(ui.slider(ui.string(R.string.ov_opacity_all), 5, 100, 5, store.active().opacity, v -> v + "%", v -> {
+        into.addView(clearness(R.string.ov_opacity_all, store.active().opacity, v -> {
             store.active().opacity = v;
             applyLook();
         }, store::save));
@@ -741,7 +754,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
             if (panel.state.opacity == null) {
                 addSharedOpacity(own);
             } else {
-                own.addView(ui.slider(ui.string(R.string.ov_opacity), 5, 100, 5, panel.state.opacity, v -> v + "%", v -> {
+                own.addView(clearness(R.string.ov_opacity, panel.state.opacity, v -> {
                     panel.state.opacity = v;
                     applyLook();
                 }, () -> store.saveWindow(key, panel.state)));

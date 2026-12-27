@@ -27,7 +27,7 @@ final class ShortcutEditor extends LinearLayout {
     private final OverlayItem item;
     private final LinearLayout steps;
     private final FrameLayout keys;
-    private final LinearLayout options;
+    private final LinearLayout options, hold;
     private final View tabs;
     private int current, tab;
 
@@ -40,6 +40,7 @@ final class ShortcutEditor extends LinearLayout {
             for (Step step : edited.steps) {
                 Step copy = Step.pause(step.wait);
                 copy.codes.addAll(step.codes);
+                copy.hold = step.hold;
                 item.steps.add(copy);
             }
             item.label = edited.label;
@@ -76,10 +77,14 @@ final class ShortcutEditor extends LinearLayout {
         }));
         addView(top);
 
+        // First the keys that fit the layout
+        for (OverlayItem other : manager.store.active().items) {
+            if (other.isGamepad() && (edited == null || edited.isGamepad())) tab = 1;
+        }
         steps = ui.row();
         addView(ui.sideways(steps), full(0));
-        tabs = ui.choices(new String[]{ui.string(R.string.ov_keyboard), ui.string(R.string.ov_tab_mouse), ui.string(R.string.ov_tab_media),
-                ui.string(R.string.ov_tab_app), ui.string(R.string.ov_tab_extra), ui.string(R.string.ov_gamepad)}, 0, index -> {
+        tabs = ui.choices(new String[]{ui.string(R.string.ov_keyboard), ui.string(R.string.ov_gamepad), ui.string(R.string.ov_tab_mouse),
+                ui.string(R.string.ov_tab_media), ui.string(R.string.ov_tab_app), ui.string(R.string.ov_tab_extra)}, tab, index -> {
             tab = index;
             showKeys();
         });
@@ -88,6 +93,8 @@ final class ShortcutEditor extends LinearLayout {
         LayoutParams room = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
         room.setMargins(0, ui.dp(4), 0, ui.dp(4));
         addView(keys, room);
+        hold = ui.column();
+        addView(hold, full(0));
         options = ui.row();
         addView(ui.sideways(options), full(0));
         refresh();
@@ -167,8 +174,8 @@ final class ShortcutEditor extends LinearLayout {
             keys.addView(new Fitted(keyboard));
             return;
         }
-        int[] codes = tab == 1 ? InputCodes.MOUSE : tab == 2 ? InputCodes.MEDIA : tab == 3 ? InputCodes.APP :
-                tab == 4 ? InputCodes.EXTRA : InputCodes.GAMEPAD;
+        int[] codes = tab == 1 ? InputCodes.GAMEPAD : tab == 2 ? InputCodes.MOUSE : tab == 3 ? InputCodes.MEDIA :
+                tab == 4 ? InputCodes.APP : InputCodes.EXTRA;
         Ui.Flow flow = new Ui.Flow(ui.context, ui.dp(8));
         for (int code : codes) {
             boolean on = step().codes.contains(code);
@@ -201,6 +208,12 @@ final class ShortcutEditor extends LinearLayout {
 
     private void showOptions() {
         options.removeAllViews();
+        hold.removeAllViews();
+        // A single press lasts as long as the finger
+        if (step().wait == 0 && (item.steps.size() > 1 || item.repeat)) {
+            Step step = step();
+            hold.addView(ui.slider(ui.string(R.string.ov_hold_time), 20, 2000, 20, step.hold, v -> v + " ms", v -> step.hold = v, null));
+        }
         String name = item.label.isEmpty() ? ui.string(R.string.ov_name_auto) : item.label;
         options.addView(ui.button(R.drawable.ic_ov_edit, ui.context.getString(R.string.ov_name, name), false, () ->
                 ui.askText(ui.string(R.string.ov_name_title), item.label, ui.string(R.string.ov_name_hint), text -> {

@@ -185,36 +185,9 @@ final class LayoutEditor extends FrameLayout {
         OverlayItem item = selected;
         RectF now = place(item);
         float shape = now.height() / now.width();
-        boolean[] remembered = new boolean[1];
-        body.addView(ui.slider(ui.string(R.string.ov_size), 40, 400, 2, Math.round(now.width() * 10),
-                v -> String.format(Locale.getDefault(), "%.1f mm", v / 10f), v -> {
-                    if (!remembered[0]) remember();
-                    remembered[0] = true;
-                    RectF r = place(item);
-                    float w = v / 10f, h = Math.max(3, w * shape);
-                    put(item, new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2));
-                }, () -> remembered[0] = false));
-        body.addView(ui.toggle(ui.string(R.string.ov_own_opacity), null, item.opacity != null, on -> {
-            remember();
-            item.opacity = on ? layout().opacity : null;
-            manager.applyItemLook();
-            fill();
-        }));
-        if (item.opacity != null) {
-            body.addView(ui.slider(ui.string(R.string.ov_opacity), 5, 100, 5, item.opacity, v -> v + "%", v -> {
-                item.opacity = v;
-                manager.applyItemLook();
-            }, null));
-        }
-        if (item.type.equals(OverlayItem.STICK)) {
-            body.addView(ui.toggle(ui.string(R.string.ov_free_stick), ui.string(R.string.ov_free_stick_hint), item.free, on -> {
-                remember();
-                item.free = on;
-                manager.rebuildItems();
-            }));
-        }
+        boolean button = item.type.equals(OverlayItem.BUTTON);
         Ui.Flow actions = new Ui.Flow(ui.context, ui.dp(8));
-        if (item.type.equals(OverlayItem.BUTTON)) {
+        if (button) {
             actions.addView(ui.button(R.drawable.ic_ov_edit, ui.string(R.string.ov_edit_keys), false, () ->
                     manager.openLayer(new ShortcutEditor(manager, item, edited -> {
                         remember();
@@ -238,8 +211,92 @@ final class LayoutEditor extends FrameLayout {
             select(null);
         }));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.topMargin = ui.dp(6);
+        params.bottomMargin = ui.dp(4);
         body.addView(actions, params);
+        boolean[] remembered = new boolean[1];
+        body.addView(ui.slider(ui.string(R.string.ov_size), 40, 400, 2, Math.round(now.width() * 10),
+                v -> String.format(Locale.getDefault(), "%.1f mm", v / 10f), v -> {
+                    if (!remembered[0]) remember();
+                    remembered[0] = true;
+                    RectF r = place(item);
+                    float w = v / 10f, h = Math.max(3, w * shape);
+                    put(item, new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2));
+                }, () -> remembered[0] = false));
+        body.addView(ui.toggle(ui.string(R.string.ov_own_opacity), null, item.opacity != null, on -> {
+            remember();
+            item.opacity = on ? layout().opacity : null;
+            manager.applyItemLook();
+            fill();
+        }));
+        if (item.opacity != null) {
+            body.addView(manager.clearness(R.string.ov_opacity, item.opacity, v -> {
+                item.opacity = v;
+                manager.applyItemLook();
+            }, null));
+        }
+        body.addView(ui.text(ui.string(R.string.ov_shape), 15, Ui.TEXT), ui.spaced(4, 6, 0, 6));
+        body.addView(LayoutSheets.shapes(manager, button ? ButtonShape.BUTTONS : item.type.equals(OverlayItem.DPAD) ? ButtonShape.DPADS : ButtonShape.STICKS,
+                item.shape, button ? OverlayItem.button(item.isMacro() ? InputCodes.PAD_X : item.steps.get(0).codes.get(0)) : item, true, picked -> {
+                    remember();
+                    item.shape = picked;
+                    if (button) suit(item);
+                    manager.applyItemLook();
+                    invalidate();
+                }));
+        if (item.type.equals(OverlayItem.STICK)) {
+            body.addView(ui.toggle(ui.string(R.string.ov_free_stick), ui.string(R.string.ov_free_stick_hint), item.free, on -> {
+                remember();
+                item.free = on;
+                manager.rebuildItems();
+            }));
+            boolean pad = item.isGamepad();
+            int[] codes = pad ? new int[]{0, InputCodes.PAD_L3, InputCodes.PAD_LT, InputCodes.PAD_LB, InputCodes.PAD_RB, InputCodes.PAD_RT, InputCodes.PAD_A,
+                    InputCodes.PAD_B, InputCodes.PAD_X, InputCodes.PAD_Y, InputCodes.PAD_R3} : new int[]{0, InputCodes.VK_SHIFT, InputCodes.VK_CTRL, 0x20};
+            String[] names = new String[codes.length];
+            int now2 = 0;
+            for (int i = 0; i < codes.length; i++) {
+                names[i] = i == 0 ? ui.string(R.string.ov_nothing) : InputCodes.label(ui.context, codes[i]);
+                if (codes[i] == item.push) now2 = i;
+            }
+            option(R.string.ov_push, R.string.ov_push_hint, names, now2, picked -> item.push = codes[picked]);
+        }
+        if (button) {
+            String[] targets = {"", OverlayItem.PAD_RIGHT, OverlayItem.PAD_LEFT, OverlayItem.MOUSE};
+            option(R.string.ov_drag, R.string.ov_drag_hint, new String[]{ui.string(R.string.ov_nothing), ui.string(R.string.ov_right_stick),
+                    ui.string(R.string.ov_left_stick), ui.string(R.string.ov_tab_mouse_only)}, java.util.Arrays.asList(targets).indexOf(item.drag),
+                    picked -> item.drag = targets[picked]);
+        }
+    }
+
+    private void option(int title, int hint, String[] names, int chosen, Ui.OnInt pick) {
+        body.addView(ui.text(ui.string(title), 15, Ui.TEXT), ui.spaced(4, 8, 0, 0));
+        body.addView(ui.text(ui.string(hint), 12, Ui.HINT), ui.spaced(4, 0, 0, 0));
+        body.addView(ui.choices(names, Math.max(0, chosen), index -> {
+            remember();
+            pick.set(index);
+            manager.rebuildItems();
+        }));
+    }
+
+    /** Capsules and shoulder buttons are wide, round ones are not. */
+    private void suit(OverlayItem item) {
+        RectF r = place(item);
+        float w = r.width(), h = r.height();
+        if ((item.shape.equals(ButtonShape.PILL) || item.shape.equals(ButtonShape.SHOULDER)) && w < h * 1.25f) {
+            r.inset(-w * 0.3f, h * 0.05f);
+        } else if (isRound(item) && Math.abs(w - h) > 0.1f) {
+            float half = (float) Math.sqrt(w * h) / 2;
+            r.set(r.centerX() - half, r.centerY() - half, r.centerX() + half, r.centerY() + half);
+        } else {
+            return;
+        }
+        put(item, r);
+        // The size slider starts from the new form
+        post(() -> select(item));
+    }
+
+    private static boolean isRound(OverlayItem item) {
+        return item.shape.equals(ButtonShape.ROUND) || item.shape.equals(ButtonShape.DIAMOND) || item.shape.equals(ButtonShape.HEXAGON);
     }
 
     private void add() {
@@ -287,13 +344,18 @@ final class LayoutEditor extends FrameLayout {
     private OverlayItem itemAt(float x, float y) {
         List<OverlayItem> items = layout().items;
         for (int i = items.size() - 1; i >= 0; i--) {
-            if (place(items.get(i)).contains(x, y)) return items.get(i);
+            // Things lying on a wide camera area come first
+            if (place(items.get(i)).contains(x, y) && !items.get(i).free) return items.get(i);
+        }
+        for (OverlayItem item : items) {
+            if (place(item).contains(x, y)) return item;
         }
         return null;
     }
 
     private static boolean isSquare(OverlayItem item) {
-        return !item.type.equals(OverlayItem.BUTTON) || item.isGamepad() && Math.abs(item.landscape == null ? 0 : item.landscape.width - item.landscape.height) < 0.1f;
+        if (!item.type.equals(OverlayItem.BUTTON) || isRound(item)) return true;
+        return item.shape.isEmpty() && item.isGamepad() && Math.abs(item.landscape == null ? 0 : item.landscape.width - item.landscape.height) < 0.1f;
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -401,6 +463,14 @@ final class LayoutEditor extends FrameLayout {
         r.offset(moveX, moveY);
     }
 
+    private void drawFrame(Canvas canvas, OverlayItem item, float corner) {
+        RectF r = place(item);
+        boolean round = Math.abs(r.width() - r.height()) < 0.2f && (item.type.equals(OverlayItem.STICK) || item.type.equals(OverlayItem.BUTTON) &&
+                ButtonShape.of(item.shape, layout().shape, item.singleCode(), r.width(), r.height()).equals(ButtonShape.ROUND));
+        if (round) corner = r.width() / 2 * mm.x;
+        canvas.drawRoundRect(r.left * mm.x, r.top * mm.y, r.right * mm.x, r.bottom * mm.y, corner, corner, paint);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         canvas.drawColor(0x40000000);
@@ -409,8 +479,7 @@ final class LayoutEditor extends FrameLayout {
         paint.setColor(0x59FFFFFF);
         float corner = 1.2f * mm.x;
         for (OverlayItem item : layout().items) {
-            RectF r = place(item);
-            if (item != selected) canvas.drawRoundRect(r.left * mm.x, r.top * mm.y, r.right * mm.x, r.bottom * mm.y, corner, corner, paint);
+            if (item != selected) drawFrame(canvas, item, corner);
         }
         paint.setColor(Ui.ACCENT);
         if (guideX != null) canvas.drawLine(guideX * mm.x, 0, guideX * mm.x, getHeight(), paint);
@@ -418,7 +487,7 @@ final class LayoutEditor extends FrameLayout {
         if (selected != null) {
             RectF r = place(selected);
             paint.setStrokeWidth(0.4f * mm.x);
-            canvas.drawRoundRect(r.left * mm.x, r.top * mm.y, r.right * mm.x, r.bottom * mm.y, corner, corner, paint);
+            drawFrame(canvas, selected, corner);
             paint.setStyle(Paint.Style.FILL);
             canvas.drawCircle(r.right * mm.x, r.bottom * mm.y, 1.5f * mm.x, paint);
         }
