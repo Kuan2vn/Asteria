@@ -63,13 +63,13 @@ final class LayoutSheets {
             int index = i;
             boolean current = i == store.activeIndex();
             String name = store.layouts.get(i).name;
-            LinearLayout row = (LinearLayout) ui.entry(current ? R.drawable.ic_ov_check : R.drawable.ic_ov_layers, name, null,
+            LinearLayout row = (LinearLayout) ui.entry(current ? R.drawable.ic_ov_check : R.drawable.ic_ov_layers, name, LayoutGuide.changes(ui, store.layouts.get(i)),
                     current ? Ui.ACCENT : Ui.TEXT, () -> {
                         manager.useLayout(index);
                         refresh.run();
                     });
             android.widget.ImageView info = ui.iconButton(R.drawable.ic_ov_info, ui.string(R.string.ov_guide) + " " + name, Ui.HINT, () ->
-                    manager.openLayer(new LayoutGuide(manager, store.layouts.get(index), LayoutPresets.named(ui, name), null)));
+                    manager.openLayer(new LayoutGuide(manager, store.layouts.get(index), LayoutPresets.named(ui, name), null, null)));
             info.setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9));
             row.addView(info, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
             if (store.layouts.size() > 1) {
@@ -112,6 +112,61 @@ final class LayoutSheets {
         });
     }
 
+    /** Percent. */
+    static final int SMALLEST = 60, LARGEST = 150;
+
+    /** Large or small buttons, quickly and back again. The arrangements themselves are not changed. */
+    static void sizes(OverlayManager manager, Runnable before) {
+        fillSizes(manager, manager.openSheet(manager.ui.string(R.string.ov_sizes), CENTER), before);
+    }
+
+    private static void fillSizes(OverlayManager manager, Sheet sheet, Runnable before) {
+        Ui ui = manager.ui;
+        LinearLayout list = sheet.content;
+        OverlayStore.Grip grip = manager.grip();
+        list.removeAllViews();
+        // In a floating window the buttons follow the window
+        if (manager.isWholeScreen()) {
+            int[] steps = {80, 100, 125};
+            int now = Math.round(grip.size * 100), chosen = -1;
+            for (int i = 0; i < steps.length; i++) if (steps[i] == now) chosen = i;
+            Runnable stored = () -> {
+                manager.store.saveScreens();
+                fillSizes(manager, sheet, before);
+            };
+            list.addView(ui.choices(new String[]{ui.string(R.string.ov_small), ui.string(R.string.ov_medium), ui.string(R.string.ov_large)}, chosen, i -> {
+                manager.grip().size = steps[i] / 100f;
+                manager.arrange();
+                stored.run();
+            }));
+            list.addView(ui.slider(ui.string(R.string.ov_fit_size), SMALLEST, LARGEST, 5, now, v -> v + "%", v -> {
+                manager.grip().size = v / 100f;
+                manager.arrange();
+            }, stored));
+            list.addView(ui.slider(ui.string(R.string.ov_gap), 100, 150, 5, Math.round(grip.gap * 100), v -> v + "%", v -> {
+                manager.grip().gap = v / 100f;
+                manager.arrange();
+            }, stored));
+            list.addView(ui.note(ui.string(R.string.ov_sizes_hint)));
+        }
+        list.addView(ofLayout(manager, before));
+        list.addView(ui.note(ui.string(R.string.ov_sizes_most)));
+        list.addView(fit(manager, sheet));
+    }
+
+    private static View ofLayout(OverlayManager manager, Runnable before) {
+        boolean[] told = new boolean[1];
+        return manager.ui.slider(manager.ui.string(R.string.ov_size_all), SMALLEST, LARGEST, 5, Math.round(manager.store.active().size * 100), v -> v + "%", v -> {
+            if (before != null && !told[0]) before.run();
+            told[0] = true;
+            manager.store.active().size = v / 100f;
+            manager.arrange();
+        }, () -> {
+            told[0] = false;
+            manager.store.save();
+        });
+    }
+
     static void look(OverlayManager manager, Runnable before) {
         Sheet sheet = manager.openSheet(manager.ui.string(R.string.ov_look), CENTER);
         Ui ui = manager.ui;
@@ -123,18 +178,11 @@ final class LayoutSheets {
             manager.applyLook();
         }, manager.store::save));
         list.addView(ui.note(ui.string(R.string.ov_opacity_all_hint)));
-        list.addView(fit(manager, sheet));
-        OverlayLayout[] start = new OverlayLayout[1];
-        list.addView(ui.slider(ui.string(R.string.ov_size_all), 60, 150, 5, 100, v -> v + "%", v -> {
-            OverlayLayout layout = manager.store.active();
-            if (start[0] == null) {
-                if (before != null) before.run();
-                layout.adopt(manager.area());
-                start[0] = layout.copy();
-            }
-            layout.resize(start[0], v / 100f, manager.areaWidthMm(), manager.areaHeightMm());
-            manager.placeItems();
-        }, manager.store::save));
+        list.addView(ofLayout(manager, before));
+        list.addView(ui.entry(R.drawable.ic_ov_size, ui.string(R.string.ov_sizes), ui.string(R.string.ov_sizes_entry), Ui.TEXT, () -> {
+            manager.closeLayer(sheet);
+            sizes(manager, before);
+        }));
         list.addView(ui.heading(ui.string(R.string.ov_shape_all)));
         list.addView(shapes(manager, ButtonShape.BUTTONS, manager.store.active().shape, OverlayItem.button(PAD_X), false, shape -> {
             if (before != null) before.run();

@@ -231,6 +231,28 @@ final class OverlayItem {
         return drag(WAYS);
     }
 
+    /** Presses other buttons, given by those it presses now, with every gesture. */
+    void press(Map<Integer, Integer> others) {
+        for (Step step : steps) {
+            for (int i = 0; i < step.codes.size(); i++) {
+                Integer other = others.get(step.codes.get(i));
+                if (other != null) step.codes.set(i, other);
+            }
+        }
+        // Spells and skills stay where the game shows them: Y above, B on the right
+        if (hasFaceWays()) return;
+        for (OverlayItem action : more.values()) action.press(others);
+    }
+
+    private boolean hasFaceWays() {
+        if (!drag.equals(WAYS)) return false;
+        Map<String, OverlayItem> faces = new OverlayItem().faceWays().more;
+        for (String way : WAY) {
+            if (more.get(way) != null && more.get(way).singleCode() != faces.get(way).singleCode()) return false;
+        }
+        return true;
+    }
+
     OverlayItem repeat() {
         repeat = true;
         return this;

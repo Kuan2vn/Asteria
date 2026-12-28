@@ -194,7 +194,7 @@
     <string name="ov_fit_frame">Size of the frame</string>
     <string name="ov_fit_as_told">As the device says</string>
     <string name="ov_fit_reset">Back to the usual places and size</string>
-    <string name="ov_size_all">Size of all buttons</string>
+    <string name="ov_size_all">Size in this layout only</string>
     <string name="ov_nothing">None</string>
     <string name="ov_drag">Hold and pull</string>
     <string name="ov_drag_hint">To aim, turn or run with the finger that presses, or to press one of four other buttons.</string>
@@ -259,7 +259,7 @@
     <string name="ov_layout_open">Open world</string>
     <string name="ov_layout_open_hint">Beyond the rim taps A again and again to sprint. Hold LB and pull to pick a weapon from the wheel. RT and LT are the pedals.</string>
     <string name="ov_layout_axe">Attack with RB, dodge with A</string>
-    <string name="ov_layout_axe_hint">RB and RT attack, a large A dodges, Y calls the axe back. Hold LB on the left for the shield and the runic attacks. L3+R3 for the rage.</string>
+    <string name="ov_layout_axe_hint">RB and RT attack, A on the right dodges, Y calls the axe back. Hold LB on the left for the shield and the runic attacks. L3+R3 for the rage.</string>
     <string name="ov_layout_sword">Attack with X Y, run with A</string>
     <string name="ov_layout_sword_hint">X in the middle, Y for heavy blows or counters, B dodges or stuns. Beyond the rim holds A to run.</string>
     <string name="ov_layout_brawl">Attack with X Y, stance with RB</string>
@@ -269,7 +269,7 @@
     <string name="ov_layout_stylish">Stylish combos</string>
     <string name="ov_layout_stylish_hint">Y in the middle. The left thumb holds RB to lock on and pulls the direction of the move. Large d-pad for the styles, LT next to Y.</string>
     <string name="ov_layout_ghost">Attack with X Y, dodge with RB</string>
-    <string name="ov_layout_ghost_hint">A large RB dodges, beyond the rim holds it to run. LB on the left blocks, LB on the right pulled up or left is a skill.</string>
+    <string name="ov_layout_ghost_hint">RB on the right dodges, beyond the rim holds it to run. LB on the left blocks, LB on the right pulled up or left is a skill.</string>
     <string name="ov_layout_magic">Magic</string>
     <string name="ov_layout_magic_hint">Tap RT for the basic spell, hold and pull it up, right, down or left for the four spells. Y shields, B dodges, LB+RB for ancient magic.</string>
     <string name="ov_layout_turns">Turn-based</string>
@@ -305,7 +305,7 @@
     <string name="ov_layout_left_aim_hint">Hold LT on the left and drag it to aim, RT on the right only fires. A small R at the left edge, and drag areas for the right hand.</string>
     <string name="ov_guide">What the buttons do:</string>
     <string name="ov_guide_use">Use this layout</string>
-    <string name="ov_guide_games">These are the defaults of the game. If you changed the buttons in the game, they differ.</string>
+    <string name="ov_guide_games">These are the defaults of the game. Did you change a button in the game? Tap the arrows in its row.</string>
     <string name="ov_guide_hint">Tap a button in the picture or in the list to find it. The pale frames are drag areas, which are invisible while playing.</string>
     <string name="ov_guide_left">Left hand</string>
     <string name="ov_guide_right">Right hand</string>
@@ -354,4 +354,26 @@
     <string name="ov_keys_modes_how">A single step stays down as long as your finger. The buttons at the bottom lock it with one tap, or press it again and again.</string>
     <string name="ov_keys_example">Example: ↓ ↘ → + X</string>
     <string name="ov_keys_example_how">1. Choose ↓.  2. Step, choose ↓ and →.  3. Step, choose → and X.  4. Save.</string>
+    <string name="ov_sizes">Button size</string>
+    <string name="ov_sizes_entry">Small, medium or large, and the room between buttons</string>
+    <string name="ov_small">Small</string>
+    <string name="ov_medium">Medium</string>
+    <string name="ov_large">Large</string>
+    <string name="ov_sizes_hint">For all layouts on this device. Buttons grow and shrink around your thumbs, so they stay within reach.</string>
+    <string name="ov_sizes_most">Buttons stop growing where they would lie on each other.</string>
+    <string name="ov_gap">Room between buttons</string>
+    <string name="ov_moving">Drag</string>
+    <string name="ov_moving_one">One button</string>
+    <string name="ov_moving_group">Group</string>
+    <string name="ov_group_title">Group (%1$d)</string>
+    <string name="ov_group_none">Touch a button to take the group around it. Drag it to move them all.</string>
+    <string name="ov_group_help">Drag a button to move the whole group. Tap another button to add it, tap one in the group to leave it out.</string>
+    <string name="ov_group_left">Left side</string>
+    <string name="ov_group_right">Right side</string>
+    <string name="ov_group_size">Size in the group</string>
+    <string name="ov_swap">Swap buttons</string>
+    <string name="ov_swap_title">Change %1$s to</string>
+    <string name="ov_swap_hint">The two buttons trade places in the whole layout, also beyond the rim and when pulled. Everything stays where your thumb knows it.</string>
+    <string name="ov_swapped">Swapped: %1$s</string>
+    <string name="ov_swap_reset">Back to the original buttons</string>
 </resources>

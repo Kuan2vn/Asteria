@@ -51,6 +51,9 @@ final class LayoutPresets {
         }
     }
 
+    /** Goes up when buttons of presets get other places. */
+    static final int VERSION = 1;
+
     static final int[] GROUPS = {R.string.ov_group_shoot, R.string.ov_group_melee, R.string.ov_group_role, R.string.ov_group_race, R.string.ov_group_plain};
 
     static final Preset[] ALL = {
@@ -108,6 +111,8 @@ final class LayoutPresets {
     private static final float RING = 1.88f;
     /** The large button between the thumb and the corner, which takes the room of two. */
     private static final float WIDE = 2.3f;
+    /** The dodge lies right of the attack, a little lower: between the thumb and the edge there is just room for it. */
+    private static final float BESIDE = 2.7f, NEAR = 1.83f;
 
     private final List<OverlayItem> items;
     private final float u, low, width, height;
@@ -196,9 +201,9 @@ final class LayoutPresets {
         right(button(PAD_RB).drag(PAD_RIGHT), 5.5f, WIDE, 1.6f);
         right(button(PAD_Y), 7.1f, RING, 1.15f);
         right(button(PAD_X), 8.1f, RING, 1.15f);
-        right(button(PAD_R3), 1.1f, RING, 1.1f);
-        right(button(PAD_A), 2.2f, RING, 1.2f);
-        right(button(PAD_B), 3.6f, RING + 0.05f, 1.35f);
+        right(button(PAD_R3), 1.3f, RING, 1.1f);
+        right(button(PAD_B), BESIDE, NEAR, 1.35f);
+        right(button(PAD_A), 3.85f, RING, 1.25f);
         corner();
     }
 
@@ -223,12 +228,12 @@ final class LayoutPresets {
         camera(PAD_R3);
         moving(button(PAD_B));
         right(button(PAD_RB).drag(PAD_RIGHT), 0, 0, 2.1f);
-        right(button(PAD_RT).drag(PAD_RIGHT), 1, RING, 1.1f);
-        right(button(PAD_Y).drag(WAYS).on(WAY[2], PAD_LB).on(WAY[3], PAD_RB), 2.05f, RING, 1.15f);
-        right(button(PAD_X), 3.1f, RING, 1.1f);
-        right(button(PAD_A), 4.1f, RING, 1.1f);
-        right(button(PAD_B), 5.35f, RING + 0.15f, 1.35f);
-        right(button(PAD_R3), 8, RING, 1.05f);
+        right(button(PAD_R3), 6.75f, RING, 1.05f);
+        right(button(PAD_X), 7.7f, RING, 1.1f);
+        right(button(PAD_Y).drag(WAYS).on(WAY[2], PAD_LB).on(WAY[3], PAD_RB), 8.65f, RING, 1.15f);
+        right(button(PAD_RT).drag(PAD_RIGHT), 1.65f, RING, 1.15f);
+        right(button(PAD_B), BESIDE, NEAR, 1.35f);
+        right(button(PAD_A), 3.85f, RING, 1.25f);
         corner();
     }
 
@@ -237,22 +242,22 @@ final class LayoutPresets {
         moving(button(PAD_L3));
         left(button(PAD_L3, PAD_R3), 1, RING, 1.05f);
         right(button(PAD_RB).drag(PAD_RIGHT), 0, 0, 2.1f);
-        right(button(PAD_A), 5.5f, WIDE, 1.55f);
-        right(button(PAD_RT).drag(PAD_RIGHT), 7.1f, RING, 1.3f);
-        right(button(PAD_X), 8.2f, RING, 1.15f);
-        right(button(PAD_Y), 1.2f, RING, 1.15f);
-        right(button(PAD_B), 2.3f, RING, 1.15f);
-        right(button(PAD_R3), 3.6f, RING, 1.05f);
+        right(button(PAD_RT).drag(PAD_RIGHT), 6.85f, RING, 1.3f);
+        right(button(PAD_X), 7.8f, RING, 1.15f);
+        right(button(PAD_Y), 8.75f, RING, 1.15f);
+        right(button(PAD_B), 1.65f, RING, 1.15f);
+        right(button(PAD_A), BESIDE, NEAR, 1.35f);
+        right(button(PAD_R3), 3.8f, RING, 1.05f);
         corner();
     }
 
-    /** X is under the thumb, the dodge below it, the heavy blow beside it. */
+    /** X is under the thumb, the dodge right of it, the heavy blow left. Two more go above, at 8.75 and 1.65. */
     private void strikes(int dodge) {
         right(button(PAD_X).drag(PAD_RIGHT), 0, 0, 2.1f);
-        right(button(dodge), 5.5f, WIDE, 1.55f);
-        right(button(PAD_Y), 7.05f, RING, 1.35f);
-        right(button(PAD_A), 3.6f, RING + 0.05f, 1.35f);
-        right(button(PAD_RT).drag(PAD_RIGHT), 8.15f, RING, 1.15f);
+        right(button(dodge), BESIDE, NEAR, 1.35f);
+        right(button(PAD_Y), 6.85f, RING, 1.35f);
+        right(button(PAD_A), 3.85f, RING + 0.05f, 1.35f);
+        right(button(PAD_RT).drag(PAD_RIGHT), 7.8f, RING, 1.15f);
         corner();
     }
 
@@ -261,8 +266,8 @@ final class LayoutPresets {
         moving(button(run));
         strikes(PAD_B);
         left(button(PAD_L3), 1, RING, 1);
-        right(button(PAD_RB), 1.2f, RING, 1.15f);
-        right(button(PAD_R3), 2.3f, RING, 1.05f);
+        right(button(PAD_RB), 8.75f, RING, 1.15f);
+        right(button(PAD_R3), 1.65f, RING, 1.05f);
     }
 
     /** RB is held for the stance or the lock while the stick moves, so the left thumb does both. */
@@ -271,8 +276,8 @@ final class LayoutPresets {
         moving(button(PAD_L3));
         strikes(PAD_B);
         left(button(PAD_RB).drag(PAD_LEFT), 1, RING, 1.1f);
-        right(button(PAD_L3), 1.2f, RING, 1.05f);
-        right(button(PAD_R3), 2.3f, RING, 1.05f);
+        right(button(PAD_L3), 8.75f, RING, 1.05f);
+        right(button(PAD_R3), 1.65f, RING, 1.05f);
     }
 
     /** Held with a face button, LB and RB are skills: one finger pulls towards the face button. */
@@ -281,8 +286,8 @@ final class LayoutPresets {
         moving(button(PAD_L3));
         strikes(PAD_B);
         left(button(PAD_L3, PAD_R3), 1, RING, 1.05f);
-        right(button(PAD_LB).faceWays(), 1.2f, RING + 0.05f, 1.25f);
-        right(button(PAD_RB).faceWays(), 2.35f, RING + 0.05f, 1.25f);
+        right(button(PAD_LB).faceWays(), 8.75f, RING + 0.05f, 1.25f);
+        right(button(PAD_RB).faceWays(), 1.65f, RING + 0.05f, 1.25f);
     }
 
     private void ghost() {
@@ -290,8 +295,8 @@ final class LayoutPresets {
         moving(button(PAD_RB));
         strikes(PAD_RB);
         left(button(PAD_L3), 1, RING, 1);
-        right(button(PAD_LB).drag(WAYS).on(WAY[0], PAD_Y).on(WAY[2], PAD_X), 1.2f, RING + 0.05f, 1.25f);
-        right(button(PAD_B), 2.35f, RING, 1.15f);
+        right(button(PAD_LB).drag(WAYS).on(WAY[0], PAD_Y).on(WAY[2], PAD_X), 8.75f, RING + 0.05f, 1.25f);
+        right(button(PAD_B), 1.65f, RING, 1.15f);
     }
 
     /** The left thumb holds the lock and gives the direction, the right one strikes. */
@@ -303,12 +308,13 @@ final class LayoutPresets {
         left(button(PAD_LB), 8.2f, RING, 1.1f);
         left(button(PAD_L3), 1.2f, RING, 1);
         right(button(PAD_Y), 0, 0, 2.1f);
-        right(button(PAD_B), 5.5f, 2.2f, 1.4f);
+        // Not as far left as elsewhere, the d-pad is large
         right(button(PAD_X), 7.05f, RING, 1.35f);
-        right(button(PAD_LT), 8.15f, RING, 1.2f);
-        right(button(PAD_RT), 1.2f, RING, 1.15f);
-        right(button(PAD_R3), 2.3f, RING, 1);
-        right(button(PAD_A), 3.6f, RING + 0.05f, 1.35f);
+        right(button(PAD_LT), 8.05f, RING, 1.2f);
+        right(button(PAD_RT), 8.95f, RING, 1.15f);
+        right(button(PAD_R3), 1.8f, RING, 1);
+        right(button(PAD_B), BESIDE, NEAR, 1.35f);
+        right(button(PAD_A), 3.85f, RING + 0.05f, 1.35f);
         corner();
     }
 
@@ -317,12 +323,12 @@ final class LayoutPresets {
         camera(PAD_R3);
         moving(button(PAD_L3));
         right(button(PAD_RT).faceWays(), 0, 0, 2.35f);
-        right(button(PAD_Y), 5.5f, WIDE + 0.05f, 1.55f);
-        right(button(PAD_B), 7.05f, RING + 0.05f, 1.3f);
-        right(button(PAD_RB), 8.15f, RING + 0.05f, 1.15f);
-        right(button(PAD_LB, PAD_RB), 1.2f, RING + 0.05f, 1.15f);
-        right(button(PAD_X), 2.3f, RING + 0.05f, 1.15f);
-        right(button(PAD_A), 3.6f, RING + 0.05f, 1.25f);
+        right(button(PAD_Y), 6.85f, RING + 0.05f, 1.35f);
+        right(button(PAD_RB), 7.8f, RING + 0.05f, 1.15f);
+        right(button(PAD_LB, PAD_RB), 8.75f, RING + 0.05f, 1.15f);
+        right(button(PAD_X), 1.65f, RING + 0.05f, 1.15f);
+        right(button(PAD_B), BESIDE, RING, 1.3f);
+        right(button(PAD_A), 3.85f, RING + 0.05f, 1.25f);
         left(button(PAD_R3), 1, RING, 1);
         corner();
     }

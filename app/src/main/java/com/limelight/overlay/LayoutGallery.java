@@ -121,6 +121,9 @@ final class LayoutGallery {
         // A new layout looks like the one before it
         layout.theme = manager.store.active().theme;
         layout.opacity = manager.store.active().opacity;
+        // Buttons that were exchanged stay exchanged
+        int mine = taken(manager.store, layout);
+        if (mine >= 0) layout.press(manager.store.layouts.get(mine).swapped);
         LinearLayout row = ui.row();
         row.setGravity(Gravity.TOP);
         row.setPadding(ui.dp(6), ui.dp(6), ui.dp(8), ui.dp(6));
@@ -128,27 +131,42 @@ final class LayoutGallery {
         LinearLayout words = ui.column();
         LinearLayout title = ui.row();
         title.addView(ui.text(layout.name, 15, Ui.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Runnable take = () -> {
-            use(manager, layout);
-            picked.run();
-        };
-        android.widget.ImageView info = ui.iconButton(R.drawable.ic_ov_info, ui.string(R.string.ov_guide) + " " + layout.name, Ui.ACCENT, () ->
-                manager.openLayer(new LayoutGuide(manager, layout, preset, take)));
+        android.widget.ImageView info = ui.iconButton(R.drawable.ic_ov_info, ui.string(R.string.ov_guide) + " " + layout.name, Ui.ACCENT, () -> {
+            OverlayLayout shown = layout.copy();
+            manager.openLayer(new LayoutGuide(manager, shown, preset, () -> {
+                use(manager, shown);
+                picked.run();
+            }, null));
+        });
         info.setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9));
         title.addView(info, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
         words.addView(title);
         StringBuilder games = new StringBuilder();
         for (String game : preset.games) games.append(games.length() == 0 ? "" : " · ").append(Preset.shown(game));
         if (games.length() > 0) words.addView(ui.text(games.toString(), 12, Ui.ACCENT));
-        words.addView(ui.text(ui.string(preset.hint), 12, Ui.HINT));
+        String changes = LayoutGuide.changes(ui, layout);
+        words.addView(ui.text(changes == null ? ui.string(preset.hint) : changes, 12, Ui.HINT));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         params.leftMargin = ui.dp(12);
         row.addView(words, params);
         row.setContentDescription(layout.name + ", " + games);
         row.setBackground(Block.pressable(row, Block.TILE, 14, 0));
-        row.setOnClickListener(v -> take.run());
+        row.setOnClickListener(v -> {
+            use(manager, layout);
+            picked.run();
+        });
         ui.ring(row, ui.dp(14));
         return row;
+    }
+
+    /** The one taken from the same preset that was never rearranged, or -1. */
+    private static int taken(OverlayStore store, OverlayLayout layout) {
+        for (int i = 0; i < store.layouts.size(); i++) {
+            OverlayLayout other = store.layouts.get(i);
+            // Its name has a number when an older one was kept
+            if (other.isReady() && other.name.replaceAll(" \\d+$", "").equals(layout.name)) return i;
+        }
+        return -1;
     }
 
     /** One that was taken before and never changed is shown again instead of piling up copies. */
@@ -159,6 +177,13 @@ final class LayoutGallery {
                 manager.useLayout(i);
                 return;
             }
+        }
+        int mine = taken(store, layout);
+        if (mine >= 0) {
+            store.layouts.set(mine, layout.like(store.layouts.get(mine)));
+            store.save();
+            manager.useLayout(mine);
+            return;
         }
         store.add(layout);
         manager.useLayout(store.activeIndex());

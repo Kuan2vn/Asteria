@@ -98,6 +98,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         if (store.isEmpty()) {
             LayoutImport.firstLayouts(activity, store, screen.width, screen.height, mm);
         }
+        store.renewPresets(ui);
         bubble = ui.text("", 18, 0xFFFFFFFF);
         bubble.setGravity(Gravity.CENTER);
         bubble.setBackground(Ui.round(0xF0353B47, mm.w(1.4f)));
@@ -295,6 +296,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     private void hold(Area area, OverlayStore.Grip grip, int[] margins) {
         if (!isWholeScreen()) return;
         area.size = grip.size;
+        area.gap = grip.gap;
         if (inset > 0) return;
         if (grip.left != null) area.left = new float[]{(grip.left[0] - margins[0]) / mm.x, (grip.left[1] - margins[2]) / mm.y};
         if (grip.right != null) area.right = new float[]{(grip.right[0] - margins[1]) / mm.x, (grip.right[1] - margins[2]) / mm.y};
@@ -763,12 +765,24 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         host.onControlsChanged();
     }
 
+    /** Dragging in the editor takes the buttons around along. */
+    boolean together;
+
     boolean isEditing() {
         return editor != null;
     }
 
     public void openLayouts() {
         LayoutSheets.layouts(this, this::showLayout);
+    }
+
+    public void openSizes() {
+        LayoutSheets.sizes(this, null);
+    }
+
+    /** For games where the player has changed the buttons. */
+    public void openSwaps() {
+        LayoutGuide.ofActive(this, null);
     }
 
     public void openLook() {

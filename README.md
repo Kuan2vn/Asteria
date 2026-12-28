@@ -31,6 +31,12 @@ application id: installing one replaces the other and keeps your PCs and setting
   stream is offered first. One place can do several things: tap, hold, pull to aim or to press one of four other
   buttons, push the stick beyond its rim to run. All of it can be changed for each button, with combinations, turbo and
   macros. Every button can be moved, resized, made see-through or given another shape. Twelve themes.
+- **Small, medium or large buttons**: one tap in the quick menu. Buttons grow and shrink around your thumbs, so they stay
+  within reach, and stop where they would lie on each other. The room between them has a slider of its own.
+- **Swap buttons**: changed the controls in the game, say dodge from A to B? Keep the ready layout and trade the two
+  buttons in one step: "Swap buttons" in the quick menu lists what each button does. Everything stays where it was.
+- **Move a whole group**: in the editor, drag one button and those around it come along. Tap a button to add it to the
+  group or leave it out, pull the corner to resize them all.
 - **Drag areas**: draw an area anywhere, for example above X Y A B, and drag in it to move the right or left stick. Or put
   a small R at the left edge, to aim with the left hand while the right hand fires. One ready shooter layout does both.
 - **Explained**: the "i" on each layout lists what every button does, with its meaning in the game. "How to combine" in
@@ -85,6 +91,11 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
   Bố cục, Kiểu dáng. Vào Bố cục là thấy gợi ý hợp với game đang chơi và nút "Tất cả bố cục sẵn".
 - Một nút làm được nhiều việc: Sửa nút, chạm vào nút, phần "Một nút, nhiều việc" (chạm, giữ, kéo, đẩy quá mép).
   "Cách gán và mẫu" có 10 ví dụ lấy dùng ngay.
+- Cỡ nút: bấm "Cỡ nút" trong menu nhanh, chọn Nhỏ, Vừa, To hoặc kéo thanh. Nút to nhỏ quanh ngón cái nên không lệch tầm
+  tay, khoảng cách giữa các nút chỉnh riêng được.
+- Đổi nút: bạn đã đổi nút trong game, ví dụ né từ A sang B? Bấm "Đổi nút" trong menu nhanh, chọn hai mũi tên ở hàng của
+  nút né rồi chọn B. Bố cục giữ nguyên, chỉ hai nút đổi cho nhau.
+- Dời cả cụm: Sửa nút, chọn Kéo "Cả cụm", kéo một nút là cả cụm đi theo. Chạm để thêm hoặc bỏ nút khỏi cụm.
 - Vùng kéo: Sửa nút, "Vùng kéo R, L", tự vẽ một vùng hoặc lấy chỗ có sẵn (như phía trên X Y A B), hoặc đặt nút R nhỏ ở
   mép trái để tay trái ngắm, tay phải bắn.
 - Nút "i" ở mỗi bố cục giải thích từng nút làm gì, kèm ý nghĩa trong game.

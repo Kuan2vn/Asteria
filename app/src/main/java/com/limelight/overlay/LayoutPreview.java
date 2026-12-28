@@ -31,6 +31,12 @@ final class LayoutPreview extends View {
         area = manager.area(false);
     }
 
+    /** After the layout was changed. */
+    void renew() {
+        views.clear();
+        invalidate();
+    }
+
     void mark(OverlayItem item) {
         marked = item;
         invalidate();

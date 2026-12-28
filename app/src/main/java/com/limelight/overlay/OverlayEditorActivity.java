@@ -74,6 +74,9 @@ public class OverlayEditorActivity extends Activity implements OverlayManager.Ho
                 ui.tile(R.drawable.ic_ov_dock, getString(R.string.ov_dock), false, () -> controls.toggle(OverlayManager.DOCK)));
         addTiles(ui.tile(R.drawable.ic_ov_reset, getString(R.string.ov_rotate), false, this::rotate),
                 ui.tile(R.drawable.ic_ov_check, getString(R.string.ov_done), false, this::finish));
+        // Above the buttons: an invisible drag area would take its taps
+        panel.setElevation(2);
+        panel.setOutlineProvider(null);
         root.addView(panel, 0, new FrameLayout.LayoutParams(ui.dp(176), ViewGroup.LayoutParams.WRAP_CONTENT));
         placePanel();
 

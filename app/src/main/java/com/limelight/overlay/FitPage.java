@@ -85,16 +85,16 @@ final class FitPage extends FrameLayout {
         boolean known = grip.left != null || grip.right != null;
         body.addView(ui.text(ui.string(!manager.isWholeScreen() ? R.string.ov_fit_window : known ? R.string.ov_fit_known : R.string.ov_fit_hold), 15, Ui.TEXT));
         body.addView(ui.note(ui.string(R.string.ov_fit_all)));
-        body.addView(ui.slider(ui.string(R.string.ov_fit_size), 70, 140, 5, Math.round(grip.size * 100), v -> v + "%", v -> {
+        body.addView(ui.slider(ui.string(R.string.ov_fit_size), LayoutSheets.SMALLEST, LayoutSheets.LARGEST, 5, Math.round(grip.size * 100), v -> v + "%", v -> {
             manager.grip().size = v / 100f;
             manager.arrange();
         }, manager.store::saveScreens));
         body.addView(ui.entry(R.drawable.ic_ov_window, ui.context.getString(R.string.ov_fit_screen, inches(1)), ui.string(R.string.ov_fit_screen_hint), Ui.TEXT,
                 () -> measure(true)));
-        if (known || grip.size != 1) {
+        if (known || grip.size != 1 || grip.gap != 1) {
             body.addView(ui.entry(R.drawable.ic_ov_reset, ui.string(R.string.ov_fit_reset), null, Ui.TEXT, () -> {
                 grip.left = grip.right = null;
-                grip.size = 1;
+                grip.size = grip.gap = 1;
                 changed();
             }));
         }
@@ -206,9 +206,12 @@ final class FitPage extends FrameLayout {
         for (int i = 0; i < fingers.size(); i++) {
             float[] at = fingers.valueAt(i);
             float up = getHeight() - at[1] + margins[2];
-            if (at[0] < getWidth() / 2f) grip.left = new float[]{at[0] + margins[0], up};
+            boolean left = at[0] < getWidth() / 2f;
+            if (left) grip.left = new float[]{at[0] + margins[0], up};
             else grip.right = new float[]{getWidth() - at[0] + margins[1], up};
+            for (OverlayLayout layout : manager.store.layouts) layout.backToThumbs(getHeight() > getWidth(), left, !left);
         }
+        manager.store.save();
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         changed();
     }

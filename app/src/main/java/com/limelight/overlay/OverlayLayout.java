@@ -14,6 +14,8 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /** A named arrangement of buttons with its own look. */
 final class OverlayLayout {
@@ -27,6 +29,8 @@ final class OverlayLayout {
     String name = "";
     String theme = OverlayTheme.DEFAULT;
     int opacity = 50;
+    /** Size of the buttons of this layout, on top of the size for the device. The places are kept as they were arranged. */
+    float size = 1;
     /** Shape of the buttons and of the d-pad that have none of their own. Empty to follow the theme. */
     String shape = "", dpad = "";
     /** Size in millimetres of the screen each arrangement was made on. */
@@ -36,56 +40,94 @@ final class OverlayLayout {
     /** Where the thumbs rest in an arrangement: from their side edge and from the bottom. And the size setting it was made with. */
     static final class Rest {
         final float leftX, leftY, rightX, rightY, size;
+        /** The room between buttons it was made with. */
+        float gap = 1;
+        /** The size and room that were asked for, where the screen had no room for all of it. */
+        float askedSize, askedGap = 1;
+        /**
+         * For each half, inwards and up: how far it was moved away from the thumb by hand, which it keeps, and how far
+         * the edge of the screen held it off, which it makes up for as soon as its size changes.
+         */
+        float[] left = new float[4], right = new float[4];
 
         Rest(float leftX, float leftY, float rightX, float rightY, float size) {
             this.leftX = leftX;
             this.leftY = leftY;
             this.rightX = rightX;
             this.rightY = rightY;
-            this.size = size;
+            this.size = askedSize = size;
         }
 
         Rest times(float factor) {
-            return new Rest(leftX * factor, leftY * factor, rightX * factor, rightY * factor, size);
+            Rest rest = new Rest(leftX * factor, leftY * factor, rightX * factor, rightY * factor, size);
+            rest.gap = gap;
+            rest.askedSize = askedSize;
+            rest.askedGap = askedGap;
+            for (int i = 0; i < 4; i++) {
+                rest.left[i] = left[i] * factor;
+                rest.right[i] = right[i] * factor;
+            }
+            return rest;
         }
 
         private JSONArray toJson() throws JSONException {
             JSONArray a = new JSONArray();
-            for (float v : new float[]{leftX, leftY, rightX, rightY, size}) a.put(Math.round(v * 100) / 100.0);
+            for (float v : new float[]{leftX, leftY, rightX, rightY, size, gap, askedSize, askedGap}) a.put(Math.round(v * 100) / 100.0);
+            for (float v : left) a.put(Math.round(v * 100) / 100.0);
+            for (float v : right) a.put(Math.round(v * 100) / 100.0);
             return a;
         }
 
         private static Rest fromJson(JSONArray a) throws JSONException {
-            return a == null ? null : new Rest((float) a.getDouble(0), (float) a.getDouble(1), (float) a.getDouble(2),
+            if (a == null) return null;
+            Rest rest = new Rest((float) a.getDouble(0), (float) a.getDouble(1), (float) a.getDouble(2),
                     (float) a.getDouble(3), Math.max(0.3f, (float) a.getDouble(4)));
+            if (a.length() < 16) return rest;
+            rest.gap = Math.max(0.5f, (float) a.getDouble(5));
+            rest.askedSize = (float) a.getDouble(6);
+            rest.askedGap = (float) a.getDouble(7);
+            for (int i = 0; i < 4; i++) {
+                rest.left[i] = (float) a.getDouble(8 + i);
+                rest.right[i] = (float) a.getDouble(12 + i);
+            }
+            return rest;
         }
     }
 
     /** Null in layouts of older versions, and in portrait while it only follows from landscape. */
     private Rest landscapeRest, portraitRest;
-    /** A ready one that nobody has changed: it may still make way for a camera hole. */
+    /** A ready one that nobody has rearranged: it may still make way for a camera hole. */
     private boolean ready;
+    /** Buttons that were exchanged because the player did so in the game: those of the preset, and what is pressed instead. */
+    final Map<Integer, Integer> swapped = new TreeMap<>();
 
     /** The arrangement in an area: how large, and how far each half moves to the thumb. */
     private final class Fit {
         final Area area;
         final boolean upright;
         final List<Placement> placements = new ArrayList<>();
-        /** Of the thumbs, as the arrangement was made. */
-        final Rest rest;
+        /** Where the thumbs are in the arrangement as it was made, and with buttons of this size. */
+        final Rest usual, rest;
         final float[] left, right;
+        final float size, gap;
         /** Size of the buttons compared to the screen they were made on, 0 to shrink everything alike. */
         private final float times;
+        /** The thumb that each item goes with. */
+        private final int[] hands;
 
-        Fit(Area area, float times) {
+        Fit(Area area, float times, float size, float gap) {
             this.area = area;
             this.times = times;
+            this.size = size;
+            this.gap = gap;
             upright = area.isUpright();
-            boolean own = upright ? portraitRest != null || !items.isEmpty() && items.get(0).portrait != null : landscapeWidth > 0;
-            Rest made = upright && own ? portraitRest != null ? portraitRest : olderPortraitRest() : landscapeRest != null ? landscapeRest : olderRest();
-            float grow = area.size / made.size;
-            rest = made.times((times > 0 ? times : scale(own)) * grow);
-            for (OverlayItem item : items) placements.add(scaled(item, grow));
+            boolean own = isOwn(upright);
+            Rest made = made(upright);
+            float grow = size / made.size, spread = gap / made.gap;
+            usual = made.times(times > 0 ? times : scale(own));
+            rest = usual.times(grow * spread);
+            hands = hands(upright);
+            for (int i = 0; i < items.size(); i++) placements.add(scaled(items.get(i), grow, hands[i] == NONE ? 0 : spread));
             left = shift(false);
             right = shift(true);
         }
@@ -100,7 +142,8 @@ final class OverlayLayout {
             return Math.max(0.3f, Math.min(1, scale));
         }
 
-        private Placement scaled(OverlayItem item, float grow) {
+        /** @param spread room between the buttons of a hand, 0 for something that no hand holds */
+        private Placement scaled(OverlayItem item, float grow, float spread) {
             Placement p = upright ? item.portrait : item.landscape;
             boolean own = p != null;
             if (!own) {
@@ -118,12 +161,14 @@ final class OverlayLayout {
                 return new Placement(p.anchorX, p.anchorY, p.dx * x, p.dy * y, p.width * x, p.height * y);
             }
             float s = times > 0 ? times * grow : scale(own) * (item.isZone() ? 1 : grow);
-            return new Placement(p.anchorX, p.anchorY, p.dx * s, p.dy * s, p.width * s, p.height * s);
+            if (spread == 0) return new Placement(p.anchorX, p.anchorY, p.dx * s, p.dy * s, p.width * s, p.height * s);
+            // All of a hand are measured from the same corner, or a change of size would tear them apart
+            float down = (p.anchorY - 1) * (own == upright ? portraitHeight : landscapeHeight) + p.dy;
+            return new Placement(p.anchorX, 1, p.dx * s * spread, down * s * spread, p.width * s, p.height * s);
         }
 
         private boolean follows(int i, boolean rightHand) {
-            Placement p = placements.get(i);
-            return !items.get(i).isZone() && p.anchorY > 0 && p.anchorX == (rightHand ? 1 : 0);
+            return hands[i] == (rightHand ? RIGHT : LEFT);
         }
 
         private RectF rect(Placement p) {
@@ -131,20 +176,32 @@ final class OverlayLayout {
             return new RectF(x - p.width / 2, y - p.height / 2, x + p.width / 2, y + p.height / 2);
         }
 
-        /** How far one half moves inwards and up. It stays whole, on its side and below the row at the top. */
-        private float[] shift(boolean rightHand) {
-            float x = 0, y = 0;
-            float[] thumb = rightHand ? area.right : area.left;
-            if (thumb != null) {
-                x = thumb[0] - (rightHand ? rest.rightX : rest.leftX);
-                y = thumb[1] - (rightHand ? rest.rightY : rest.leftY);
+        /** Where the thumb is: as it was shown, or as it was when the buttons were arranged. */
+        private float[] thumb(boolean rightHand, boolean resized) {
+            float[] shown = rightHand ? area.right : area.left, off = rightHand ? usual.right : usual.left;
+            float[] at = {rightHand ? usual.rightX : usual.leftX, rightHand ? usual.rightY : usual.leftY};
+            if (resized) {
+                at[0] += off[2];
+                at[1] += off[3];
+            }
+            if (shown != null) {
+                at[0] = shown[0] + off[0] + (resized ? off[2] : 0);
+                at[1] = shown[1] + off[1] + (resized ? off[3] : 0);
             } else if (times > 0 || !upright && landscapeHeight > 0 && area.height > landscapeHeight * 1.15f) {
                 // Made on a phone and shown on a tablet, where the hands are higher, or the other way round
                 float[] here = thumbs(area.width, area.height), there = thumbs(landscapeWidth, landscapeHeight);
                 float s = times > 0 ? times : 1;
-                x = here[0] - there[0] * s;
-                y = here[1] - there[1] * s;
+                at[0] += here[0] - there[0] * s;
+                at[1] += here[1] - there[1] * s;
             }
+            return at;
+        }
+
+        /** How far one half moves inwards and up. It stays whole, on its side and below the row at the top. */
+        private float[] shift(boolean rightHand) {
+            float[] thumb = thumb(rightHand, Math.abs(rest.leftX - usual.leftX) > 0.005f * usual.leftX);
+            // Larger or smaller, the buttons stay around the thumb and do not move to the corner
+            float x = thumb[0] - (rightHand ? rest.rightX : rest.leftX), y = thumb[1] - (rightHand ? rest.rightY : rest.leftY);
             List<RectF> half = new ArrayList<>(), others = new ArrayList<>();
             RectF all = new RectF();
             float beyond = 0;
@@ -219,7 +276,8 @@ final class OverlayLayout {
 
         /** Whether everything has room without lying on something it did not lie on before. */
         boolean isTidy() {
-            Fit made = new Fit(new Area(landscapeWidth, landscapeHeight), 0);
+            boolean own = isOwn(upright) == upright;
+            Fit made = new Fit(new Area(own ? portraitWidth : landscapeWidth, own ? portraitHeight : landscapeHeight), 0, usual.size, usual.gap);
             RectF both = new RectF();
             for (int i = 0; i < placements.size(); i++) {
                 if (items.get(i).isZone()) continue;
@@ -243,10 +301,93 @@ final class OverlayLayout {
         }
 
         /** Where the thumbs rest now. */
-        Rest now() {
-            return new Rest(area.left != null ? area.left[0] : rest.leftX + left[0], area.left != null ? area.left[1] : rest.leftY + left[1],
-                    area.right != null ? area.right[0] : rest.rightX + right[0], area.right != null ? area.right[1] : rest.rightY + right[1], area.size);
+        Rest now(float askedSize, float askedGap) {
+            Rest now = new Rest(rest.leftX + left[0], rest.leftY + left[1], rest.rightX + right[0], rest.rightY + right[1], size);
+            now.gap = gap;
+            now.askedSize = askedSize;
+            now.askedGap = askedGap;
+            // What is arranged from here on stays as it is seen, also where the edge kept it away from the thumb
+            float[] l = thumb(false, true), r = thumb(true, true);
+            now.left = new float[]{area.left == null ? 0 : now.leftX - area.left[0], area.left == null ? 0 : now.leftY - area.left[1], l[0] - now.leftX, l[1] - now.leftY};
+            now.right = new float[]{area.right == null ? 0 : now.rightX - area.right[0], area.right == null ? 0 : now.rightY - area.right[1], r[0] - now.rightX, r[1] - now.rightY};
+            return now;
         }
+    }
+
+    private static final int NONE = 0, LEFT = 1, RIGHT = 2;
+    /** Buttons with less room between them than this part of the smaller one belong together. */
+    private static final float LINK = 0.4f;
+
+    /** Whether this orientation has places of its own, or follows from the other one. */
+    private boolean isOwn(boolean upright) {
+        return upright ? portraitRest != null || !items.isEmpty() && items.get(0).portrait != null : landscapeWidth > 0;
+    }
+
+    private Rest made(boolean upright) {
+        return upright && isOwn(true) ? portraitRest != null ? portraitRest : olderPortraitRest() : landscapeRest != null ? landscapeRest : olderRest();
+    }
+
+    /** The thumb that each item goes with: what is held by the lower corner of its side, and what somebody put right next to that. */
+    private int[] hands(boolean upright) {
+        int[] hands = new int[items.size()];
+        RectF[] rects = new RectF[hands.length];
+        float[] sides = new float[hands.length];
+        for (int i = 0; i < hands.length; i++) {
+            OverlayItem item = items.get(i);
+            boolean portrait = upright ? item.portrait != null : item.landscape == null;
+            Placement p = portrait ? item.portrait : item.landscape;
+            sides[i] = p.anchorX;
+            if (item.isZone()) continue;
+            float x = p.anchorX * (portrait ? portraitWidth : landscapeWidth) + p.dx, y = p.anchorY * (portrait ? portraitHeight : landscapeHeight) + p.dy;
+            rects[i] = new RectF(x - p.width / 2, y - p.height / 2, x + p.width / 2, y + p.height / 2);
+            // Upright, what follows from landscape is all low
+            if ((p.anchorY > 0 || upright && !portrait) && p.anchorX != 0.5f) hands[i] = p.anchorX == 1 ? RIGHT : LEFT;
+        }
+        for (boolean more = !ready; more; ) {
+            more = false;
+            for (int i = 0; i < hands.length; i++) {
+                if (rects[i] == null || hands[i] != NONE || sides[i] == 0.5f) continue;
+                int side = sides[i] == 1 ? RIGHT : LEFT;
+                for (int j = 0; j < hands.length && hands[i] == NONE; j++) {
+                    if (hands[j] == side && areLinked(rects[i], rects[j])) hands[i] = side;
+                }
+                more |= hands[i] != NONE;
+            }
+        }
+        return hands;
+    }
+
+    private static boolean areLinked(RectF a, RectF b) {
+        float x = Math.max(0, Math.max(a.left - b.right, b.left - a.right)), y = Math.max(0, Math.max(a.top - b.bottom, b.top - a.bottom));
+        return Math.hypot(x, y) <= LINK * Math.min(Math.min(a.width(), a.height()), Math.min(b.width(), b.height()));
+    }
+
+    /** Everything held by one hand. */
+    List<OverlayItem> half(boolean right, Area area) {
+        List<OverlayItem> found = new ArrayList<>();
+        int[] hands = hands(area.isUpright());
+        for (int i = 0; i < hands.length; i++) {
+            if (hands[i] == (right ? RIGHT : LEFT)) found.add(items.get(i));
+        }
+        return found;
+    }
+
+    /** The button with those around it. */
+    List<OverlayItem> cluster(OverlayItem item, Area area) {
+        List<OverlayItem> found = new ArrayList<>();
+        found.add(item);
+        if (item.isZone()) return found;
+        List<RectF> places = places(area);
+        int[] hands = hands(area.isUpright());
+        int hand = hands[items.indexOf(item)];
+        for (int n = 0; n < found.size(); n++) {
+            RectF from = places.get(items.indexOf(found.get(n)));
+            for (int i = 0; i < hands.length; i++) {
+                OverlayItem other = items.get(i);
+                if (hands[i] == hand && !other.isZone() && !found.contains(other) && areLinked(from, places.get(i))) found.add(other);
+            }
+        }
+        return found;
     }
 
     /** Limits a move, but never asks for one. */
@@ -256,15 +397,29 @@ final class OverlayLayout {
 
     /** On another screen the buttons get the size that suits it, as long as there is room. Those arranged by hand do not grow. */
     private Fit fit(Area area) {
+        // Whether there is room must not depend on the hands, or the size would jump
+        Area any = new Area(area.width, area.height);
+        float times = 0;
         if (!area.isUpright() && landscapeWidth > 0 && landscapeHeight > 0) {
-            float times = unit(area.width, area.height) / (landscapeRest == null ? olderUnit() : unit(landscapeWidth, landscapeHeight));
-            if (Math.min(area.width / landscapeWidth, area.height / landscapeHeight) < 0.97f || ready && times > 1.03f) {
-                if (!ready) times = Math.min(1, times);
-                // Whether there is room must not depend on the hands, or the size would jump
-                if (new Fit(new Area(area.width, area.height), times).isTidy()) return new Fit(area, times);
+            float suited = unit(area.width, area.height) / (landscapeRest == null ? olderUnit() : unit(landscapeWidth, landscapeHeight));
+            if (Math.min(area.width / landscapeWidth, area.height / landscapeHeight) < 0.97f || ready && suited > 1.03f) {
+                if (!ready) suited = Math.min(1, suited);
+                if (new Fit(any, suited, 1, 1).isTidy()) times = suited;
             }
         }
-        return new Fit(area, 0);
+        Rest made = made(area.isUpright());
+        float wanted = area.size * size, gap = area.gap;
+        // There was no room for more when it was arranged, and trying again would add a little each time
+        if (wanted > made.size && wanted <= made.askedSize + 0.005f) wanted = made.size;
+        if (gap > made.gap && gap <= made.askedGap + 0.005f) gap = made.gap;
+        float larger = Math.max(0, wanted - made.size), wider = Math.max(0, gap - made.gap);
+        // As large as there is room for
+        float part = 1;
+        if (larger > 0.01f || wider > 0.01f) {
+            while (part > 0.05f && !new Fit(any, times, wanted - larger * (1 - part), gap - wider * (1 - part)).isTidy()) part -= 0.1f;
+            part = Math.max(0, part);
+        }
+        return new Fit(area, times, wanted - larger * (1 - part), gap - wider * (1 - part));
     }
 
     /** Where the items go in an area, in their order. */
@@ -296,7 +451,7 @@ final class OverlayLayout {
         boolean upright = area.isUpright();
         float width = area.width, height = area.height;
         List<RectF> places = places(area);
-        Rest rest = fit(area).now();
+        Rest rest = fit(area).now(area.size * size, area.gap);
         ready = false;
         if (upright) {
             portraitWidth = width;
@@ -315,18 +470,93 @@ final class OverlayLayout {
         }
     }
 
-    /** Makes every button of the arrangement larger or smaller than it was in the given copy of this layout. */
-    void resize(OverlayLayout before, float factor, float width, float height) {
-        for (int i = 0; i < items.size(); i++) {
-            Placement p = height > width ? before.items.get(i).portrait : before.items.get(i).landscape;
-            // Away from the edge it is held by, so the groups keep their arrangement
-            p = new Placement(p.anchorX, p.anchorY, p.dx * factor, p.dy * factor, p.width * factor, p.height * factor);
-            if (height > width) items.get(i).portrait = p;
-            else items.get(i).landscape = p;
+    /**
+     * Moves buttons together and makes them larger or smaller around their middle, starting from a copy that has adopted the area.
+     * They stay in the area as a whole.
+     */
+    void move(OverlayLayout from, List<OverlayItem> moving, float x, float y, float factor, Area area) {
+        boolean upright = area.isUpright();
+        int[] hands = from.hands(upright);
+        List<RectF> places = from.places(area);
+        RectF all = new RectF(), buttons = new RectF();
+        boolean held = false;
+        for (OverlayItem item : moving) {
+            int i = items.indexOf(item);
+            if (all.isEmpty()) all.set(places.get(i));
+            else all.union(places.get(i));
+            if (!item.isZone()) buttons.union(places.get(i));
+            held |= hands[i] != NONE;
         }
-        // The thumbs stay where they are, so the halves come back to them
-        if (height > width) portraitRest = before.portraitRest == null ? null : before.portraitRest.times(factor);
-        else landscapeRest = before.landscapeRest == null ? null : before.landscapeRest.times(factor);
+        float w = all.width() * factor / 2, h = all.height() * factor / 2;
+        float toX = clamp(all.centerX() + x, w, area.width - w), toY = clamp(all.centerY() + y, h, area.height - h);
+        boolean across = all.centerX() > area.width / 2 != toX > area.width / 2;
+        Placement edge = new Placement(0, 0, 0, 0, 0, 0);
+        edge.moveTo(toX, toY, area.width, area.height);
+        if (held) {
+            edge.anchorX = toX > area.width / 2 ? 1 : 0;
+            edge.anchorY = 1;
+        }
+        for (OverlayItem item : moving) {
+            int i = items.indexOf(item);
+            RectF r = places.get(i);
+            float cx = toX + (r.centerX() - all.centerX()) * factor, cy = toY + (r.centerY() - all.centerY()) * factor;
+            float halfX = r.width() * factor / 2, halfY = r.height() * factor / 2;
+            r = new RectF(cx - halfX, cy - halfY, cx + halfX, cy + halfY);
+            Placement old = upright ? from.items.get(i).portrait : from.items.get(i).landscape, p = new Placement(0, 0, 0, 0, r.width(), r.height());
+            p.holdBy(held && !across ? old : edge, r, area.width, area.height);
+            if (upright) item.portrait = p;
+            else item.landscape = p;
+        }
+        carry(from, buttons, across ? 0 : toX - all.centerX(), across ? 0 : toY - all.centerY(), area);
+    }
+
+    /** What the thumb lay on has moved: it goes there too. */
+    private void carry(OverlayLayout from, RectF moved, float x, float y, Area area) {
+        Rest old = area.isUpright() ? from.portraitRest : from.landscapeRest;
+        if (old == null) return;
+        boolean left = moved.contains(old.leftX, area.height - old.leftY), right = moved.contains(area.width - old.rightX, area.height - old.rightY);
+        Rest rest = new Rest(old.leftX + (left ? x : 0), old.leftY - (left ? y : 0), old.rightX - (right ? x : 0), old.rightY - (right ? y : 0), old.size);
+        rest.gap = old.gap;
+        rest.askedSize = old.askedSize;
+        rest.askedGap = old.askedGap;
+        rest.left = !left ? old.left : area.left == null ? new float[4] : new float[]{old.left[0] + x, old.left[1] - y, 0, 0};
+        rest.right = !right ? old.right : area.right == null ? new float[4] : new float[]{old.right[0] - x, old.right[1] - y, 0, 0};
+        if (area.isUpright()) portraitRest = rest;
+        else landscapeRest = rest;
+    }
+
+    /** The thumbs have been shown anew: all halves go there, also those that somebody had moved away. */
+    void backToThumbs(boolean upright, boolean left, boolean right) {
+        Rest rest = upright ? portraitRest : landscapeRest;
+        if (rest == null) return;
+        if (left) rest.left = new float[4];
+        if (right) rest.right = new float[4];
+    }
+
+    /** Moves one button by hand. Next to others it is held like them, so that they stay together. */
+    void put(OverlayLayout from, OverlayItem item, RectF r, Area area) {
+        setPlace(item, r, area.width, area.height);
+        boolean upright = area.isUpright();
+        int index = items.indexOf(item);
+        List<RectF> places = from.places(area);
+        RectF before = places.get(index);
+        Rest rest = upright ? from.portraitRest : from.landscapeRest;
+        Placement near = null;
+        // The one under the thumb leads the others
+        if (rest != null && !item.isZone() && (before.contains(rest.leftX, area.height - rest.leftY) || before.contains(area.width - rest.rightX, area.height - rest.rightY)))
+            near = upright ? from.items.get(index).portrait : from.items.get(index).landscape;
+        int[] hands = from.hands(upright);
+        for (int pass = 0; pass < 2 && near == null && !item.isZone(); pass++) {
+            for (int i = 0; i < items.size() && near == null; i++) {
+                if (i != index && !items.get(i).isZone() && (pass == 1 || hands[i] != NONE) && areLinked(r, places.get(i))) {
+                    near = upright ? items.get(i).portrait : items.get(i).landscape;
+                }
+            }
+        }
+        if (near != null && (near.anchorX == 0.5f || near.anchorX == 1 == r.centerX() > area.width / 2)) {
+            (upright ? item.portrait : item.landscape).holdBy(near, r, area.width, area.height);
+        }
+        if (!item.isZone()) carry(from, before, r.centerX() - before.centerX(), r.centerY() - before.centerY(), area);
     }
 
     void setPlace(OverlayItem item, RectF r, float width, float height) {
@@ -341,6 +571,56 @@ final class OverlayLayout {
 
     private static float clamp(float v, float min, float max) {
         return max < min ? (min + max) / 2 : Math.max(min, Math.min(max, v));
+    }
+
+    boolean isReady() {
+        return ready;
+    }
+
+    /** Whatever pressed one of two buttons presses the other one, and stays where it is. */
+    void swap(int a, int b) {
+        Map<Integer, Integer> both = new TreeMap<>();
+        both.put(a, b);
+        both.put(b, a);
+        press(both);
+    }
+
+    /** @param others what to press instead of the buttons pressed now */
+    void press(Map<Integer, Integer> others) {
+        for (OverlayItem item : items) item.press(others);
+        Map<Integer, Integer> all = new TreeMap<>(others);
+        for (Map.Entry<Integer, Integer> before : swapped.entrySet()) {
+            Integer other = others.get(before.getValue());
+            all.put(before.getKey(), other == null ? before.getValue() : other);
+        }
+        swapped.clear();
+        for (Map.Entry<Integer, Integer> now : all.entrySet()) {
+            if (!now.getKey().equals(now.getValue())) swapped.put(now.getKey(), now.getValue());
+        }
+    }
+
+    /** Back to the buttons of the preset. */
+    void unswap() {
+        Map<Integer, Integer> back = new TreeMap<>();
+        for (Map.Entry<Integer, Integer> now : swapped.entrySet()) back.put(now.getValue(), now.getKey());
+        press(back);
+    }
+
+    /** What the preset presses where this button is pressed now. */
+    int original(int code) {
+        for (Map.Entry<Integer, Integer> now : swapped.entrySet()) if (now.getValue() == code) return now.getKey();
+        return code;
+    }
+
+    /** Takes the look, size and name of another one. */
+    OverlayLayout like(OverlayLayout other) {
+        name = other.name;
+        theme = other.theme;
+        opacity = other.opacity;
+        shape = other.shape;
+        dpad = other.dpad;
+        size = other.size;
+        return this;
     }
 
     OverlayLayout copy() {
@@ -360,6 +640,12 @@ final class OverlayLayout {
         if (!shape.isEmpty()) o.put("shape", shape);
         if (!dpad.isEmpty()) o.put("dpad", dpad);
         if (ready) o.put("ready", true);
+        if (size != 1) o.put("size", Math.round(size * 100) / 100.0);
+        if (!swapped.isEmpty()) {
+            JSONArray pairs = new JSONArray();
+            for (Map.Entry<Integer, Integer> now : swapped.entrySet()) pairs.put(new JSONArray().put(now.getKey()).put(now.getValue()));
+            o.put("swapped", pairs);
+        }
         if (landscapeRest != null) o.put("landscapeRest", landscapeRest.toJson());
         if (portraitRest != null) o.put("portraitRest", portraitRest.toJson());
         return o
@@ -375,6 +661,9 @@ final class OverlayLayout {
         layout.shape = o.optString("shape");
         layout.dpad = o.optString("dpad");
         layout.ready = o.optBoolean("ready");
+        layout.size = Math.max(0.5f, Math.min(2, (float) o.optDouble("size", 1)));
+        JSONArray pairs = o.optJSONArray("swapped");
+        for (int i = 0; pairs != null && i < pairs.length(); i++) layout.swapped.put(pairs.getJSONArray(i).getInt(0), pairs.getJSONArray(i).getInt(1));
         layout.landscapeRest = Rest.fromJson(o.optJSONArray("landscapeRest"));
         layout.portraitRest = Rest.fromJson(o.optJSONArray("portraitRest"));
         layout.landscapeWidth = (float) o.optDouble("landscapeWidth", 0);

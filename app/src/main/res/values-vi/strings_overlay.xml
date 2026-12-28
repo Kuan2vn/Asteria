@@ -194,7 +194,7 @@
     <string name="ov_fit_frame">Cỡ khung</string>
     <string name="ov_fit_as_told">Theo máy báo</string>
     <string name="ov_fit_reset">Về vị trí và cỡ mặc định</string>
-    <string name="ov_size_all">Cỡ toàn bộ nút</string>
+    <string name="ov_size_all">Cỡ riêng cho bố cục này</string>
     <string name="ov_nothing">Không</string>
     <string name="ov_drag">Giữ rồi kéo</string>
     <string name="ov_drag_hint">Để ngón đang bấm ngắm, xoay hoặc chạy luôn, hoặc bấm một trong bốn nút khác.</string>
@@ -259,7 +259,7 @@
     <string name="ov_layout_open">Thế giới mở</string>
     <string name="ov_layout_open_hint">Đẩy cần quá mép là bấm A liên tục để chạy nhanh. Giữ LB rồi kéo để chọn vũ khí trên vòng. RT, LT làm ga và phanh.</string>
     <string name="ov_layout_axe">Đánh bằng RB, né bằng A</string>
-    <string name="ov_layout_axe_hint">RB, RT đánh, A to để né, Y gọi rìu về. LB bên trái giơ khiên và ra đòn cổ ngữ. Có nút L3+R3 cho cơn thịnh nộ.</string>
+    <string name="ov_layout_axe_hint">RB, RT đánh, A bên phải để né, Y gọi rìu về. LB bên trái giơ khiên và ra đòn cổ ngữ. Có nút L3+R3 cho cơn thịnh nộ.</string>
     <string name="ov_layout_sword">Đánh bằng X Y, chạy bằng A</string>
     <string name="ov_layout_sword_hint">X đánh ở giữa, Y đòn mạnh hoặc phản đòn, B né hoặc làm choáng. Đẩy cần quá mép là giữ A để chạy.</string>
     <string name="ov_layout_brawl">Đánh bằng X Y, giữ thế bằng RB</string>
@@ -269,7 +269,7 @@
     <string name="ov_layout_stylish">Chặt chém kiểu Devil May Cry</string>
     <string name="ov_layout_stylish_hint">Y đánh ở giữa. Ngón trái giữ RB để khoá rồi kéo luôn hướng ra chiêu. D-pad to để đổi phong cách, LT sát Y.</string>
     <string name="ov_layout_ghost">Đánh bằng X Y, né bằng RB</string>
-    <string name="ov_layout_ghost_hint">RB to để né, đẩy cần quá mép là giữ RB để chạy. LB bên trái để đỡ, LB bên phải kéo lên hoặc sang trái là chiêu.</string>
+    <string name="ov_layout_ghost_hint">RB bên phải để né, đẩy cần quá mép là giữ RB để chạy. LB bên trái để đỡ, LB bên phải kéo lên hoặc sang trái là chiêu.</string>
     <string name="ov_layout_magic">Phép thuật</string>
     <string name="ov_layout_magic_hint">Chạm RT là phép thường, giữ rồi kéo lên, phải, xuống, trái là bốn phép. Y đỡ, B né, LB+RB là phép cổ đại.</string>
     <string name="ov_layout_turns">Đánh theo lượt</string>
@@ -305,7 +305,7 @@
     <string name="ov_layout_left_aim_hint">Giữ LT bên trái rồi kéo để ngắm, RT bên phải chỉ để bắn. Có thêm nút R nhỏ ở mép trái và hai vùng kéo R cho tay phải.</string>
     <string name="ov_guide">Hướng dẫn nút:</string>
     <string name="ov_guide_use">Dùng bố cục này</string>
-    <string name="ov_guide_games">Theo nút mặc định của game. Nếu bạn đã đổi nút trong game thì sẽ khác.</string>
+    <string name="ov_guide_games">Theo nút mặc định của game. Bạn đã đổi nút trong game? Bấm hai mũi tên ở hàng của nút đó.</string>
     <string name="ov_guide_hint">Chạm vào nút trong hình hoặc trong danh sách để tìm nhau. Khung mờ là vùng kéo, tàng hình khi chơi.</string>
     <string name="ov_guide_left">Tay trái</string>
     <string name="ov_guide_right">Tay phải</string>
@@ -354,4 +354,26 @@
     <string name="ov_keys_modes_how">Nút một bước được giữ đúng bằng lúc ngón tay còn đặt. Hai lựa chọn ở dưới cùng để khoá bằng một chạm, hoặc bấm liên tục.</string>
     <string name="ov_keys_example">Ví dụ: ↓ ↘ → + X</string>
     <string name="ov_keys_example_how">1. Chọn ↓.  2. Thêm bước, chọn ↓ và →.  3. Thêm bước, chọn → và X.  4. Lưu.</string>
+    <string name="ov_sizes">Cỡ nút</string>
+    <string name="ov_sizes_entry">Nhỏ, vừa hoặc to, và khoảng cách giữa các nút</string>
+    <string name="ov_small">Nhỏ</string>
+    <string name="ov_medium">Vừa</string>
+    <string name="ov_large">To</string>
+    <string name="ov_sizes_hint">Dùng cho mọi bố cục trên máy này. Nút to nhỏ quanh ngón cái của bạn nên luôn nằm trong tầm tay.</string>
+    <string name="ov_sizes_most">Khi hết chỗ thì nút ngừng to thêm, để không đè lên nhau.</string>
+    <string name="ov_gap">Khoảng cách giữa các nút</string>
+    <string name="ov_moving">Kéo</string>
+    <string name="ov_moving_one">Từng nút</string>
+    <string name="ov_moving_group">Cả cụm</string>
+    <string name="ov_group_title">Cụm nút (%1$d)</string>
+    <string name="ov_group_none">Chạm một nút để lấy cả cụm quanh nó. Kéo nút đó là cả cụm đi theo.</string>
+    <string name="ov_group_help">Kéo một nút là cả cụm đi theo. Chạm nút khác để thêm vào cụm, chạm nút trong cụm để bỏ ra.</string>
+    <string name="ov_group_left">Bên trái</string>
+    <string name="ov_group_right">Bên phải</string>
+    <string name="ov_group_size">Cỡ nút trong cụm</string>
+    <string name="ov_swap">Đổi nút</string>
+    <string name="ov_swap_title">Đổi %1$s thành</string>
+    <string name="ov_swap_hint">Hai nút đổi cho nhau trong cả bố cục, kể cả khi đẩy cần quá mép hay kéo. Vị trí giữ nguyên nên ngón cái không phải học lại.</string>
+    <string name="ov_swapped">Đã đổi nút: %1$s</string>
+    <string name="ov_swap_reset">Về nút gốc</string>
 </resources>

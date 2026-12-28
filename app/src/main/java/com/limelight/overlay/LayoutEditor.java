@@ -36,6 +36,11 @@ final class LayoutEditor extends FrameLayout {
     private final List<OverlayLayout> history = new ArrayList<>();
     private final LinearLayout card, body;
     private OverlayItem selected, filled;
+    /** Buttons that move together, and the one a finger has just touched. */
+    private final List<OverlayItem> group = new ArrayList<>();
+    private OverlayItem touched;
+    /** The layout as the change in progress found it. */
+    private OverlayLayout from;
     private ScrollView scroll;
 
     private int gesture;
@@ -114,15 +119,29 @@ final class LayoutEditor extends FrameLayout {
 
     /** Call before every change. The arrangement on screen becomes the one of this orientation. */
     private void remember() {
+        note();
+        layout().adopt(manager.area());
+        from = layout().copy();
+    }
+
+    /** Enough for a change that leaves the places alone. */
+    private void note() {
         history.add(layout().copy());
         if (history.size() > 40) history.remove(0);
-        layout().adopt(manager.area());
+    }
+
+    /** Before a change on a sheet above this one: the arrow to undo it lights up. */
+    private void noteFromSheet() {
+        note();
+        fill();
     }
 
     private void undo() {
         if (history.isEmpty()) return;
         manager.store.layouts.set(manager.store.activeIndex(), history.remove(history.size() - 1));
+        manager.store.save();
         selected = null;
+        group.clear();
         manager.rebuildItems();
         manager.applyLook();
         fill();
@@ -138,11 +157,31 @@ final class LayoutEditor extends FrameLayout {
 
     private void select(OverlayItem item) {
         selected = item;
+        group.clear();
         fill();
         invalidate();
-        if (item == null) return;
-        // The card makes room for the button
-        RectF r = place(item);
+        if (item != null) makeRoom(place(item));
+    }
+
+    private void choose(List<OverlayItem> items) {
+        selected = null;
+        group.clear();
+        group.addAll(items);
+        fill();
+        invalidate();
+        if (!group.isEmpty()) makeRoom(around());
+    }
+
+    /** The frame around the group. */
+    private RectF around() {
+        RectF all = new RectF();
+        List<RectF> places = layout().places(manager.area());
+        for (OverlayItem item : group) all.union(places.get(layout().items.indexOf(item)));
+        return all;
+    }
+
+    /** The card makes room for what is chosen. */
+    private void makeRoom(RectF r) {
         float left = r.left * mm.x, right = r.right * mm.x, x = card.getX(), width = card.getWidth();
         if (width > 0 && right > x && left < x + width) {
             float free = getWidth() - width - ui.dp(12);
@@ -155,7 +194,8 @@ final class LayoutEditor extends FrameLayout {
         body.removeAllViews();
         LinearLayout top = ui.row();
         top.setPadding(ui.dp(16), ui.dp(6), ui.dp(8), ui.dp(2));
-        TextView title = ui.text(selected == null ? layout().name : selected.title(ui.context), 16, Ui.TEXT);
+        TextView title = ui.text(!group.isEmpty() ? ui.context.getString(R.string.ov_group_title, group.size()) :
+                selected == null ? layout().name : selected.title(ui.context), 16, Ui.TEXT);
         title.setSingleLine();
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -166,11 +206,15 @@ final class LayoutEditor extends FrameLayout {
         top.addView(ui.button(0, ui.string(R.string.ov_done), true, () -> manager.closeLayer(this)));
         card.addView(top);
 
-        if (selected == null) {
+        if (!group.isEmpty()) {
+            fillGroup();
+        } else if (selected == null) {
             Ui.Flow actions = new Ui.Flow(ui.context, ui.dp(8));
             actions.addView(ui.button(R.drawable.ic_ov_add, ui.string(R.string.ov_add), false, this::add));
             actions.addView(ui.button(R.drawable.ic_ov_zone, ui.string(R.string.ov_zones), false, this::addZone));
-            actions.addView(ui.button(R.drawable.ic_ov_palette, ui.string(R.string.ov_look), false, () -> LayoutSheets.look(manager, this::remember)));
+            actions.addView(ui.button(R.drawable.ic_ov_palette, ui.string(R.string.ov_look), false, () -> LayoutSheets.look(manager, this::noteFromSheet)));
+            actions.addView(ui.button(R.drawable.ic_ov_size, ui.string(R.string.ov_sizes), false, () -> LayoutSheets.sizes(manager, this::noteFromSheet)));
+            actions.addView(ui.button(R.drawable.ic_ov_swap, ui.string(R.string.ov_swap), false, () -> LayoutGuide.ofActive(manager, this::noteFromSheet)));
             actions.addView(ui.button(R.drawable.ic_ov_layers, ui.string(R.string.ov_layouts), false, () -> LayoutSheets.layouts(manager, () -> {
                 // Steps of another layout cannot be undone here
                 history.clear();
@@ -179,12 +223,13 @@ final class LayoutEditor extends FrameLayout {
             actions.addView(ui.button(R.drawable.ic_ov_info, ui.string(R.string.ov_recipes), false, this::showRecipes));
             actions.setPadding(0, 0, 0, 0);
             body.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            body.addView(ui.note(ui.string(R.string.ov_editor_help)));
+            addMoving();
+            body.addView(ui.note(ui.string(manager.together ? R.string.ov_group_none : R.string.ov_editor_help)));
         } else {
             fillSelected();
         }
         // A change in the middle of a long card must not lose the place
-        int place = scroll != null && filled == selected ? scroll.getScrollY() : 0;
+        int place = scroll != null && filled == selected && group.isEmpty() ? scroll.getScrollY() : 0;
         filled = selected;
         scroll = new ScrollView(ui.context);
         if (body.getParent() != null) ((ViewGroup) body.getParent()).removeView(body);
@@ -192,6 +237,60 @@ final class LayoutEditor extends FrameLayout {
         card.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         ScrollView now = scroll;
         if (place > 0) now.post(() -> now.scrollTo(0, place));
+    }
+
+    /** Whether dragging takes one button or those around it along. */
+    private void addMoving() {
+        LinearLayout row = ui.row();
+        row.addView(ui.text(ui.string(R.string.ov_moving), 15, Ui.TEXT), ui.spaced(4, 0, 12, 0));
+        row.addView(ui.choices(new String[]{ui.string(R.string.ov_moving_one), ui.string(R.string.ov_moving_group)}, manager.together ? 1 : 0, picked -> {
+            manager.together = picked == 1;
+            // The row that was tapped is made anew
+            post(() -> select(null));
+        }));
+        body.addView(row);
+    }
+
+    private void fillGroup() {
+        addMoving();
+        body.addView(ui.note(ui.string(R.string.ov_group_help)));
+        Ui.Flow more = new Ui.Flow(ui.context, ui.dp(8));
+        List<OverlayItem> left = layout().half(false, manager.area()), right = layout().half(true, manager.area()), all = new ArrayList<>(layout().items);
+        if (!left.isEmpty()) more.addView(ui.button(0, ui.string(R.string.ov_group_left), false, () -> choose(left)));
+        if (!right.isEmpty()) more.addView(ui.button(0, ui.string(R.string.ov_group_right), false, () -> choose(right)));
+        more.addView(ui.button(0, ui.string(R.string.ov_group_all), false, () -> choose(all)));
+        body.addView(more);
+        OverlayItem first = null;
+        for (OverlayItem item : group) if (first == null && !item.isZone()) first = item;
+        if (first == null) return;
+        boolean[] remembered = new boolean[1];
+        // Told by the button that was touched first
+        float width = place(first).width();
+        body.addView(ui.slider(ui.string(R.string.ov_group_size), 40, 400, 2, Math.round(width * 10),
+                v -> String.format(Locale.getDefault(), "%.1f mm", v / 10f), v -> {
+                    if (!remembered[0]) remember();
+                    remembered[0] = true;
+                    moveGroup(0, 0, limitGroup(v / 10f / width));
+                }, () -> {
+                    remembered[0] = false;
+                    fill();
+                }));
+    }
+
+    private void moveGroup(float x, float y, float factor) {
+        layout().move(from, group, x, y, factor, manager.area());
+        manager.placeItems();
+        invalidate();
+    }
+
+    /** No button becomes too small to hit or larger than a stick may be. */
+    private float limitGroup(float factor) {
+        List<RectF> places = from.places(manager.area());
+        for (OverlayItem item : group) {
+            RectF r = places.get(layout().items.indexOf(item));
+            factor = Math.min(Math.max(factor, SMALLEST / Math.min(r.width(), r.height())), (item.isZone() ? 200 : LARGEST) / Math.max(r.width(), r.height()));
+        }
+        return factor;
     }
 
     private void fillSelected() {
@@ -216,6 +315,10 @@ final class LayoutEditor extends FrameLayout {
         actions.addView(ui.button(R.drawable.ic_ov_copy, ui.string(R.string.ov_duplicate), false, () -> {
             OverlayItem copy = item.copy();
             insert(copy, place(item));
+        }));
+        if (!item.isZone()) actions.addView(ui.button(R.drawable.ic_ov_group, ui.string(R.string.ov_moving_group), false, () -> {
+            manager.together = true;
+            choose(layout().cluster(item, manager.area()));
         }));
         actions.addView(ui.button(R.drawable.ic_ov_delete, ui.string(R.string.ov_delete), false, () -> {
             remember();
@@ -497,7 +600,7 @@ final class LayoutEditor extends FrameLayout {
     }
 
     private void put(OverlayItem item, RectF r) {
-        layout().setPlace(item, r, manager.areaWidthMm(), manager.areaHeightMm());
+        layout().put(from, item, r, manager.area());
         manager.placeItems();
         invalidate();
     }
@@ -509,9 +612,9 @@ final class LayoutEditor extends FrameLayout {
             // Things lying on a wide camera area come first
             if (places.get(i).contains(x, y) && !items.get(i).isZone()) return items.get(i);
         }
-        items = layout().stacked();
-        for (int i = items.size() - 1; i >= 0; i--) {
-            if (place(items.get(i)).contains(x, y)) return items.get(i);
+        List<OverlayItem> stacked = layout().stacked();
+        for (int i = stacked.size() - 1; i >= 0; i--) {
+            if (places.get(items.indexOf(stacked.get(i))).contains(x, y)) return stacked.get(i);
         }
         return null;
     }
@@ -528,6 +631,10 @@ final class LayoutEditor extends FrameLayout {
         float x = event.getX() / mm.x, y = event.getY() / mm.y;
         if (drawing != null) {
             drawArea(event, x, y);
+            return true;
+        }
+        if (manager.together) {
+            touchGroup(event, x, y);
             return true;
         }
         switch (event.getActionMasked()) {
@@ -594,6 +701,78 @@ final class LayoutEditor extends FrameLayout {
         return true;
     }
 
+    /** Pulling a button takes its group along, a tap adds it to the group or leaves it out. */
+    private void touchGroup(MotionEvent event, float x, float y) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                gesture = 0;
+                changed = false;
+                touched = null;
+                RectF frame = around();
+                if (!group.isEmpty() && Math.hypot(x - frame.right, y - frame.bottom) < 4) {
+                    gesture = RESIZE;
+                } else {
+                    touched = itemAt(x, y);
+                    if (touched != null) gesture = DRAG;
+                    else if (!group.isEmpty()) choose(new ArrayList<>());
+                    if (touched != null && group.isEmpty()) {
+                        choose(layout().cluster(touched, manager.area()));
+                        touched = null;
+                    }
+                }
+                startPlace = around();
+                grabX = x;
+                grabY = y;
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (group.isEmpty() || event.getPointerCount() != 2) break;
+                gesture = PINCH;
+                touched = null;
+                startPlace = around();
+                startSpread = spread(event);
+                changed = false;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (gesture == 0 || gesture == PINCH && event.getPointerCount() < 2) break;
+                if (!changed) {
+                    if ((gesture == PINCH ? Math.abs(spread(event) - startSpread) : Math.hypot(x - grabX, y - grabY)) < 0.8f) break;
+                    if (touched != null && !group.contains(touched)) choose(layout().cluster(touched, manager.area()));
+                    startPlace = around();
+                    remember();
+                    changed = true;
+                }
+                if (gesture == DRAG) {
+                    RectF r = new RectF(startPlace);
+                    r.offset(x - grabX, y - grabY);
+                    snap(r);
+                    moveGroup(r.left - startPlace.left, r.top - startPlace.top, 1);
+                } else if (gesture == PINCH) {
+                    moveGroup(0, 0, limitGroup(spread(event) / Math.max(1, startSpread)));
+                } else {
+                    // The upper left corner stays
+                    float w = startPlace.width(), h = startPlace.height();
+                    float factor = limitGroup(Math.max((w + x - grabX) / w, (h + y - grabY) / h));
+                    moveGroup(w * (factor - 1) / 2, h * (factor - 1) / 2, factor);
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                gesture = 0;
+                break;
+            case MotionEvent.ACTION_UP:
+                if (gesture == DRAG && !changed && touched != null) {
+                    List<OverlayItem> now = new ArrayList<>(group);
+                    if (!now.remove(touched)) now.add(touched);
+                    choose(now);
+                }
+            case MotionEvent.ACTION_CANCEL:
+                gesture = 0;
+                guideX = guideY = null;
+                if (changed) fill();
+                invalidate();
+                break;
+        }
+    }
+
     private float spread(MotionEvent event) {
         return event.getPointerCount() < 2 ? 0 : (float) Math.hypot((event.getX(0) - event.getX(1)) / mm.x, (event.getY(0) - event.getY(1)) / mm.y);
     }
@@ -606,8 +785,11 @@ final class LayoutEditor extends FrameLayout {
     private void snap(RectF r) {
         guideX = guideY = null;
         float bestX = SNAP, bestY = SNAP, moveX = 0, moveY = 0;
-        List<RectF> others = layout().places(manager.area());
-        others.remove(layout().items.indexOf(selected));
+        List<RectF> places = layout().places(manager.area()), others = new ArrayList<>();
+        for (int i = 0; i < places.size(); i++) {
+            OverlayItem item = layout().items.get(i);
+            if (item != selected && !group.contains(item)) others.add(places.get(i));
+        }
         float middle = manager.areaWidthMm() / 2;
         others.add(new RectF(middle, -1000, middle, -1000));
         for (RectF o : others) {
@@ -654,7 +836,7 @@ final class LayoutEditor extends FrameLayout {
         List<OverlayItem> items = layout().items;
         List<RectF> places = layout().places(manager.area());
         for (int i = 0; i < items.size(); i++) {
-            if (items.get(i) != selected) drawFrame(canvas, items.get(i), places.get(i), corner);
+            if (items.get(i) != selected && !group.contains(items.get(i))) drawFrame(canvas, items.get(i), places.get(i), corner);
         }
         paint.setColor(Ui.ACCENT);
         if (guideX != null) canvas.drawLine(guideX * mm.x, 0, guideX * mm.x, getHeight(), paint);
@@ -662,6 +844,14 @@ final class LayoutEditor extends FrameLayout {
         if (drawn != null) {
             paint.setStrokeWidth(0.4f * mm.x);
             drawFrame(canvas, drawing, drawn, corner);
+        }
+        if (!group.isEmpty()) {
+            RectF all = around();
+            canvas.drawRoundRect(all.left * mm.x, all.top * mm.y, all.right * mm.x, all.bottom * mm.y, corner * 2, corner * 2, paint);
+            paint.setStrokeWidth(0.4f * mm.x);
+            for (OverlayItem item : group) drawFrame(canvas, item, places.get(items.indexOf(item)), corner);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(all.right * mm.x, all.bottom * mm.y, 1.5f * mm.x, paint);
         }
         if (selected != null) {
             RectF r = places.get(items.indexOf(selected));

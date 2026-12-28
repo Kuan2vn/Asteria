@@ -15,7 +15,7 @@ import java.util.List;
 /** Keeps the layouts, and where the keyboard and touchpad windows were left. */
 final class OverlayStore {
     private static final String FILE = "screen_controls";
-    private static final String LAYOUTS = "layouts", ACTIVE = "active", WINDOWS = "windows", SCREENS = "screens";
+    private static final String LAYOUTS = "layouts", ACTIVE = "active", WINDOWS = "windows", SCREENS = "screens", PRESETS = "presets";
 
     /** Place, size and opacity of a floating window. */
     static final class WindowState {
@@ -46,12 +46,12 @@ final class OverlayStore {
 
     /** How the device is held in one orientation. */
     static final class Grip {
-        float size = 1;
+        float size = 1, gap = 1;
         /** Where the thumbs rest, in pixels from their side edge of the screen and from its bottom. Null until shown. */
         float[] left, right;
 
         private JSONObject toJson() throws JSONException {
-            JSONObject o = new JSONObject().put("size", size);
+            JSONObject o = new JSONObject().put("size", size).put("gap", gap);
             if (left != null) o.put("left", new JSONArray().put(left[0]).put(left[1]));
             if (right != null) o.put("right", new JSONArray().put(right[0]).put(right[1]));
             return o;
@@ -61,6 +61,7 @@ final class OverlayStore {
             Grip grip = new Grip();
             if (o == null) return grip;
             grip.size = Math.max(0.5f, Math.min(2, (float) o.optDouble("size", 1)));
+            grip.gap = Math.max(1, Math.min(2, (float) o.optDouble("gap", 1)));
             JSONArray left = o.optJSONArray("left"), right = o.optJSONArray("right");
             if (left != null) grip.left = new float[]{(float) left.getDouble(0), (float) left.getDouble(1)};
             if (right != null) grip.right = new float[]{(float) right.getDouble(0), (float) right.getDouble(1)};
@@ -159,6 +160,21 @@ final class OverlayStore {
         dockHeightLandscape = (float) windows.optDouble("dockHeightLandscape", 0);
         dockHeightPortrait = (float) windows.optDouble("dockHeightPortrait", 0);
         dockKeyboardShare = (float) windows.optDouble("dockKeyboardShare", 0);
+    }
+
+    /** Presets that were taken before and never rearranged get the places they have now, once for each version of them. */
+    void renewPresets(Ui ui) {
+        if (prefs.getInt(PRESETS, 0) >= LayoutPresets.VERSION) return;
+        for (int i = 0; i < layouts.size(); i++) {
+            OverlayLayout old = layouts.get(i);
+            LayoutPresets.Preset preset = LayoutPresets.named(ui, old.name);
+            if (preset == null || !old.isReady()) continue;
+            OverlayLayout now = OverlayLayout.create(preset.template, old.name, old.landscapeWidth, old.landscapeHeight).like(old);
+            now.press(old.swapped);
+            layouts.set(i, now);
+        }
+        save();
+        prefs.edit().putInt(PRESETS, LayoutPresets.VERSION).apply();
     }
 
     boolean isEmpty() {

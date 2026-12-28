@@ -543,6 +543,14 @@ public class GameMenu implements Game.GameMenuCallbacks {
             hideMenu();
             controls.openLayouts();
         }));
+        row.addView(ui.button(R.drawable.ic_ov_size, getString(R.string.ov_sizes), false, () -> {
+            hideMenu();
+            controls.openSizes();
+        }));
+        row.addView(ui.button(R.drawable.ic_ov_swap, getString(R.string.ov_swap), false, () -> {
+            hideMenu();
+            controls.openSwaps();
+        }));
         row.addView(ui.button(R.drawable.ic_ov_palette, getString(R.string.qm_controls_look), false, () -> {
             hideMenu();
             controls.openLook();

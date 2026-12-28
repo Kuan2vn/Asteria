@@ -43,12 +43,30 @@ final class LayoutGuide extends LinearLayout {
     private final LinearLayout list;
     private final ScrollView scroll;
     private final Map<OverlayItem, View> rows = new HashMap<>();
+    /** What the preset is made for, or which buttons were exchanged. */
+    private final LinearLayout about;
+    private final LayoutPresets.Preset preset;
+    private final boolean own;
+    private final Runnable before;
     private OverlayItem marked;
+    private String game;
 
-    /** @param use takes the layout, or null when it is one of the player's own */
+    /** The layout in use, to look up or exchange its buttons. */
+    static void ofActive(OverlayManager manager, Runnable before) {
+        OverlayLayout layout = manager.store.active();
+        manager.openLayer(new LayoutGuide(manager, layout, LayoutPresets.named(manager.ui, layout.name), null, before));
+    }
+
+    /**
+     * @param use takes the layout, or null when it is one of the player's own
+     * @param before called before the layout is changed, or null
+     */
     @SuppressLint("ClickableViewAccessibility")
-    LayoutGuide(OverlayManager manager, OverlayLayout layout, LayoutPresets.Preset preset, Runnable use) {
+    LayoutGuide(OverlayManager manager, OverlayLayout layout, LayoutPresets.Preset preset, Runnable use, Runnable before) {
         super(manager.ui.context);
+        this.preset = preset;
+        this.before = before;
+        own = use == null;
         this.manager = manager;
         this.layout = layout;
         ui = manager.ui;
@@ -73,7 +91,8 @@ final class LayoutGuide extends LinearLayout {
         addView(top);
 
         boolean wide = manager.areaWidthMm() > manager.areaHeightMm();
-        LinearLayout about = ui.column();
+        LinearLayout side = ui.column();
+        about = ui.column();
         picture = new LayoutPreview(manager, layout);
         picture.setContentDescription(layout.name);
         picture.setOnTouchListener((v, event) -> {
@@ -81,7 +100,7 @@ final class LayoutGuide extends LinearLayout {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN && hit != null) mark(hit, true);
             return true;
         });
-        about.addView(picture, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        side.addView(picture, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         list = ui.column();
         list.setPadding(0, 0, 0, ui.dp(12));
         scroll = new ScrollView(ui.context);
@@ -90,22 +109,22 @@ final class LayoutGuide extends LinearLayout {
         String[] games = gamesOf(preset);
         int chosen = preset == null || games.length == 0 ? -1 : java.util.Arrays.asList(games).indexOf(preset.gameOf(manager.activity.getIntent().getStringExtra(Game.EXTRA_APP_NAME)));
         if (games.length > 0) {
-            about.addView(ui.choices(games, Math.max(0, chosen), index -> show(games[index])));
-            about.addView(ui.note(ui.string(R.string.ov_guide_games)));
+            side.addView(ui.choices(games, Math.max(0, chosen), index -> show(games[index])));
+            side.addView(ui.note(ui.string(R.string.ov_guide_games)));
         }
-        if (preset != null) about.addView(ui.note(ui.string(preset.hint)));
-        about.addView(ui.note(ui.string(R.string.ov_guide_hint)));
+        side.addView(about);
+        side.addView(ui.note(ui.string(R.string.ov_guide_hint)));
         LinearLayout body = wide ? ui.row() : ui.column();
         if (wide) {
             ScrollView left = new ScrollView(ui.context);
             left.setVerticalScrollBarEnabled(false);
-            left.addView(about);
+            left.addView(side);
             body.addView(left, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             LayoutParams right = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
             right.leftMargin = ui.dp(14);
             body.addView(scroll, right);
         } else {
-            body.addView(about);
+            body.addView(side);
             body.addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         }
         LayoutParams rest = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
@@ -143,7 +162,19 @@ final class LayoutGuide extends LinearLayout {
     }
 
     private void show(String game) {
+        this.game = game;
         Map<String, String> uses = game == null ? new HashMap<>() : parse(ui.string(usesOf(game)));
+        String changes = changes(ui, layout);
+        about.removeAllViews();
+        if (changes != null) {
+            about.addView(ui.text(changes, 14, Ui.ACCENT), ui.spaced(4, 4, 0, 4));
+            about.addView(ui.button(R.drawable.ic_ov_reset, ui.string(R.string.ov_swap_reset), false, () -> change(layout::unswap)), ui.spaced(0, 0, 0, 4));
+        } else if (preset != null) {
+            about.addView(ui.note(ui.string(preset.hint)));
+        }
+        // The game knows what the buttons of the preset do, and that has moved along with them
+        OverlayLayout preset = layout.copy();
+        preset.unswap();
         list.removeAllViews();
         rows.clear();
         List<RectF> places = layout.places(manager.area(false));
@@ -157,7 +188,9 @@ final class LayoutGuide extends LinearLayout {
                 if (first) list.addView(ui.heading(ui.string(sides[side])));
                 first = false;
                 OverlayItem item = layout.items.get(i);
-                View row = row(item, lines(ui.context, item, uses));
+                List<String[]> lines = lines(ui.context, item, uses), was = lines(ui.context, preset.items.get(i), uses);
+                for (int k = 0; k < lines.size(); k++) lines.get(k)[2] = was.get(k)[2];
+                View row = row(item, lines, uses);
                 rows.put(item, row);
                 list.addView(row);
             }
@@ -166,7 +199,51 @@ final class LayoutGuide extends LinearLayout {
         if (marked != null) mark(marked, false);
     }
 
-    private View row(OverlayItem item, List<String[]> lines) {
+    /** "A ↔ B, X → Y", or null. */
+    static String changes(Ui ui, OverlayLayout layout) {
+        StringBuilder text = new StringBuilder();
+        for (Map.Entry<Integer, Integer> now : layout.swapped.entrySet()) {
+            int from = now.getKey(), to = now.getValue();
+            boolean both = layout.original(from) == to;
+            if (both && from > to) continue;
+            if (text.length() > 0) text.append(", ");
+            text.append(InputCodes.label(ui.context, from)).append(both ? " ↔ " : " → ").append(InputCodes.label(ui.context, to));
+        }
+        return text.length() == 0 ? null : ui.context.getString(R.string.ov_swapped, text);
+    }
+
+    private void change(Runnable change) {
+        if (before != null) before.run();
+        change.run();
+        if (own) {
+            manager.store.save();
+            if (layout == manager.store.active()) manager.useLayout(manager.store.activeIndex());
+        }
+        picture.renew();
+        show(game);
+    }
+
+    /** The button a player may have changed in the game, or 0. A stick has one beyond its rim. */
+    private static int swappable(OverlayItem item) {
+        OverlayItem pressing = item.type.equals(OverlayItem.STICK) ? item.more.get(OverlayItem.RIM) : item;
+        int code = pressing == null ? 0 : pressing.singleCode();
+        return code >= InputCodes.PAD_A && code <= InputCodes.PAD_R3 ? code : 0;
+    }
+
+    private String withUse(int code, Map<String, String> uses) {
+        String use = uses.get(InputCodes.label(ui.context, layout.original(code)));
+        return InputCodes.label(ui.context, code) + (use == null ? "" : " · " + use);
+    }
+
+    private void askSwap(int code, Map<String, String> uses) {
+        String[] names = new String[InputCodes.PAD_R3 - InputCodes.PAD_A + 1];
+        for (int i = 0; i < names.length; i++) names[i] = withUse(InputCodes.PAD_A + i, uses);
+        ui.pick(ui.context.getString(R.string.ov_swap_title, withUse(code, uses)), ui.string(R.string.ov_swap_hint), names, code - InputCodes.PAD_A, picked -> {
+            if (InputCodes.PAD_A + picked != code) change(() -> layout.swap(code, InputCodes.PAD_A + picked));
+        });
+    }
+
+    private View row(OverlayItem item, List<String[]> lines, Map<String, String> uses) {
         LinearLayout row = ui.row();
         row.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
         LayoutSheets.Sample sample = LayoutSheets.sample(manager, layout, item);
@@ -185,6 +262,12 @@ final class LayoutGuide extends LinearLayout {
             words.addView(view);
         }
         row.addView(words, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        int code = swappable(item);
+        if (code != 0) {
+            ImageView swap = ui.iconButton(R.drawable.ic_ov_swap, ui.string(R.string.ov_swap) + " " + InputCodes.label(ui.context, code), Ui.ACCENT, () -> askSwap(code, uses));
+            swap.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+            row.addView(swap, new LayoutParams(ui.dp(44), ui.dp(44)));
+        }
         row.setOnClickListener(v -> mark(item, false));
         row.setBackground(Block.touch(row, 12));
         return row;
