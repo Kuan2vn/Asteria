@@ -708,6 +708,124 @@ public class OverlayTest {
         assertEquals("pad 0 0 0 0 0", sent.get(sent.size() - 1));
     }
 
+    /** A game with a dead zone and a curve of its own, which turns by one degree for each millimetre at most this many times a second. */
+    private static float turned(Swipe swipe, float dead, float curve, long from, long ms, float speed) {
+        float angle = 0;
+        for (long now = from; now < from + ms; now += 8) {
+            swipe.add(speed * 0.008f, 0);
+            swipe.step(now);
+            angle += played(swipe, dead, curve) * 0.008f;
+        }
+        return angle;
+    }
+
+    private static float played(Swipe swipe, float dead, float curve) {
+        float tilt = Math.abs(swipe.tiltX);
+        assertTrue("" + tilt, tilt <= 1.0001f);
+        return tilt <= dead ? 0 : Math.signum(swipe.tiltX) * Swipe.FULL * (float) Math.pow((tilt - dead) / (1 - dead), curve);
+    }
+
+    /** Slow or fast, the camera turns as far as the finger goes, and it stops with the finger. */
+    @Test public void theCameraTurnsAsFarAsTheFinger() {
+        for (float[] game : new float[][]{{0.15f, 1}, {0.25f, 1}, {0.1f, 1.8f}, {0, 1}}) {
+            for (float speed : new float[]{3, 12, 40, 110, 250}) {
+                Swipe swipe = new Swipe();
+                swipe.game.dead = Math.round(game[0] * 100);
+                swipe.game.curve = Math.round(game[1] * 100);
+                long ms = speed > 200 ? 128 : 640;
+                float angle = turned(swipe, game[0], game[1], 1000, ms, speed), way = speed * ms / 1000;
+                long now = 1000 + ms;
+                for (int i = 0; swipe.step(now) && i < 100; i++, now += 8) angle += played(swipe, game[0], game[1]) * 0.008f;
+                String what = speed + " mm/s in a game with " + game[0] + " " + game[1] + ": " + angle + " of " + way;
+                assertEquals(what, way, angle, way * 0.04f + 0.1f);
+                assertEquals(0, swipe.tiltX, 0);
+                assertTrue(what + " after " + (now - 1000 - ms), now - 1000 - ms <= (speed > 200 ? 330 : 210));
+            }
+        }
+    }
+
+    @Test public void swipingBackWorksAtOnce() {
+        Swipe swipe = new Swipe();
+        turned(swipe, 0.15f, 1, 1000, 160, 400);
+        assertEquals(1, swipe.tiltX, 0.001f);
+        // The finger trembles while the rest is still coming
+        swipe.add(-0.05f, 0);
+        swipe.step(1160);
+        assertEquals(1, swipe.tiltX, 0.001f);
+        turned(swipe, 0.15f, 1, 1168, 40, -130);
+        assertTrue("" + swipe.tiltX, swipe.tiltX < 0);
+    }
+
+    @Test public void aFingerSwipesTheCamera() throws Exception {
+        float mm = new Mm(metrics()).x;
+        OverlayLayout layout = new OverlayLayout();
+        layout.turnCamera(OverlayItem.SWIPE);
+        ItemView area = view(OverlayItem.zone(OverlayItem.PAD_RIGHT).on(OverlayItem.TAP, PAD_R3), 400);
+        area.setLook(OverlayTheme.find("glass"), layout);
+        touch(area, 0, 100, 100);
+        assertTrue(sent.isEmpty());
+        touch(area, 2, 100 + 4 * mm, 100);
+        assertTrue(sent.toString(), sent.get(sent.size() - 1).startsWith("pad 0 0 0 0 0 right "));
+        // Held still, it stops, where a stick would go on
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300));
+        assertEquals(NONE, sent.get(sent.size() - 1));
+        int before = sent.size();
+        touch(area, 1, 100 + 4 * mm, 100);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300));
+        assertEquals("a swipe is no tap", before, sent.size());
+
+        // The finger on the trigger fires first and aims only when it really moves
+        ItemView trigger = view(OverlayItem.button(PAD_RT).drag(OverlayItem.PAD_RIGHT), 200);
+        trigger.setLook(OverlayTheme.find("glass"), layout);
+        sent.clear();
+        touch(trigger, 0, 100, 100);
+        touch(trigger, 2, 100 + 0.4f * mm, 100);
+        assertEquals(List.of("pad 0 0 255 0 0"), sent);
+        touch(trigger, 2, 100 + 1 * mm, 100);
+        touch(trigger, 2, 100 + 5 * mm, 100);
+        assertTrue(sent.toString(), sent.get(sent.size() - 1).startsWith("pad 0 0 255 0 0 right "));
+        touch(trigger, 1, 100 + 5 * mm, 100);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300));
+        assertEquals(NONE, sent.get(sent.size() - 1));
+        // Leaving the stream in the middle of a swipe
+        touch(area, 0, 100, 100);
+        touch(area, 2, 100 + 40 * mm, 100);
+        dispatcher.releaseAll();
+        assertEquals(NONE, sent.get(sent.size() - 1));
+        sent.clear();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300));
+        for (String pad : sent) assertEquals(NONE, pad);
+    }
+
+    /** One tap turns every area of a layout from dragging to swiping and back, and nothing else in it. */
+    @Test public void areasChangeBetweenDraggingAndSwiping() throws Exception {
+        for (LayoutPresets.Preset preset : LayoutPresets.ALL) {
+            OverlayLayout fresh = OverlayLayout.create(preset.template, "x", PHONE[0], PHONE[1]), layout = fresh.copy();
+            layout.turnCamera(OverlayItem.SWIPE);
+            layout.game.dead = 22;
+            layout = OverlayLayout.fromJson(new org.json.JSONObject(layout.toJson().toString()));
+            assertEquals(OverlayItem.SWIPE, layout.camera);
+            assertEquals(22, layout.game.dead);
+            for (OverlayItem item : layout.items) {
+                boolean wheel = preset.template == OverlayLayout.OPEN_WORLD && item.singleCode() == PAD_LB;
+                assertEquals(item.turnsCamera() && !wheel ? OverlayItem.SWIPE : OverlayItem.TILT, item.camera(layout));
+            }
+            assertTrue(LayoutGallery.isSame(fresh, layout));
+            layout.turnCamera(OverlayItem.TILT);
+            for (OverlayItem item : layout.items) assertEquals(OverlayItem.TILT, item.camera(layout));
+        }
+        assertFalse(OverlayLayout.create(OverlayLayout.SHOOTER, "x", PHONE[0], PHONE[1]).hasCameraZone());
+        assertTrue(OverlayLayout.create(OverlayLayout.LEFT_AIM, "x", PHONE[0], PHONE[1]).hasCameraZone());
+        // An area of its own kind among the others
+        OverlayLayout layout = OverlayLayout.create(OverlayLayout.LEFT_AIM, "x", PHONE[0], PHONE[1]);
+        OverlayItem area = OverlayItem.zone(OverlayItem.PAD_RIGHT).camera(OverlayItem.SWIPE, layout).at(0.5f, 0.5f, 0, 0, 20, 20);
+        assertEquals(OverlayItem.SWIPE, OverlayItem.fromJson(area.toJson()).camera(layout));
+        assertEquals(context.getString(R.string.ov_zone_swipe), area.title(context));
+        layout.items.add(area);
+        layout.turnCamera(OverlayItem.TILT);
+        assertEquals(OverlayItem.TILT, area.camera(layout));
+    }
+
     @Test public void pushingBeyondTheRimRuns() {
         ItemView view = view(OverlayItem.control(OverlayItem.STICK, OverlayItem.PAD_LEFT).on(OverlayItem.RIM, PAD_L3), 200);
         touch(view, 0, 100, 100);

@@ -282,9 +282,9 @@
     <string name="ov_layout_few_hint">Put your thumbs anywhere: the left half runs, the right half looks around and jumps (A) with a tap. The clearest picture.</string>
     <string name="ov_zone">Drag area</string>
     <string name="ov_zones">R, L drag areas</string>
-    <string name="ov_zones_hint">Put your finger anywhere in the area and drag: no need to reach for the stick. It is invisible while playing, and the buttons on it still work.</string>
-    <string name="ov_zone_camera">R: camera, aim</string>
-    <string name="ov_zone_run">L: move</string>
+    <string name="ov_zones_hint">Put your finger anywhere in the area and drag: no need to reach for the stick. It is invisible while playing, and the buttons on it still work.\n\nR: drag keeps turning the camera while you hold. With R: swipe it follows your finger as in mobile games.</string>
+    <string name="ov_zone_camera">R: drag</string>
+    <string name="ov_zone_run">L: run</string>
     <string name="ov_zone_draw">Draw the area on the screen</string>
     <string name="ov_zone_draw_hint">%1$s: drag a frame where your finger should be</string>
     <string name="ov_zone_small">Too small. Draw a larger frame.</string>
@@ -376,4 +376,24 @@
     <string name="ov_swap_hint">The two buttons trade places in the whole layout, also beyond the rim and when pulled. Everything stays where your thumb knows it.</string>
     <string name="ov_swapped">Swapped: %1$s</string>
     <string name="ov_swap_reset">Back to the original buttons</string>
+    <string name="ov_camera">Turning the camera</string>
+    <string name="ov_camera_add">Add a swipe area on the right half</string>
+    <string name="ov_camera_all">Camera of the whole layout</string>
+    <string name="ov_camera_tilt">Drag like a stick</string>
+    <string name="ov_camera_swipe">Mobile swipe</string>
+    <string name="ov_camera_tilt_hint">The camera keeps turning while you hold the finger away from where it started, faster the farther it is.</string>
+    <string name="ov_camera_swipe_hint">The camera turns as far as you swipe and stops with your finger. Goes for all R areas, and for buttons that are held and pulled to aim. Set the camera sensitivity in the game to the highest: a swipe cannot turn faster than the game does.</string>
+    <string name="ov_camera_mouse_hint">The most exact, but the game has to take mouse and gamepad at the same time. If its button hints flicker or presses get lost, choose swiping.</string>
+    <string name="ov_swipe_speed">Swipe sensitivity</string>
+    <string name="ov_swipe_dead">Dead zone of the game</string>
+    <string name="ov_swipe_dead_hint">While streaming, drag this up from 0 and let go as soon as the camera starts to turn by itself. Then small swipes work too.</string>
+    <string name="ov_swipe_coast">Finish turning after a fast swipe</string>
+    <string name="ov_swipe_coast_hint">More if fast swipes turn too little, less if the camera drifts on after your finger has stopped.</string>
+    <string name="ov_swipe_upright">Up and down compared to sideways</string>
+    <string name="ov_swipe_curve">Stick curve of the game</string>
+    <string name="ov_swipe_curve_hint">Raise it if slow swipes feel stiff and fast ones jump.</string>
+    <string name="ov_zone_swipe">Swipe area: camera</string>
+    <string name="ov_zone_swipes">R: swipe</string>
+    <string name="ov_guide_swipe">swipe like in a mobile game: the camera turns as far as your finger</string>
+    <string name="ov_guide_mouse">moves the mouse</string>
 </resources>

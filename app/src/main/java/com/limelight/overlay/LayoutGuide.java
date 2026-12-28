@@ -190,6 +190,8 @@ final class LayoutGuide extends LinearLayout {
                 OverlayItem item = layout.items.get(i);
                 List<String[]> lines = lines(ui.context, item, uses), was = lines(ui.context, preset.items.get(i), uses);
                 for (int k = 0; k < lines.size(); k++) lines.get(k)[2] = was.get(k)[2];
+                String camera = item.camera(layout);
+                if (!camera.equals(OverlayItem.TILT)) lines.add(new String[]{"", ui.string(camera.equals(OverlayItem.SWIPE) ? R.string.ov_guide_swipe : R.string.ov_guide_mouse), ""});
                 View row = row(item, lines, uses);
                 rows.put(item, row);
                 list.addView(row);

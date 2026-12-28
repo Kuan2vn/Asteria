@@ -551,6 +551,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
             hideMenu();
             controls.openSwaps();
         }));
+        if (controls.turnsCamera()) {
+            row.addView(ui.button(R.drawable.ic_ov_camera, getString(R.string.ov_camera), false, () -> {
+                hideMenu();
+                controls.openCamera();
+            }));
+        }
         row.addView(ui.button(R.drawable.ic_ov_palette, getString(R.string.qm_controls_look), false, () -> {
             hideMenu();
             controls.openLook();

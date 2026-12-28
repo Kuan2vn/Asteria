@@ -39,6 +39,9 @@ application id: installing one replaces the other and keeps your PCs and setting
   group or leave it out, pull the corner to resize them all.
 - **Drag areas**: draw an area anywhere, for example above X Y A B, and drag in it to move the right or left stick. Or put
   a small R at the left edge, to aim with the left hand while the right hand fires. One ready shooter layout does both.
+- **Swipe to aim**: games with a gamepad want the right stick, phones are made for swiping. "Turning the camera" in the quick
+  menu changes a layout from dragging to swiping as in mobile games and back: the camera turns as far as your finger goes,
+  with the dead zone of the game made up for. The finger on the trigger can aim the same way.
 - **Explained**: the "i" on each layout lists what every button does, with its meaning in the game. "How to combine" in
   the editor has ten examples of buttons that do several things, ready to use.
 - **Fits hands and screen**: buttons have their real size in millimetres on a phone, a tablet or a foldable. Rest both
@@ -93,6 +96,8 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
   "Cách gán và mẫu" có 10 ví dụ lấy dùng ngay.
 - Cỡ nút: bấm "Cỡ nút" trong menu nhanh, chọn Nhỏ, Vừa, To hoặc kéo thanh. Nút to nhỏ quanh ngón cái nên không lệch tầm
   tay, khoảng cách giữa các nút chỉnh riêng được.
+- Vuốt để ngắm như game mobile: bấm "Xoay camera" trong menu nhanh, chọn "Vuốt như mobile". Mọi vùng kéo R của bố
+  cục đổi thành vùng vuốt, bấm lại là về như cũ. Trong game đặt độ nhạy camera cao nhất, rồi chỉnh "Vùng chết của game".
 - Đổi nút: bạn đã đổi nút trong game, ví dụ né từ A sang B? Bấm "Đổi nút" trong menu nhanh, chọn hai mũi tên ở hàng của
   nút né rồi chọn B. Bố cục giữ nguyên, chỉ hai nút đổi cho nhau.
 - Dời cả cụm: Sửa nút, chọn Kéo "Cả cụm", kéo một nút là cả cụm đi theo. Chạm để thêm hoặc bỏ nút khỏi cụm.

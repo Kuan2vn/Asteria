@@ -4,6 +4,7 @@ import static com.limelight.overlay.InputCodes.*;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.SparseIntArray;
 
 import com.limelight.overlay.OverlayItem.Step;
@@ -30,6 +31,11 @@ final class InputDispatcher {
     /** Directions of the sticks held by buttons, one bit for each code from PAD_LS_UP on. */
     private int tilted;
     private final Runnable sendPadAgain = this::sendPad;
+    /** Games look at the stick 60 times a second or more often. */
+    private static final int SWIPE_MS = 8, TRIAL_MS = 3000;
+    final Swipe swipe = new Swipe();
+    private boolean swiping;
+    private final Runnable goOnSwiping = this::goOnSwiping, endTrial = () -> tryTilt(0);
 
     InputDispatcher(InputSink sink) {
         this.sink = sink;
@@ -139,6 +145,26 @@ final class InputDispatcher {
         if (sx == 0 && sy == 0) repeatPad();
     }
 
+    /** A finger has moved this far, in millimetres, and the camera follows. */
+    void swipe(float dx, float dy) {
+        swipe.add(dx, dy);
+        if (swiping) return;
+        goOnSwiping();
+    }
+
+    private void goOnSwiping() {
+        swiping = swipe.step(SystemClock.uptimeMillis());
+        stick(swipe, false, swipe.tiltX, swipe.tiltY);
+        if (swiping) handler.postDelayed(goOnSwiping, SWIPE_MS);
+    }
+
+    /** Tilts the right stick this far to the right to find out when a game reacts. It lets go by itself. */
+    void tryTilt(float tilt) {
+        handler.removeCallbacks(endTrial);
+        stick(endTrial, false, tilt, 0);
+        if (tilt != 0) handler.postDelayed(endTrial, TRIAL_MS);
+    }
+
     private void sendPad() {
         sink.gamepad(buttons, leftTrigger, rightTrigger, axis(2, leftX), axis(0, leftY), axis(6, rightX), axis(4, rightY));
     }
@@ -246,6 +272,10 @@ final class InputDispatcher {
             held.removeAt(i);
             send(code, false);
         }
+        handler.removeCallbacks(goOnSwiping);
+        handler.removeCallbacks(endTrial);
+        swiping = false;
+        swipe.stop();
         leftFingers.clear();
         rightFingers.clear();
         stick(this, true, 0, 0);

@@ -100,6 +100,9 @@ final class OverlayLayout {
     private boolean ready;
     /** Buttons that were exchanged because the player did so in the game: those of the preset, and what is pressed instead. */
     final Map<Integer, Integer> swapped = new TreeMap<>();
+    /** How fingers turn the camera here, one of {@link OverlayItem#TILT}, SWIPE and MOUSE, and the game they do it in. */
+    String camera = OverlayItem.TILT;
+    Swipe.Game game = new Swipe.Game();
 
     /** The arrangement in an area: how large, and how far each half moves to the thumb. */
     private final class Fit {
@@ -573,6 +576,23 @@ final class OverlayLayout {
         return max < min ? (min + max) / 2 : Math.max(min, Math.min(max, v));
     }
 
+    /** All areas and sticks turn the camera this way from now on. A button that was given a way of its own keeps it, for the wheel of weapons. */
+    void turnCamera(String camera) {
+        this.camera = camera;
+        for (OverlayItem item : items) if (item.type.equals(OverlayItem.STICK)) item.camera = null;
+    }
+
+    boolean turnsCamera() {
+        for (OverlayItem item : items) if (item.turnsCamera()) return true;
+        return false;
+    }
+
+    /** Room for the finger to swipe, rather than only a stick. */
+    boolean hasCameraZone() {
+        for (OverlayItem item : items) if (item.isZone() && item.turnsCamera()) return true;
+        return false;
+    }
+
     boolean isReady() {
         return ready;
     }
@@ -620,6 +640,8 @@ final class OverlayLayout {
         shape = other.shape;
         dpad = other.dpad;
         size = other.size;
+        camera = other.camera;
+        game = other.game;
         return this;
     }
 
@@ -641,6 +663,8 @@ final class OverlayLayout {
         if (!dpad.isEmpty()) o.put("dpad", dpad);
         if (ready) o.put("ready", true);
         if (size != 1) o.put("size", Math.round(size * 100) / 100.0);
+        if (!camera.equals(OverlayItem.TILT)) o.put("camera", camera);
+        if (!game.isUsual()) o.put("game", game.toJson());
         if (!swapped.isEmpty()) {
             JSONArray pairs = new JSONArray();
             for (Map.Entry<Integer, Integer> now : swapped.entrySet()) pairs.put(new JSONArray().put(now.getKey()).put(now.getValue()));
@@ -662,6 +686,8 @@ final class OverlayLayout {
         layout.dpad = o.optString("dpad");
         layout.ready = o.optBoolean("ready");
         layout.size = Math.max(0.5f, Math.min(2, (float) o.optDouble("size", 1)));
+        layout.camera = o.optString("camera", OverlayItem.TILT);
+        layout.game = Swipe.Game.fromJson(o.optJSONArray("game"));
         JSONArray pairs = o.optJSONArray("swapped");
         for (int i = 0; pairs != null && i < pairs.length(); i++) layout.swapped.put(pairs.getJSONArray(i).getInt(0), pairs.getJSONArray(i).getInt(1));
         layout.landscapeRest = Rest.fromJson(o.optJSONArray("landscapeRest"));

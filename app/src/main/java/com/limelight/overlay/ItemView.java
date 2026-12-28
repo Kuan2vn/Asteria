@@ -50,6 +50,8 @@ final class ItemView extends View {
     private OverlayTheme theme;
     private int opacity;
     private String sharedShape = "", sharedDpad = "";
+    /** How it turns the camera, if it does. */
+    private String camera = OverlayItem.TILT;
     boolean vibrate;
     /** On the right half of the screen. */
     boolean right;
@@ -160,6 +162,7 @@ final class ItemView extends View {
         opacity = item.opacity != null ? item.opacity : layout.opacity;
         sharedShape = layout.shape;
         sharedDpad = layout.dpad;
+        camera = item.camera(layout);
         invalidate();
     }
 
@@ -183,7 +186,8 @@ final class ItemView extends View {
         switch (item.type) {
             case OverlayItem.STICK:
                 float cx = moving ? centerX : getWidth() / 2f, cy = moving ? centerY : getHeight() / 2f;
-                if (!moving && shape().equals(ButtonShape.HIDDEN)) break;
+                // Nothing in the picture while swiping: there is no middle to come back to
+                if ((!moving || camera.equals(OverlayItem.SWIPE)) && shape().equals(ButtonShape.HIDDEN)) break;
                 float size = 2 * radius();
                 if (item.free) {
                     // Only the picture stays inside
@@ -191,7 +195,7 @@ final class ItemView extends View {
                     cy = Math.max(size / 2, Math.min(getHeight() - size / 2, cy));
                 }
                 theme.drawStick(canvas, mm, size, size, cx, cy, knobX, knobY, moving, twice || beyond, opacity,
-                        !item.label.isEmpty() ? item.label : !editing || !item.isZone() ? "" : item.target.equals(OverlayItem.PAD_LEFT) ? "L" : item.target.equals(OverlayItem.PAD_RIGHT) ? "R" : "");
+                        !item.label.isEmpty() ? item.label : !editing || !item.isZone() ? "" : item.target.equals(OverlayItem.PAD_LEFT) ? "L" : item.target.equals(OverlayItem.PAD_RIGHT) ? camera.equals(OverlayItem.SWIPE) ? "↔R" : "R" : "");
                 break;
             case OverlayItem.DPAD:
                 theme.drawDpad(canvas, mm, getWidth(), getHeight(), directions, opacity, shape());
@@ -335,8 +339,18 @@ final class ItemView extends View {
     /** One finger holds the button and aims, turns or runs. */
     private void pull(float x, float y) {
         float dx = (x - fromX) / mm.x, dy = (y - fromY) / mm.y;
-        if (item.drag.equals(OverlayItem.MOUSE)) {
+        if (item.drag.equals(OverlayItem.MOUSE) || camera.equals(OverlayItem.MOUSE)) {
             moveMouse(dx, dy);
+            return;
+        }
+        if (camera.equals(OverlayItem.SWIPE)) {
+            // Pressing alone must not move the sight, and neither must the end of that
+            if (pulled) swipe(x, y);
+            else if (Math.hypot(dx, dy) >= STILL) {
+                pulled = true;
+                fromX = x;
+                fromY = y;
+            }
             return;
         }
         float far = (float) Math.hypot(dx, dy), reach = PULL * 100 / item.gain;
@@ -352,8 +366,16 @@ final class ItemView extends View {
         }
     }
 
+    private void swipe(float x, float y) {
+        float gain = item.gain / 100f;
+        dispatcher.swipe((x - fromX) / mm.x * gain, (y - fromY) / mm.y * gain);
+        fromX = x;
+        fromY = y;
+    }
+
     private void moveMouse(float dx, float dy) {
         float gain = MOUSE_GAIN * item.gain / 100;
+        if (camera.equals(OverlayItem.MOUSE)) gain *= dispatcher.swipe.game.speed / 100f;
         int countsX = Math.round(dx * gain), countsY = Math.round(dy * gain);
         if (countsX == 0 && countsY == 0) return;
         // What is too little to send now counts the next time
@@ -402,6 +424,16 @@ final class ItemView extends View {
                     wandered = true;
                     dispatcher.cancel(longer);
                 }
+                if (camera.equals(OverlayItem.SWIPE)) {
+                    swipe(event.getX(), event.getY());
+                    // Nothing to draw, so the stream is not disturbed
+                    if (item.isZone()) return;
+                    if (item.free) {
+                        centerX = event.getX();
+                        centerY = event.getY();
+                    }
+                    break;
+                }
                 // The finger may leave a small area, but not the way it needs to aim well
                 float travel = Math.max(radius() * 0.75f, item.free ? PULL * mm.x : 0);
                 knobX = (event.getX() - centerX) / travel;
@@ -411,7 +443,7 @@ final class ItemView extends View {
                 float share = Math.min(item.gain / 100f, length > 0 ? 1 / length : 1);
                 knobX *= share;
                 knobY *= share;
-                if (item.target.equals(OverlayItem.MOUSE)) moveMouse((event.getX() - fromX) / mm.x, (event.getY() - fromY) / mm.y);
+                if (item.target.equals(OverlayItem.MOUSE) || camera.equals(OverlayItem.MOUSE)) moveMouse((event.getX() - fromX) / mm.x, (event.getY() - fromY) / mm.y);
                 else if (isAnalog()) dispatcher.stick(this, left, knobX, knobY);
                 else steer(directionsOf(knobX, knobY, 0.35f));
                 break;

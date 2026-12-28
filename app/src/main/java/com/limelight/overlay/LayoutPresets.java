@@ -52,7 +52,7 @@ final class LayoutPresets {
     }
 
     /** Goes up when buttons of presets get other places. */
-    static final int VERSION = 1;
+    static final int VERSION = 2;
 
     static final int[] GROUPS = {R.string.ov_group_shoot, R.string.ov_group_melee, R.string.ov_group_role, R.string.ov_group_race, R.string.ov_group_plain};
 
@@ -461,7 +461,10 @@ final class LayoutPresets {
         left(control(STICK, PAD_LEFT).on(RIM, beyondRim), 0, 0, 2.4f);
         left(control(DPAD, PAD_DPAD), 3, 2.6f, 1.9f);
         left(button(PAD_LT).drag(PAD_LEFT), 7, RING, 1.1f);
-        left(button(PAD_LB).drag(pulledShoulder), 8, RING, 1.1f);
+        OverlayItem shoulder = button(PAD_LB).drag(pulledShoulder);
+        // The wheel of weapons wants a stick that stays tilted, however the camera turns
+        if (pulledShoulder.equals(PAD_RIGHT)) shoulder.camera = OverlayItem.TILT;
+        left(shoulder, 8, RING, 1.1f);
     }
 
     private void corner() {

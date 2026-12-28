@@ -385,6 +385,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         for (ItemView view : items) {
             view.setLook(theme, layout);
         }
+        dispatcher.swipe.game = layout.game;
     }
 
     void applyLook() {
@@ -783,6 +784,15 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     /** For games where the player has changed the buttons. */
     public void openSwaps() {
         LayoutGuide.ofActive(this, null);
+    }
+
+    /** Whether a finger can turn the camera in the layout in use. */
+    public boolean turnsCamera() {
+        return store.active().turnsCamera();
+    }
+
+    public void openCamera() {
+        LayoutSheets.camera(this, null);
     }
 
     public void openLook() {

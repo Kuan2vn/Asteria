@@ -24,6 +24,8 @@ final class OverlayItem {
     static final String MOUSE = "mouse";
     /** Pulling a held button presses the action of that direction. */
     static final String WAYS = "ways";
+    /** How a finger turns the camera: it holds the stick tilted, or swipes as in a mobile game. With {@link #MOUSE} it moves the mouse. */
+    static final String TILT = "tilt", SWIPE = "swipe";
     /** What else a finger can do with an item. The names are stored in layouts. A button knows HOLD and the four directions, a stick the first four. */
     static final String TAP = "tap", TWICE = "twice", HOLD = "hold", RIM = "rim";
     static final String[] WAY = {"up", "down", "left", "right"};
@@ -115,6 +117,8 @@ final class OverlayItem {
     String shape = "";
     /** Held and pulled, a button also moves a stick or the mouse, or presses one of four others. Empty for no. */
     String drag = "";
+    /** TILT, SWIPE or MOUSE when it turns the camera in another way than the rest of the layout, or null. */
+    String camera;
     /** The four directions are pressed without the button itself, not together with it. */
     boolean alone;
     /** How quickly pulling moves a stick or the mouse, in percent. */
@@ -153,6 +157,21 @@ final class OverlayItem {
         return item;
     }
 
+    /** Whether a finger on it moves the right stick. */
+    boolean turnsCamera() {
+        return (type.equals(STICK) ? target : type.equals(BUTTON) ? drag : "").equals(PAD_RIGHT);
+    }
+
+    String camera(OverlayLayout layout) {
+        return !turnsCamera() ? TILT : camera != null ? camera : layout.camera;
+    }
+
+    /** Follows the layout as long as that turns it in the same way. */
+    OverlayItem camera(String camera, OverlayLayout layout) {
+        this.camera = !turnsCamera() || camera.equals(layout.camera) ? null : camera;
+        return this;
+    }
+
     boolean isZone() {
         return free && shape.equals(ButtonShape.HIDDEN);
     }
@@ -189,6 +208,7 @@ final class OverlayItem {
         if (!drag.isEmpty()) {
             item.drag = drag;
             item.alone = alone;
+            item.camera = camera;
         }
         item.toggle |= toggle;
         item.repeat |= repeat;
@@ -206,6 +226,7 @@ final class OverlayItem {
         copy.target = target;
         copy.shape = shape;
         copy.drag = drag;
+        copy.camera = camera;
         copy.free = free;
         for (Map.Entry<String, OverlayItem> action : more.entrySet()) copy.on(action.getKey(), copyKeys(action.getValue()));
         return copy;
@@ -294,6 +315,7 @@ final class OverlayItem {
         if (!label.isEmpty() && type.equals(BUTTON)) return label;
         switch (type) {
             case STICK:
+                if (isZone() && SWIPE.equals(camera)) return context.getString(R.string.ov_zone_swipe);
                 return (isZone() ? context.getString(R.string.ov_zone) + ": " : "") + context.getString(target.equals(MOUSE) ? R.string.ov_tab_mouse_only : target.equals(PAD_LEFT) ? R.string.ov_left_stick :
                         target.equals(PAD_RIGHT) ? R.string.ov_right_stick :
                         target.equals(WASD) ? R.string.ov_stick_wasd : R.string.ov_stick_arrows);
@@ -359,6 +381,7 @@ final class OverlayItem {
         if (!shape.isEmpty()) o.put("shape", shape);
         if (!drag.isEmpty()) o.put("drag", drag);
         if (alone) o.put("alone", true);
+        if (camera != null) o.put("camera", camera);
         if (gain != 100) o.put("gain", gain);
         if (!more.isEmpty() || type.equals(STICK)) {
             JSONObject actions = new JSONObject();
@@ -387,6 +410,7 @@ final class OverlayItem {
         item.shape = o.optString("shape");
         item.drag = o.optString("drag");
         item.alone = o.optBoolean("alone");
+        item.camera = o.has("camera") ? o.getString("camera") : null;
         item.gain = Math.max(20, Math.min(400, o.optInt("gain", 100)));
         JSONObject actions = o.optJSONObject("more");
         if (actions == null) {

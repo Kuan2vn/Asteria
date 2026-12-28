@@ -282,9 +282,9 @@
     <string name="ov_layout_few_hint">Đặt ngón cái ở đâu cũng được: nửa trái chạy, nửa phải xoay camera, chạm là nhảy (A). Hình thoáng nhất.</string>
     <string name="ov_zone">Vùng kéo</string>
     <string name="ov_zones">Vùng kéo R, L</string>
-    <string name="ov_zones_hint">Đặt ngón vào đâu trong vùng rồi kéo cũng được, khỏi với tới cần. Khi chơi vùng này tàng hình, nút nằm trên nó vẫn bấm bình thường.</string>
-    <string name="ov_zone_camera">R: camera, ngắm</string>
-    <string name="ov_zone_run">L: di chuyển</string>
+    <string name="ov_zones_hint">Đặt ngón vào đâu trong vùng rồi kéo cũng được, khỏi với tới cần. Khi chơi vùng này tàng hình, nút nằm trên nó vẫn bấm bình thường.\n\nR: kéo thì giữ ngón là camera quay tiếp. R: vuốt thì camera theo ngón như game mobile.</string>
+    <string name="ov_zone_camera">R: kéo</string>
+    <string name="ov_zone_run">L: chạy</string>
     <string name="ov_zone_draw">Tự vẽ vùng trên màn hình</string>
     <string name="ov_zone_draw_hint">%1$s: kéo một khung ở chỗ bạn muốn đặt ngón</string>
     <string name="ov_zone_small">Vùng hơi nhỏ, hãy kéo khung to hơn</string>
@@ -376,4 +376,24 @@
     <string name="ov_swap_hint">Hai nút đổi cho nhau trong cả bố cục, kể cả khi đẩy cần quá mép hay kéo. Vị trí giữ nguyên nên ngón cái không phải học lại.</string>
     <string name="ov_swapped">Đã đổi nút: %1$s</string>
     <string name="ov_swap_reset">Về nút gốc</string>
+    <string name="ov_camera">Xoay camera</string>
+    <string name="ov_camera_add">Thêm vùng vuốt ở nửa phải</string>
+    <string name="ov_camera_all">Camera của cả bố cục</string>
+    <string name="ov_camera_tilt">Kéo như cần</string>
+    <string name="ov_camera_swipe">Vuốt như mobile</string>
+    <string name="ov_camera_tilt_hint">Kéo ngón rồi giữ thì camera quay mãi, kéo càng xa quay càng nhanh.</string>
+    <string name="ov_camera_swipe_hint">Vuốt bao xa camera quay bấy nhiêu, dừng ngón là dừng. Áp dụng cho mọi vùng R và các nút giữ rồi kéo để ngắm. Trong game nên đặt độ nhạy camera cao nhất: game quay chậm thì vuốt cũng không nhanh hơn được.</string>
+    <string name="ov_camera_mouse_hint">Chính xác nhất, nhưng game phải nhận chuột và tay cầm cùng lúc. Nếu hình nút trong game nhấp nháy hoặc bấm bị hụt, hãy chọn vuốt.</string>
+    <string name="ov_swipe_speed">Độ nhạy vuốt</string>
+    <string name="ov_swipe_dead">Vùng chết của game</string>
+    <string name="ov_swipe_dead_hint">Khi đang stream, kéo thanh này từ 0 lên, camera vừa tự quay thì thả ra. Đặt đúng thì vuốt nhẹ cũng ăn.</string>
+    <string name="ov_swipe_coast">Quay nốt sau cú vuốt nhanh</string>
+    <string name="ov_swipe_coast_hint">Tăng nếu vuốt nhanh mà quay chưa đủ, giảm nếu dừng ngón rồi camera vẫn trôi.</string>
+    <string name="ov_swipe_upright">Dọc so với ngang</string>
+    <string name="ov_swipe_curve">Đường cong cần của game</string>
+    <string name="ov_swipe_curve_hint">Tăng nếu vuốt chậm thấy ì còn vuốt nhanh thì vọt.</string>
+    <string name="ov_zone_swipe">Vùng vuốt camera</string>
+    <string name="ov_zone_swipes">R: vuốt</string>
+    <string name="ov_guide_swipe">vuốt như game mobile: ngón đi bao xa, camera quay bấy nhiêu</string>
+    <string name="ov_guide_mouse">di chuột</string>
 </resources>

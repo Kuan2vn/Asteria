@@ -364,26 +364,92 @@ final class LayoutSheets {
         }
     }
 
-    interface OnTarget {
-        void draw(String target);
+    interface OnZone {
+        void draw(OverlayItem zone);
     }
 
     interface OnPlace {
         void add(OverlayItem item, RectF place);
     }
 
-    /** An area to drag a stick in: drawn by hand, or at one of the places people use. */
-    static void zones(OverlayManager manager, OnTarget draw, OnPlace add) {
+    /** How fingers turn the camera in this layout, and what that needs to know about the game. */
+    static void camera(OverlayManager manager, Runnable before) {
+        // At the side, so the game can be watched
+        fillCamera(manager, manager.openSheet(manager.ui.string(R.string.ov_camera), Gravity.CENTER_VERTICAL | Gravity.START).content, before);
+    }
+
+    private static void fillCamera(OverlayManager manager, LinearLayout list, Runnable before) {
+        Ui ui = manager.ui;
+        OverlayLayout layout = manager.store.active();
+        list.removeAllViews();
+        list.addView(ui.choices(cameras(ui), CAMERAS.indexOf(layout.camera), picked -> {
+            if (before != null) before.run();
+            layout.turnCamera(CAMERAS.get(picked));
+            manager.store.save();
+            manager.applyLook();
+            list.post(() -> fillCamera(manager, list, before));
+        }));
+        boolean swipes = false, mouse = false;
+        for (OverlayItem item : layout.items) {
+            swipes |= item.camera(layout).equals(OverlayItem.SWIPE);
+            mouse |= item.camera(layout).equals(OverlayItem.MOUSE);
+        }
+        list.addView(ui.note(ui.string(layout.camera.equals(OverlayItem.SWIPE) ? R.string.ov_camera_swipe_hint :
+                layout.camera.equals(OverlayItem.MOUSE) ? R.string.ov_camera_mouse_hint : R.string.ov_camera_tilt_hint)));
+        if (!layout.camera.equals(OverlayItem.TILT) && !layout.hasCameraZone()) {
+            list.addView(ui.button(R.drawable.ic_ov_zone, ui.string(R.string.ov_camera_add), true, () -> {
+                if (before != null) before.run();
+                OverlayItem zone = OverlayItem.zone(OverlayItem.PAD_RIGHT);
+                android.graphics.RectF place = Zones.place(Zones.RIGHT_HALF, OverlayItem.PAD_RIGHT, layout, manager.area());
+                layout.adopt(manager.area());
+                layout.items.add(zone);
+                layout.setPlace(zone, place, manager.areaWidthMm(), manager.areaHeightMm());
+                manager.store.save();
+                manager.rebuildItems();
+                list.post(() -> fillCamera(manager, list, before));
+            }), ui.spaced(0, 4, 0, 8));
+        }
+        if (!swipes && !mouse) return;
+        Swipe.Game game = layout.game;
+        Runnable save = manager.store::save;
+        list.addView(ui.slider(ui.string(R.string.ov_swipe_speed), 20, 400, 10, game.speed, v -> v + "%", v -> game.speed = v, save));
+        if (!swipes) return;
+        list.addView(ui.slider(ui.string(R.string.ov_swipe_dead), 0, 40, 1, game.dead, v -> v + "%", v -> {
+            game.dead = v;
+            manager.dispatcher.tryTilt(v / 100f);
+        }, () -> {
+            manager.dispatcher.tryTilt(0);
+            save.run();
+        }));
+        list.addView(ui.note(ui.string(R.string.ov_swipe_dead_hint)));
+        list.addView(ui.heading(ui.string(R.string.set_advanced)));
+        list.addView(ui.slider(ui.string(R.string.ov_swipe_coast), 0, 400, 20, game.coast, v -> v + " ms", v -> game.coast = v, save));
+        list.addView(ui.note(ui.string(R.string.ov_swipe_coast_hint)));
+        list.addView(ui.slider(ui.string(R.string.ov_swipe_upright), 30, 200, 5, game.upright, v -> v + "%", v -> game.upright = v, save));
+        list.addView(ui.slider(ui.string(R.string.ov_swipe_curve), 100, 250, 10, game.curve, v -> String.format(java.util.Locale.getDefault(), "%.1f", v / 100f), v -> game.curve = v, save));
+        list.addView(ui.note(ui.string(R.string.ov_swipe_curve_hint)));
+    }
+
+    /** The ways to turn the camera, and what they are called. */
+    static final java.util.List<String> CAMERAS = java.util.Arrays.asList(OverlayItem.TILT, OverlayItem.SWIPE, OverlayItem.MOUSE);
+
+    static String[] cameras(Ui ui) {
+        return new String[]{ui.string(R.string.ov_camera_tilt), ui.string(R.string.ov_camera_swipe), ui.string(R.string.ov_tab_mouse_only)};
+    }
+
+    /** An area to drag a stick in: drawn by hand, or at one of the places people use. The first choice is the one opened with. */
+    static void zones(OverlayManager manager, String first, OnZone draw, OnPlace add) {
         Sheet sheet = manager.openSheet(manager.ui.string(R.string.ov_zones), CENTER);
         Ui ui = manager.ui;
         sheet.content.addView(ui.note(ui.string(R.string.ov_zones_hint)));
-        String[] targets = {OverlayItem.PAD_RIGHT, OverlayItem.PAD_LEFT, OverlayItem.MOUSE};
-        String[] target = {targets[0]};
+        String[] targets = {OverlayItem.PAD_RIGHT, OverlayItem.SWIPE, OverlayItem.PAD_LEFT, OverlayItem.MOUSE};
+        String[] target = {first};
+        OverlayLayout layout = manager.store.active();
         LinearLayout ready = ui.column();
         Runnable show = () -> {
             ready.removeAllViews();
             boolean left = target[0].equals(OverlayItem.PAD_LEFT);
-            String small = ui.context.getString(R.string.ov_zone_nub, left ? "L" : target[0].equals(OverlayItem.PAD_RIGHT) ? "R" : ui.string(R.string.ov_tab_mouse_only));
+            String small = ui.context.getString(R.string.ov_zone_nub, left ? "L" : target[0].equals(OverlayItem.MOUSE) ? ui.string(R.string.ov_tab_mouse_only) : "R");
             Object[][] places = {{Zones.ABOVE_RIGHT, R.string.ov_zone_above_right, R.string.ov_zone_above_right_hint},
                     {Zones.SMALL, small, R.string.ov_zone_nub_hint},
                     {Zones.ABOVE_LEFT, R.string.ov_zone_above_left, R.string.ov_zone_above_left_hint},
@@ -394,12 +460,12 @@ final class LayoutSheets {
                 String name = place[1] instanceof String ? (String) place[1] : ui.string((int) place[1]);
                 ready.addView(ui.entry(kind == Zones.SMALL ? R.drawable.ic_ov_add : R.drawable.ic_ov_zone, name, ui.string((int) place[2]), Ui.TEXT, () -> {
                     manager.closeLayer(sheet);
-                    add.add(kind == Zones.SMALL ? OverlayItem.nub(target[0]) : OverlayItem.zone(target[0]),
-                            Zones.place(kind, target[0], manager.store.active(), manager.area()));
+                    add.add(zone(target[0], kind == Zones.SMALL, layout), Zones.place(kind, target[0], layout, manager.area()));
                 }));
             }
         };
-        sheet.content.addView(ui.choices(new String[]{ui.string(R.string.ov_zone_camera), ui.string(R.string.ov_zone_run), ui.string(R.string.ov_tab_mouse_only)}, 0, index -> {
+        sheet.content.addView(ui.choices(new String[]{ui.string(R.string.ov_zone_camera), ui.string(R.string.ov_zone_swipes), ui.string(R.string.ov_zone_run),
+                ui.string(R.string.ov_tab_mouse_only)}, java.util.Arrays.asList(targets).indexOf(first), index -> {
             target[0] = targets[index];
             show.run();
         }));
@@ -407,11 +473,17 @@ final class LayoutSheets {
         wide.topMargin = ui.dp(6);
         sheet.content.addView(ui.button(R.drawable.ic_ov_edit, ui.string(R.string.ov_zone_draw), true, () -> {
             manager.closeLayer(sheet);
-            draw.draw(target[0]);
+            draw.draw(zone(target[0], false, layout));
         }), wide);
         sheet.content.addView(ui.heading(ui.string(R.string.ov_zone_ready)));
         sheet.content.addView(ready);
         show.run();
+    }
+
+    private static OverlayItem zone(String target, boolean small, OverlayLayout layout) {
+        boolean swipe = target.equals(OverlayItem.SWIPE);
+        String moves = swipe ? OverlayItem.PAD_RIGHT : target;
+        return (small ? OverlayItem.nub(moves) : OverlayItem.zone(moves)).camera(swipe ? OverlayItem.SWIPE : OverlayItem.TILT, layout);
     }
 
     static void add(OverlayManager manager, Runnable createShortcut, Runnable addZone, OnItem add) {

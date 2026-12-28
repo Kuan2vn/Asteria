@@ -212,6 +212,9 @@ final class LayoutEditor extends FrameLayout {
             Ui.Flow actions = new Ui.Flow(ui.context, ui.dp(8));
             actions.addView(ui.button(R.drawable.ic_ov_add, ui.string(R.string.ov_add), false, this::add));
             actions.addView(ui.button(R.drawable.ic_ov_zone, ui.string(R.string.ov_zones), false, this::addZone));
+            if (layout().turnsCamera()) {
+                actions.addView(ui.button(R.drawable.ic_ov_camera, ui.string(R.string.ov_camera), false, () -> LayoutSheets.camera(manager, this::noteFromSheet)));
+            }
             actions.addView(ui.button(R.drawable.ic_ov_palette, ui.string(R.string.ov_look), false, () -> LayoutSheets.look(manager, this::noteFromSheet)));
             actions.addView(ui.button(R.drawable.ic_ov_size, ui.string(R.string.ov_sizes), false, () -> LayoutSheets.sizes(manager, this::noteFromSheet)));
             actions.addView(ui.button(R.drawable.ic_ov_swap, ui.string(R.string.ov_swap), false, () -> LayoutGuide.ofActive(manager, this::noteFromSheet)));
@@ -397,16 +400,22 @@ final class LayoutEditor extends FrameLayout {
                 return;
             }
             if (item.drag.isEmpty()) return;
+            addCamera(item);
         } else {
             if (item.isGamepad()) {
                 String[] targets = {OverlayItem.PAD_LEFT, OverlayItem.PAD_RIGHT, OverlayItem.MOUSE};
                 option(R.string.ov_moves, 0, new String[]{ui.string(R.string.ov_left_stick), ui.string(R.string.ov_right_stick), ui.string(R.string.ov_tab_mouse_only)},
-                        java.util.Arrays.asList(targets).indexOf(item.target), picked -> item.target = targets[picked]);
+                        java.util.Arrays.asList(targets).indexOf(item.target), picked -> {
+                            item.target = targets[picked];
+                            fill();
+                        });
             }
+            addCamera(item);
             gesture(item, OverlayItem.TAP, R.string.ov_on_tap);
             gesture(item, OverlayItem.TWICE, R.string.ov_on_twice);
             gesture(item, OverlayItem.HOLD, R.string.ov_on_rest);
-            gesture(item, OverlayItem.RIM, R.string.ov_on_rim);
+            // Swiping has no edge to push beyond
+            if (item.camera(layout()).equals(OverlayItem.TILT)) gesture(item, OverlayItem.RIM, R.string.ov_on_rim);
         }
         boolean[] remembered = new boolean[1];
         body.addView(ui.slider(ui.string(R.string.ov_gain), 30, 300, 10, item.gain, v -> v + "%", v -> {
@@ -414,6 +423,18 @@ final class LayoutEditor extends FrameLayout {
             remembered[0] = true;
             item.gain = v;
         }, () -> remembered[0] = false));
+    }
+
+    /** From an area that is dragged to one that is swiped, and back. */
+    private void addCamera(OverlayItem item) {
+        if (!item.turnsCamera()) return;
+        // The mouse is a choice above already
+        String[] names = java.util.Arrays.copyOf(LayoutSheets.cameras(ui), layout().camera.equals(OverlayItem.MOUSE) ? 3 : 2);
+        option(R.string.ov_camera, 0, names, LayoutSheets.CAMERAS.indexOf(item.camera(layout())), picked -> {
+            item.camera(LayoutSheets.CAMERAS.get(picked), layout());
+            fill();
+        });
+        body.addView(ui.button(R.drawable.ic_ov_camera, ui.string(R.string.ov_camera_all), false, () -> LayoutSheets.camera(manager, this::noteFromSheet)), ui.spaced(0, 2, 0, 6));
     }
 
     private static boolean hasWays(OverlayItem item) {
@@ -487,7 +508,8 @@ final class LayoutEditor extends FrameLayout {
     }
 
     private void addZone() {
-        LayoutSheets.zones(manager, target -> draw(OverlayItem.zone(target)), (item, place) -> insertAt(item, place));
+        boolean swipes = layout().camera.equals(OverlayItem.SWIPE);
+        LayoutSheets.zones(manager, swipes ? OverlayItem.SWIPE : OverlayItem.PAD_RIGHT, this::draw, this::insertAt);
     }
 
     /** Examples that are taken over into the selected button, or become a button of their own. */
