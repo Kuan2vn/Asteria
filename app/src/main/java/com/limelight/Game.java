@@ -1282,6 +1282,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
 
+        // Closed before anything was set up, because the user was away for long
+        if (isFinishing()) return;
+
         // Set requested orientation for possible new screen size
         setPreferredOrientationForActivity();
         updateVideoScaling();

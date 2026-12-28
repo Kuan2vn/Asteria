@@ -325,6 +325,41 @@ final class LayoutSheets {
         return grid;
     }
 
+    interface OnStyle {
+        void pick(KeyboardStyle style);
+    }
+
+    /** Every arrangement of the keyboard as a small picture. */
+    static View keyboards(OverlayManager manager, OnStyle pick) {
+        Ui ui = manager.ui;
+        LinearLayout row = ui.row();
+        Sample[] samples = new Sample[KeyboardStyle.ALL.length];
+        for (int i = 0; i < samples.length; i++) {
+            KeyboardStyle style = KeyboardStyle.ALL[i];
+            KeyboardView keys = new KeyboardView(ui.context, manager.mm, false, (code, down) -> {
+            });
+            keys.setStyle(style, false, manager.store.shortcutKeys ? java.util.Collections.nCopies(4, "") : null);
+            samples[i] = new Sample(manager, (canvas, w, h) -> {
+                float side = w * 0.08f, high = Math.min(h * 0.74f, w * 0.84f * keys.rows() / style.across);
+                if (style == KeyboardStyle.COMPACT) side = w * 0.22f;
+                if (style.isSplit() || side > w * 0.1f) high = h * 0.66f;
+                canvas.translate(side, (h - high) / 2);
+                keys.sketch(canvas, w - 2 * side, high);
+            });
+            samples[i].chosen = manager.keyboardStyle() == style;
+            Sample mine = samples[i];
+            LinearLayout cell = cell(ui, mine, ui.string(style.name), () -> {
+                pick.pick(style);
+                for (Sample sample : samples) sample.choose(sample == mine);
+            });
+            mine.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(112), ui.dp(58)));
+            cell.setPadding(0, 0, ui.dp(8), 0);
+            cell.setContentDescription(ui.string(style.name));
+            row.addView(cell);
+        }
+        return ui.sideways(row);
+    }
+
     @SuppressLint("ViewConstructor")
     static final class Sample extends View {
         interface Painter {

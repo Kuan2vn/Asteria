@@ -81,7 +81,7 @@
     <string name="ov_scroll_speed">Tốc độ cuộn</string>
     <string name="ov_shortcuts">Phím tắt</string>
     <string name="ov_size">Cỡ</string>
-    <string name="ov_size_hint">Hoặc kéo góc dưới của cửa sổ.</string>
+    <string name="ov_size_hint">Hoặc kéo biểu tượng góc ở thanh trên cửa sổ. Chạm biểu tượng đó để khóa tỉ lệ, chạm lần nữa để kéo tự do.</string>
     <string name="ov_stick_arrows">Cần mũi tên</string>
     <string name="ov_stick_wasd">Cần WASD</string>
     <string name="ov_sticks">Cần và D-pad</string>
@@ -397,5 +397,26 @@
     <string name="ov_guide_swipe">vuốt như game mobile: ngón đi bao xa, camera quay bấy nhiêu</string>
     <string name="ov_guide_mouse">di chuột</string>
     <string name="ov_function_row">Luôn hiện hàng F1–F12</string>
-    <string name="ov_function_row_hint">Khi tắt, chúng nằm sau phím ?123 cùng mọi ký hiệu, Home, End và ô số 3×3. Chạm ?123 để lật trang, hoặc giữ ?123, bấm một phím rồi thả ra là về ngay trang chữ.</string>
+    <string name="ov_function_row_hint">Khi tắt, chúng nằm sau phím ?123 cùng mọi ký hiệu, Home, End và ô số 3×3. Chạm ?123 để lật trang. Hoặc giữ ?123 rồi bấm một phím, hoặc vuốt từ ?123 sang phím đó: xong là tự về trang chữ.</string>
+    <string name="ov_keys_pc">Chuẩn PC</string>
+    <string name="ov_keys_pc_hint">5 hàng, phím ở đúng chỗ quen tay. Hợp gõ 10 ngón, hoặc khi cần nhiều phím tắt hơn là gõ chữ.</string>
+    <string name="ov_keys_full">Đầy đủ</string>
+    <string name="ov_keys_full_hint">Luôn hiện F1–F12, Home, End, PgUp, PgDn. Hợp với tablet đặt trên bàn.</string>
+    <string name="ov_keys_alice">Alice</string>
+    <string name="ov_keys_alice_hint">Hai nửa nghiêng theo cánh tay, giữa có khoảng hở. Gõ 10 ngón trên tablet mà cổ tay vẫn thẳng.</string>
+    <string name="ov_keys_thumbs">Hai ngón cái</string>
+    <string name="ov_keys_thumbs_hint">Gõ khi đang cầm máy: mỗi nửa nằm sát một mép, vừa tầm ngón cái. Ở giữa vẫn xem và chạm được hình.</string>
+    <string name="ov_keys_compact">Gọn</string>
+    <string name="ov_keys_compact_hint">10 cột như bàn phím điện thoại nên chữ to. Hợp cầm dọc hoặc gõ một tay.</string>
+    <string name="ov_size_small">Nhỏ</string>
+    <string name="ov_size_medium">Vừa</string>
+    <string name="ov_size_large">To</string>
+    <string name="ov_size_largest">Lớn nhất</string>
+    <string name="ov_size_low">Dẹt</string>
+    <string name="ov_size_fine">Chỉnh thêm</string>
+    <string name="ov_pull_size">Kéo để đổi cỡ, chạm để khóa tỉ lệ</string>
+    <string name="ov_locked">Đã khóa tỉ lệ: rộng và cao đổi cùng nhau</string>
+    <string name="ov_unlocked">Kéo tự do</string>
+    <string name="ov_shortcut_keys">Phím tắt cạnh Space</string>
+    <string name="ov_shortcut_keys_hint">Copy, Paste… Giữ một phím để đổi thành phím khác. Khi tắt, Space dài hơn.</string>
 </resources>

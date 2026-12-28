@@ -33,6 +33,8 @@ final class DockView extends ViewGroup {
     private final ImageView menu, close;
     private final Handle handle;
     private final int bar;
+    /** Width and height of a key in millimetres, in the chosen size. */
+    private float[] key = {8, 7};
     private OverlayTheme theme = OverlayTheme.ALL[0];
 
     DockView(Ui ui, Mm mm, OverlayStore store, KeyboardView keyboard, TouchpadView touchpad, boolean tablet, Owner owner) {
@@ -55,12 +57,17 @@ final class DockView extends ViewGroup {
         addView(handle);
         addView(close);
         addView(keyboard);
+        addView(keyboard.wing);
         addView(touchpad);
         showContent();
     }
 
+    /** Height at the lower edge of the screen that has to stay free. */
+    private int strip;
+
     void showContent() {
         keyboard.setVisibility(store.dockContent == TOUCHPAD ? GONE : VISIBLE);
+        keyboard.wing.setVisibility(store.dockContent != TOUCHPAD && keyboard.style().isSplit() ? VISIBLE : GONE);
         touchpad.setVisibility(store.dockContent == KEYBOARD ? GONE : VISIBLE);
         requestLayout();
     }
@@ -78,18 +85,26 @@ final class DockView extends ViewGroup {
     }
 
     /** Height in millimetres when the user has not chosen one. */
-    static float defaultHeight(float width, float height, int content, float rows) {
+    static float defaultHeight(float width, float height, int content, float keys) {
         if (height > width) {
-            float keys = rows * Math.max(7, Math.min(9, height * 0.047f)), pad = Math.min(60, width * 0.55f);
-            return Math.min(height * 0.62f, 6 + (content == KEYBOARD ? keys : content == TOUCHPAD ? pad : keys + pad));
+            float pad = Math.min(60, width * 0.55f);
+            return Math.min(height * 0.62f, content == KEYBOARD ? keys : content == TOUCHPAD ? pad : keys + pad);
         }
-        return Math.min(height * 0.5f, 6 + rows * 9.5f);
+        return Math.min(height * 0.62f, keys);
+    }
+
+    /** The keyboard in one of the sizes it comes in. */
+    void setKeys(int size, View area, int strip) {
+        this.strip = strip;
+        key = keyboard.style().keySize(size, area.getWidth() / mm.x, area.getHeight() / mm.y, keyboard.rows());
+        showContent();
     }
 
     int heightFor(View area) {
         float width = area.getWidth() / mm.x, height = area.getHeight() / mm.y;
         float chosen = height > width ? store.dockHeightPortrait : store.dockHeightLandscape;
-        float mms = chosen > 0 ? chosen * height : defaultHeight(width, height, store.dockContent, KeyboardView.rows(store.functionRow));
+        float around = (bar + strip) / mm.y + 0.8f;
+        float mms = chosen > 0 ? chosen * height : Math.min(height * 0.62f, around + defaultHeight(width, height, store.dockContent, keyboard.rows() * key[1]));
         return Math.round(Math.max(height * 0.2f, Math.min(height * 0.75f, mms)) * mm.y);
     }
 
@@ -105,26 +120,41 @@ final class DockView extends ViewGroup {
         put(menu, gap, 0, button, bar);
         put(close, width - button - gap, 0, button, bar);
         put(handle, button + gap, 0, width - 2 * (button + gap), bar);
-        int top = bar, room = height - bar - gap, wide = width - 2 * gap;
+        int top = bar, room = height - bar - gap - strip, wide = width - 2 * gap;
+        boolean split = keyboard.style().isSplit(), beside = wide > room * 1.6f;
+        int keysWide = Math.min(wide, mm.w(keyboard.style().across * key[0]));
+        if (split && store.dockContent != TOUCHPAD && (beside || store.dockContent == KEYBOARD)) {
+            // The touchpad between the hands
+            int half = Math.min(keysWide / 2, (wide - (store.dockContent == BOTH ? mm.w(45) : 0)) / 2 - gap);
+            put(keyboard, gap, top, half, room);
+            put(keyboard.wing, width - gap - half, top, half, room);
+            int pad = store.dockContent == BOTH ? Math.min(wide - 2 * (half + gap), mm.w(130)) : 0;
+            put(touchpad, (width - pad) / 2, top, pad, room);
+            return;
+        }
         if (store.dockContent != BOTH) {
             View only = store.dockContent == KEYBOARD ? keyboard : touchpad;
-            // Keys as wide as a phone are of no use on a tablet, so they keep their shape in the middle
-            int most = store.dockContent == KEYBOARD ? mm.w(KeyboardView.COLUMNS * 14) : mm.w(160);
-            int w = Math.min(wide, most);
+            int w = store.dockContent == KEYBOARD ? keysWide : Math.min(wide, mm.w(160));
             put(only, (width - w) / 2, top, w, room);
-        } else if (wide > room * 1.6f) {
-            float share = store.dockKeyboardShare > 0 ? store.dockKeyboardShare : 0.64f;
-            int keys = Math.min(Math.round(wide * share), mm.w(KeyboardView.COLUMNS * 12.5f));
+        } else if (beside) {
+            int keys = Math.round(wide * share(wide));
             int pad = Math.min(wide - keys - gap, mm.w(130));
             int left = (width - keys - pad - gap) / 2;
             put(keyboard, left, top, keys, room);
             put(touchpad, left + keys + gap, top, pad, room);
         } else {
-            int keys = Math.min(Math.round(room * 0.56f), mm.h(KeyboardView.rows(store.functionRow) * 9));
-            int w = Math.min(wide, mm.w(KeyboardView.COLUMNS * 12.5f));
-            put(keyboard, (width - w) / 2, top, w, keys);
-            put(touchpad, (width - w) / 2, top + keys + gap, w, room - keys - gap);
+            int keys = Math.min(Math.round(room * 0.6f), mm.h(keyboard.rows() * key[1])), left = (width - keysWide) / 2;
+            int half = split ? (keysWide - gap) / 2 : keysWide;
+            put(keyboard, left, top, half, keys);
+            if (split) put(keyboard.wing, left + keysWide - half, top, half, keys);
+            put(touchpad, left, top + keys + gap, keysWide, room - keys - gap);
         }
+    }
+
+    /** Part of the width for the keyboard when the touchpad is beside it. */
+    float share(int wide) {
+        return store.dockKeyboardShare > 0 ? store.dockKeyboardShare :
+                Math.max(0.45f, Math.min(0.76f, mm.w(keyboard.style().across * key[0]) / (float) Math.max(1, wide)));
     }
 
     private static void put(View view, int x, int y, int width, int height) {

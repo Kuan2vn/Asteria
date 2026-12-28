@@ -720,7 +720,7 @@ final class OverlayLayout {
     }
 
     /** Where thumbs rest on a screen of this size: from the side edge and from the bottom. */
-    private static float[] thumbs(float width, float height) {
+    static float[] thumbs(float width, float height) {
         float u = unit(width, height);
         return new float[]{LayoutPresets.CENTER * u, LayoutPresets.CENTER * u - low(height, u)};
     }

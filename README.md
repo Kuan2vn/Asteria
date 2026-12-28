@@ -48,8 +48,10 @@ application id: installing one replaces the other and keeps your PCs and setting
   thumbs on the screen for a second and all layouts move there. They keep clear of the camera hole, and a pull from the
   edge does not go back. If a device reports a wrong screen size, a bank card sets it right.
 - **Keyboard and touchpad**: a floating keyboard, shortcut buttons, and a floating touchpad with the gestures of a
-  Windows precision touchpad. The keyboard is a compact PC layout: Esc, `, Ctrl, Win, Alt and the arrows are always there,
-  and ?123 turns the page to every sign, F1 to F12, Home, End and a 3 by 3 number pad.
+  Windows precision touchpad. The keyboard comes in five arrangements (PC, full with F row, Alice for ten fingers, split
+  for two thumbs, compact with ten columns) and five sizes of each. Esc, `, Ctrl, Win, Alt and the arrows are always
+  there, and ?123 turns the page to every sign, F1 to F12, Home, End and more. The space bar starts below X, for the left
+  thumb, and the keys to the right of it hold shortcuts of your choice.
 - **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.
 
 Interface texts of the new parts are in English and Vietnamese.
@@ -91,9 +93,12 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
 - Giữ một mục trong Cài đặt để ghim ra trang đầu hoặc cất vào Nâng cao.
 - Thoát ra hoặc ẩn cửa sổ nổi thì luồng stream vẫn chờ 5 phút (chỉnh được), quay lại là có hình ngay. Nút
   "Tạm dừng" trong menu nhanh cũng vậy, còn "Thoát phiên" thì đóng cả ứng dụng trên PC.
-- Bàn phím: trang chữ theo kiểu bàn phím 60 %, có sẵn Esc, ` ~, Ctrl, Win, Alt, Del và mũi tên. Chạm ?123 để lật sang mọi
-  ký hiệu, F1–F12, Home, End và ô số 3×3; giữ ?123 rồi bấm một phím thì thả ra là về trang chữ. Muốn hàng F luôn hiện thì
-  bật trong menu ba chấm của bàn phím.
+- Bàn phím có 5 kiểu (Chuẩn PC, Đầy đủ, Alice, Hai ngón cái, Gọn), mỗi kiểu 5 cỡ, chọn trong menu ba chấm của bàn phím.
+  Màn ngang và màn dọc nhớ kiểu riêng. Space bắt đầu ngay dưới phím X cho người gõ bằng ngón cái trái; bên phải Space là
+  các phím tắt, giữ một phím để đổi.
+- Kéo biểu tượng góc ở thanh trên bàn phím để đổi cỡ. Chạm biểu tượng đó để khóa tỉ lệ, chạm lần nữa để kéo tự do.
+- Chạm ?123 để lật sang mọi ký hiệu, F1–F12, Home, End. Vuốt từ ?123 sang một phím rồi thả ra là tự về trang chữ. Muốn
+  hàng F luôn hiện thì bật trong menu ba chấm.
 - Tay cầm ảo có 25 bố cục sẵn, xếp theo loại hoặc theo tên game. Khi tay cầm đang hiện, menu nhanh có hàng Sửa nút,
   Bố cục, Kiểu dáng. Vào Bố cục là thấy gợi ý hợp với game đang chơi và nút "Tất cả bố cục sẵn".
 - Một nút làm được nhiều việc: Sửa nút, chạm vào nút, phần "Một nút, nhiều việc" (chạm, giữ, kéo, đẩy quá mép).

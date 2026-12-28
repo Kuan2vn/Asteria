@@ -81,7 +81,7 @@
     <string name="ov_scroll_speed">Scroll speed</string>
     <string name="ov_shortcuts">Shortcut buttons</string>
     <string name="ov_size">Size</string>
-    <string name="ov_size_hint">Or pull a lower corner of the window.</string>
+    <string name="ov_size_hint">Or pull the corner icon at the top of the window. Tap that icon to lock the proportions, tap it again to pull freely.</string>
     <string name="ov_stick_arrows">Arrow keys stick</string>
     <string name="ov_stick_wasd">WASD stick</string>
     <string name="ov_sticks">Sticks and D-pads</string>
@@ -397,5 +397,26 @@
     <string name="ov_guide_swipe">swipe like in a mobile game: the camera turns as far as your finger</string>
     <string name="ov_guide_mouse">moves the mouse</string>
     <string name="ov_function_row">F1–F12 always in sight</string>
-    <string name="ov_function_row_hint">Off, they are behind the key ?123, together with all signs, Home, End and a number pad. Tap ?123 to turn the page, or hold it, press a key and let go to come straight back.</string>
+    <string name="ov_function_row_hint">Off, they are behind the key ?123, together with all signs, Home, End and a number pad. Tap ?123 to turn the page. Or hold it and press a key, or slide from it to a key: then the letters come straight back.</string>
+    <string name="ov_keys_pc">PC</string>
+    <string name="ov_keys_pc_hint">The usual places in five rows. For ten fingers, or when keys matter more than letters.</string>
+    <string name="ov_keys_full">Full</string>
+    <string name="ov_keys_full_hint">With F1–F12, Home, End, PgUp and PgDn always in sight. For a tablet on the table.</string>
+    <string name="ov_keys_alice">Alice</string>
+    <string name="ov_keys_alice_hint">Two halves that lean like your arms, with a gap between the hands. Wrists stay straight when you type with ten fingers on a tablet.</string>
+    <string name="ov_keys_thumbs">Two thumbs</string>
+    <string name="ov_keys_thumbs_hint">For typing while you hold the device: a half at each edge, within reach of the thumbs. The picture in between can be seen and touched.</string>
+    <string name="ov_keys_compact">Compact</string>
+    <string name="ov_keys_compact_hint">Ten columns as on a phone, so the letters are large. For a phone held upright, or for one hand.</string>
+    <string name="ov_size_small">Small</string>
+    <string name="ov_size_medium">Medium</string>
+    <string name="ov_size_large">Large</string>
+    <string name="ov_size_largest">Largest</string>
+    <string name="ov_size_low">Low</string>
+    <string name="ov_size_fine">Fine adjustment</string>
+    <string name="ov_pull_size">Pull to resize, tap to lock the proportions</string>
+    <string name="ov_locked">Proportions locked: width and height grow together</string>
+    <string name="ov_unlocked">Free resizing</string>
+    <string name="ov_shortcut_keys">Shortcut keys beside Space</string>
+    <string name="ov_shortcut_keys_hint">Copy, Paste and more. Hold one to change it. Off, the space bar is longer.</string>
 </resources>

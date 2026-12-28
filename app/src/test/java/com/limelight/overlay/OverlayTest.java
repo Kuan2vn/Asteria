@@ -1060,55 +1060,298 @@ public class OverlayTest {
         return field.get(of);
     }
 
-    /** The keys of one page by what is written on them. */
+    /** The keys of one page by what is written on them. Of keys that are there twice, the first. */
     private static java.util.Map<String, RectF> keys(KeyboardView view, int page) throws Exception {
         java.util.Map<String, RectF> keys = new java.util.LinkedHashMap<>();
-        for (List<?> row : ((List<List<List<?>>>) value(view, "pages")).get(page)) {
-            float weight = 0;
-            for (Object key : row) {
-                weight += (float) value(key, "weight");
-                String label = (String) value(key, "label");
-                RectF other = keys.put(label, (RectF) value(key, "area"));
-                // With F1 to F12 above, the digits stay in their row and are on the number pad as well
-                assertTrue("twice " + label, other == null || page == 1 && (boolean) value(view, "functions") && "1234567890-=".contains(label));
-            }
-            assertEquals(KeyboardView.COLUMNS, weight, 0.001f);
+        for (Object key : ((List<List<?>>) value(view, "pages")).get(page)) {
+            String label = (String) value(key, "label");
+            if (!keys.containsKey(label)) keys.put(label, (RectF) value(key, "area"));
         }
         return keys;
     }
 
-    /** Every key once on a page, and nothing a shortcut could need is out of reach. */
-    @Test public void keyboardAndPickerPagesHoldEveryKey() throws Exception {
-        Set<Integer> codes = new HashSet<>();
-        for (boolean functions : new boolean[]{true, false}) {
-            KeyboardView view = new KeyboardView(context, new Mm(metrics()), false, (code, down) -> { });
-            view.setFunctions(functions);
-            view.layout(0, 0, 1400, 500);
+    private static final List<String> OWN = List.of("Copy", "Paste", "Undo", "Alt+Tab");
+
+    private static KeyboardView keyboard(KeyboardStyle style, boolean functions, List<String> own, float width, float height) {
+        KeyboardView view = new KeyboardView(context(), new Mm(context().getResources().getDisplayMetrics()), false, (code, down) -> { });
+        view.setStyle(style, functions, own);
+        view.layout(0, 0, Math.round(width), Math.round(height));
+        return view;
+    }
+
+    private static Context context() {
+        return ApplicationProvider.getApplicationContext();
+    }
+
+    /** The corners of a key as they are drawn. */
+    private static float[] corners(KeyboardView view, Object key) throws Exception {
+        RectF r = (RectF) value(key, "area");
+        float[] at = {r.left, r.top, r.right, r.top, r.right, r.bottom, r.left, r.bottom};
+        if ((boolean) value(key, "leans")) {
+            java.lang.reflect.Method turn = KeyboardView.class.getDeclaredMethod("turn", key.getClass());
+            turn.setAccessible(true);
+            turn.invoke(view, key);
+            ((android.graphics.Matrix) value(view, "matrix")).mapPoints(at);
+        }
+        return at;
+    }
+
+    /** How deep two keys lie in each other, below 0 when they do not touch. */
+    private static float overlap(float[] a, float[] b) {
+        float least = Float.MAX_VALUE;
+        for (float[] shape : new float[][]{a, b}) {
+            for (int i = 0; i < 4; i++) {
+                float nx = shape[(2 * i + 3) % 8] - shape[2 * i + 1], ny = shape[2 * i] - shape[(2 * i + 2) % 8], length = (float) Math.hypot(nx, ny);
+                float[] low = {Float.MAX_VALUE, Float.MAX_VALUE}, high = {-Float.MAX_VALUE, -Float.MAX_VALUE};
+                for (int which = 0; which < 2; which++) {
+                    float[] points = which == 0 ? a : b;
+                    for (int k = 0; k < 8; k += 2) {
+                        float at = (points[k] * nx + points[k + 1] * ny) / length;
+                        low[which] = Math.min(low[which], at);
+                        high[which] = Math.max(high[which], at);
+                    }
+                }
+                least = Math.min(least, Math.min(high[0], high[1]) - Math.max(low[0], low[1]));
+            }
+        }
+        return least;
+    }
+
+    /** In every arrangement and size: no key on another one or outside, and a finger in the middle of a key gets that key. */
+    @Test public void keysOfAllStylesLieSideBySide() throws Exception {
+        java.lang.reflect.Method keyAt = KeyboardView.class.getDeclaredMethod("keyAt", float.class, float.class, boolean.class);
+        keyAt.setAccessible(true);
+        float mm = 10;
+        for (float[] screen : new float[][]{{156, 72}, {72, 156}, {254, 180}, {180, 254}}) {
+            for (KeyboardStyle style : KeyboardStyle.ALL) for (boolean functions : new boolean[]{false, true}) for (List<String> own : java.util.Arrays.asList(OWN, null)) {
+                for (int size = KeyboardStyle.SMALL; size <= KeyboardStyle.LOW; size++) {
+                    float rows = style.rows(functions);
+                    float[] key = style.keySize(size, screen[0], screen[1], rows);
+                    String what = style.id + " " + size + " " + functions + " on " + screen[0] + ", keys " + key[0] + "x" + key[1];
+                    assertTrue(what, key[0] * style.across <= screen[0] && key[1] * rows <= screen[1] * 0.63f && key[1] >= 4.6f);
+                    float width = Math.round(key[0] * style.across * mm / (style.isSplit() ? 2 : 1)), height = Math.round(key[1] * rows * mm);
+                    KeyboardView view = keyboard(style, functions, own, width, height);
+                    for (int page = 0; page < 2; page++) {
+                        view.release();
+                        Field turned = KeyboardView.class.getDeclaredField("page");
+                        turned.setAccessible(true);
+                        turned.set(view, page);
+                        List<?> keys = ((List<List<?>>) value(view, "pages")).get(page);
+                        for (int i = 0; i < keys.size(); i++) {
+                            Object one = keys.get(i);
+                            boolean right = (boolean) value(one, "right");
+                            float[] a = corners(view, one);
+                            float x = (a[0] + a[4]) / 2, y = (a[1] + a[5]) / 2;
+                            assertSame(what + " " + value(one, "label"), one, keyAt.invoke(view, x, y, right));
+                            for (int k = 0; k < 8; k += 2) {
+                                assertTrue(what + " outside " + value(one, "label"), a[k] > -1.5f && a[k] < width + 1.5f && a[k + 1] > -1.5f && a[k + 1] < height + 1.5f);
+                            }
+                            for (int k = i + 1; k < keys.size(); k++) {
+                                if (style.isSplit() && right != (boolean) value(keys.get(k), "right")) continue;
+                                float deep = overlap(a, corners(view, keys.get(k)));
+                                assertTrue(what + ": " + value(one, "label") + " on " + value(keys.get(k), "label") + " " + deep, deep < 0.08f * key[0] * mm);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Someone who types a space with the left thumb finds it below X, and nothing a shortcut could need is out of reach. */
+    @Test public void everyStyleHoldsEveryKey() throws Exception {
+        for (KeyboardStyle style : KeyboardStyle.ALL) for (boolean functions : new boolean[]{true, false}) for (List<String> own : java.util.Arrays.asList(OWN, null)) {
+            KeyboardView view = keyboard(style, functions, own, 1400, 500);
             java.util.Map<String, RectF> letters = keys(view, 0), signs = keys(view, 1);
-            for (String label : new String[]{"Esc", "`", "Backspace", "Tab", "Ctrl", "Win", "Alt", "Shift", "Del", "\\"}) assertTrue(label, letters.containsKey(label));
+            float key = (float) value(view, "keyWidth");
+            RectF space = letters.get(""), x = letters.get("X");
+            assertTrue(style.id + " space " + space, space.left <= x.left + key * 0.3f && space.right >= letters.get("V").right - key * 0.8f);
             // Fingers find these without looking after the page was turned
-            for (String label : new String[]{"Esc", "Backspace", "Tab", "Ctrl", "Win", "Alt", "Shift"}) assertEquals(label, letters.get(label).toString(), signs.get(label).toString());
-            assertEquals(letters.get("?123").toString(), signs.get("ABC").toString());
-            for (char sign : "~!@#$%^&*()_+{}|:\"<>?".toCharArray()) assertTrue("" + sign, signs.containsKey("" + sign));
-            for (int i = 1; i <= 12; i++) assertTrue(signs.containsKey("F" + i));
-            assertEquals(functions, letters.containsKey("F1"));
+            for (String label : new String[]{"Esc", "Backspace", "Tab", "Ctrl", "Alt", "Shift", "Win", "Copy"}) {
+                if (own == null && label.equals("Copy") || style == KeyboardStyle.COMPACT && label.equals("Copy")) continue;
+                RectF one = letters.get(label), other = signs.get(label);
+                assertTrue(style.id + label + one + other, Math.abs(one.left - other.left) + Math.abs(one.right - other.right) + Math.abs(one.top - other.top) < 0.01f);
+            }
+            assertEquals(letters.get("?123").left, signs.get("ABC").left, 0.01f);
+            Set<Integer> codes = new HashSet<>();
+            Set<String> written = new HashSet<>();
+            for (List<?> keys : (List<List<?>>) value(view, "pages")) {
+                for (Object one : keys) {
+                    codes.add((int) value(one, "code"));
+                    written.add((String) value(one, "label"));
+                    written.add((String) value(one, "shifted"));
+                }
+            }
+            for (char c : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`~!@#$%^&*()-_=+[]{}\\|;:'\",.<>/?".toCharArray()) assertTrue(style.id + " " + c, written.contains("" + c));
+            for (int i = 1; i <= 12; i++) assertTrue(style.id + " F" + i, written.contains("F" + i));
+            for (int code : new int[]{0x08, 0x0D, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2C, 0x2D, 0x2E, VK_CAPS, VK_LWIN}) assertTrue(style.id + " " + code, codes.contains(code));
+            assertEquals(functions && style.functions != null || style.functions == null, letters.containsKey("F1"));
+            if (style == KeyboardStyle.COMPACT) continue;
             // Three by three
-            for (int i = 1; i <= 9 && !functions; i++) {
-                assertEquals(signs.get("" + ((i - 1) % 3 + 1)).left, signs.get("" + i).left, 0.01f);
+            for (int i = 1; i <= 9 && !functions && style.functions != null; i++) {
                 assertEquals(signs.get("" + ((i - 1) / 3 * 3 + 1)).top, signs.get("" + i).top, 0.01f);
+                if (style != KeyboardStyle.ALICE) assertEquals(signs.get("" + ((i - 1) % 3 + 1)).left, signs.get("" + i).left, 0.01f);
             }
-            for (List<?> row : ((List<List<List<?>>>) value(view, "pages")).get(0)) for (Object key : row) codes.add((int) value(key, "code"));
         }
-        assertFalse(codes.contains(0xA1) || codes.contains(0xA3) || codes.contains(0xA5));
+    }
+
+    @Test public void pickerPagesHoldEveryKey() {
         for (int[] page : new int[][]{MOUSE, MEDIA, EXTRA, GAMEPAD, APP}) {
-            for (int code : page) {
-                codes.add(code);
-                assertFalse(InputCodes.label(context, code).isEmpty());
+            for (int code : page) assertFalse(InputCodes.label(context, code).isEmpty());
+        }
+        Set<Integer> extra = new HashSet<>();
+        for (int code : EXTRA) extra.add(code);
+        for (int code : new int[]{0x2C, 0x2D, 0x21, 0x22, 0x23, 0x24, 0x5D, 0xC0, 0xA1, 0xA3, 0xA5}) assertTrue(extra.contains(code));
+    }
+
+    @Test public void shortcutKeysAreTappedOrHeld() throws Exception {
+        List<String> typed = new ArrayList<>();
+        KeyboardView view = new KeyboardView(context, new Mm(metrics()), false, new KeyboardView.Listener() {
+            @Override
+            public void onKey(int code, boolean down) {
+                typed.add(Integer.toHexString(code) + (down ? "+" : "-"));
             }
+
+            @Override
+            public void onShortcut(int index, boolean held) {
+                typed.add((held ? "change " : "play ") + index);
+            }
+        });
+        view.setStyle(KeyboardStyle.PC, false, OWN);
+        new android.widget.FrameLayout(context).addView(view);
+        view.layout(0, 0, 1400, 500);
+        RectF paste = keys(view, 0).get("Paste");
+        tap(view, paste);
+        assertEquals(List.of("play 1"), typed);
+        typed.clear();
+        finger(view, 0, paste.centerX(), paste.centerY());
+        pass(1000);
+        finger(view, 1, paste.centerX(), paste.centerY());
+        assertEquals(List.of("change 1"), typed);
+    }
+
+    /** Both halves are views of their own, with one memory of what is held. */
+    @Test public void splitHalvesTypeTogether() throws Exception {
+        List<String> typed = new ArrayList<>();
+        KeyboardView view = new KeyboardView(context, new Mm(metrics()), false, (code, down) -> typed.add(Integer.toHexString(code) + (down ? "+" : "-")));
+        view.setStyle(KeyboardStyle.THUMBS, false, OWN);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(context);
+        root.addView(view);
+        root.addView(view.wing);
+        view.layout(0, 0, 600, 500);
+        view.wing.frame = 10;
+        view.wing.layout(900, 0, 1520, 520);
+        java.util.Map<String, RectF> keys = keys(view, 0);
+        tap(view, keys.get("Shift"));
+        RectF y = keys.get("Y");
+        for (int action = 0; action < 2; action++) {
+            android.view.MotionEvent event = android.view.MotionEvent.obtain(1000, 1000, action, y.centerX() + 10, y.centerY() + 10, 0);
+            view.wing.dispatchTouchEvent(event);
+            event.recycle();
         }
-        for (int code : new int[]{0x2C, 0x2D, 0x21, 0x22, 0x23, 0x24, 0x5D, 0xC0, 0xA1, 0xA3, 0xA5, 0xAD, 0xAE, 0xAF}) {
-            assertTrue(codes.contains(code));
+        assertEquals(List.of("a0+", "59+", "59-", "a0-"), typed);
+    }
+
+    private static final FloatingPanel.Owner NOBODY = new FloatingPanel.Owner() {
+        @Override
+        public void onMenu(FloatingPanel panel) {
         }
+
+        @Override
+        public void onTuck(FloatingPanel panel) {
+        }
+
+        @Override
+        public void onClose(FloatingPanel panel) {
+        }
+
+        @Override
+        public void onMoved() {
+        }
+
+        @Override
+        public void onArranged(FloatingPanel panel) {
+        }
+
+        @Override
+        public void onLocked(FloatingPanel panel) {
+        }
+    };
+
+    @Test public void lockedWindowsKeepTheirProportions() throws Exception {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(context);
+        root.layout(0, 0, 2000, 1000);
+        android.view.View content = new android.view.View(context);
+        FloatingPanel panel = new FloatingPanel(new Ui(context), new Mm(metrics()), "x", "x", R.drawable.ic_ov_keyboard, content, false, NOBODY);
+        root.addView(panel, new android.widget.FrameLayout.LayoutParams(0, 0));
+        panel.setBase(600, 200);
+        panel.state.x = panel.state.y = 0.5f;
+        android.view.View corner = (android.view.View) value(panel, "size");
+        for (int round = 0; round < 3; round++) {
+            panel.state.width = panel.state.height = 1;
+            panel.arrange();
+            android.view.ViewGroup.LayoutParams size = panel.getLayoutParams();
+            panel.layout(0, 0, size.width, size.height);
+            float[][] way = {{0, 0, 0}, {2, 150, -10}, {2, 300, -20}, {1, 300, -20}};
+            for (float[] step : way) {
+                android.view.MotionEvent event = android.view.MotionEvent.obtain(1000, 1000, (int) step[0], 500 + step[1], 500 + step[2], 0);
+                corner.dispatchTouchEvent(event);
+                event.recycle();
+            }
+            if (round == 1) {
+                assertEquals(panel.state.width, panel.state.height, 0.001f);
+                assertTrue(panel.state.width > 1.3f);
+            } else {
+                assertEquals(1.5f, panel.state.width, 0.01f);
+                assertEquals(1.1f, panel.state.height, 0.01f);
+            }
+            // A tap on the same corner locks, the next one lets go
+            for (int action = 0; action < 2; action++) {
+                android.view.MotionEvent event = android.view.MotionEvent.obtain(1000, 1000, action, 500, 500, 0);
+                corner.dispatchTouchEvent(event);
+                event.recycle();
+            }
+            assertEquals(round != 1, panel.state.locked);
+        }
+    }
+
+    /** A finger that slides up from the last few millimetres would leave the stream. */
+    @Test public void noKeyIsInTheHomeStrip() throws Exception {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(context);
+        root.layout(0, 0, 2000, 1000);
+        FloatingPanel panel = new FloatingPanel(new Ui(context), new Mm(metrics()), "x", "x", R.drawable.ic_ov_keyboard, new android.view.View(context), false, NOBODY);
+        root.addView(panel, new android.widget.FrameLayout.LayoutParams(0, 0));
+        panel.setBase(600, 200);
+        panel.state.x = 0.5f;
+        panel.state.y = 1;
+        panel.strip = 90;
+        panel.arrange();
+        assertEquals(1000 - 90 + (int) value(panel, "frame"), panel.bounds().bottom, 1);
+        // Even the largest window ends above it
+        panel.state.height = 9;
+        panel.arrange();
+        assertEquals(1000 - 90 + (int) value(panel, "frame"), panel.bounds().bottom, 1);
+        assertTrue("" + panel.bounds(), panel.bounds().top >= -1);
+    }
+
+    @Test public void theKeyboardIsRemembered() {
+        OverlayStore store = new OverlayStore(context);
+        assertEquals(List.of("Copy", "Paste", "Undo", "Alt+Tab"), List.of(store.shortcuts.get(0).title(context), store.shortcuts.get(1).title(context),
+                store.shortcuts.get(2).title(context), store.shortcuts.get(3).title(context)));
+        store.keyboardWide = "alice";
+        store.shortcuts.set(2, OverlayItem.button(VK_LWIN, (int) 'D'));
+        OverlayStore.WindowState state = store.window("keyboard_alice");
+        state.size = KeyboardStyle.LARGE;
+        state.locked = true;
+        store.saveWindow("keyboard_alice", state);
+        OverlayStore again = new OverlayStore(context);
+        assertSame(KeyboardStyle.ALICE, KeyboardStyle.find(again.keyboardWide, false));
+        assertSame(KeyboardStyle.COMPACT, KeyboardStyle.find(again.keyboardUpright, true));
+        assertEquals("Win+D", again.shortcuts.get(2).title(context));
+        assertEquals("Paste", again.shortcuts.get(1).title(context));
+        assertEquals(KeyboardStyle.LARGE, again.window("keyboard_alice").size);
+        assertTrue(again.window("keyboard_alice").locked);
+        assertFalse(again.window("keyboard").locked);
     }
 
     private static void finger(KeyboardView view, int action, float... at) {
@@ -1171,6 +1414,13 @@ public class OverlayTest {
         typed.clear();
         tap(view, letters.get("Q"));
         assertEquals(List.of("51+", "51-"), typed);
+        // Or one finger slides from it to the sign
+        typed.clear();
+        finger(view, 0, page.centerX(), page.centerY());
+        finger(view, 2, at.centerX(), at.centerY());
+        finger(view, 1, at.centerX(), at.centerY());
+        tap(view, letters.get("Q"));
+        assertEquals(List.of("a0+", "32+", "32-", "a0-", "51+", "51-"), typed);
         // Closing it in the middle leaves nothing down
         typed.clear();
         tap(view, letters.get("?123"));

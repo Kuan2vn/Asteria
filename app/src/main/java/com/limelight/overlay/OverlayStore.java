@@ -1,5 +1,7 @@
 package com.limelight.overlay;
 
+import static com.limelight.overlay.InputCodes.*;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -10,6 +12,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Keeps the layouts, and where the keyboard and touchpad windows were left. */
@@ -25,10 +28,16 @@ final class OverlayStore {
         float width = 1, height = 1;
         /** Null to follow the opacity of the layout. */
         Integer opacity;
+        /** One of the sizes of {@link KeyboardStyle}, for a keyboard. */
+        int size = KeyboardStyle.MEDIUM;
+        /** Width and height grow together. */
+        boolean locked;
 
         private JSONObject toJson() throws JSONException {
             JSONObject o = new JSONObject().put("x", x).put("y", y).put("width", width).put("height", height);
             if (opacity != null) o.put("opacity", opacity.intValue());
+            if (size != KeyboardStyle.MEDIUM) o.put("size", size);
+            if (locked) o.put("locked", true);
             return o;
         }
 
@@ -40,6 +49,8 @@ final class OverlayStore {
             s.width = Math.max(0.4f, Math.min(3, (float) o.optDouble("width", 1)));
             s.height = Math.max(0.4f, Math.min(3, (float) o.optDouble("height", 1)));
             s.opacity = o.has("opacity") ? Integer.valueOf(o.optInt("opacity")) : null;
+            s.size = Math.max(0, Math.min(KeyboardStyle.LOW, o.optInt("size", KeyboardStyle.MEDIUM)));
+            s.locked = o.optBoolean("locked");
             return s;
         }
     }
@@ -132,6 +143,11 @@ final class OverlayStore {
     int dockContent;
     /** F1 to F12 in a row of their own above the keyboard. */
     boolean functionRow;
+    /** Ids of the {@link KeyboardStyle} when the device is held wide and upright. Empty until chosen. */
+    String keyboardWide = "", keyboardUpright = "";
+    /** Keys for shortcuts next to the space bar, which is longer without them. */
+    boolean shortcutKeys = true;
+    final List<OverlayItem> shortcuts = new ArrayList<>();
     float dockHeightLandscape, dockHeightPortrait, dockKeyboardShare;
     private JSONObject windows = new JSONObject();
 
@@ -160,6 +176,19 @@ final class OverlayStore {
         middleClickOnThreeFingers = windows.optBoolean("middleClick", false);
         dockContent = windows.optInt("dockContent", 0);
         functionRow = windows.optBoolean("functionRow", false);
+        keyboardWide = windows.optString("keyboardWide");
+        keyboardUpright = windows.optString("keyboardUpright");
+        shortcutKeys = windows.optBoolean("shortcutKeys", true);
+        Collections.addAll(shortcuts, OverlayItem.button(VK_CTRL, (int) 'C').named("Copy"), OverlayItem.button(VK_CTRL, (int) 'V').named("Paste"),
+                OverlayItem.button(VK_CTRL, (int) 'Z').named("Undo"), OverlayItem.button(VK_ALT, VK_TAB));
+        JSONArray own = windows.optJSONArray("shortcuts");
+        for (int i = 0; own != null && i < Math.min(own.length(), shortcuts.size()); i++) {
+            try {
+                shortcuts.set(i, OverlayItem.actionFromJson(own.getJSONObject(i)));
+            } catch (JSONException e) {
+                LimeLog.warning("Skipping a damaged shortcut: " + e);
+            }
+        }
         dockHeightLandscape = (float) windows.optDouble("dockHeightLandscape", 0);
         dockHeightPortrait = (float) windows.optDouble("dockHeightPortrait", 0);
         dockKeyboardShare = (float) windows.optDouble("dockKeyboardShare", 0);
@@ -250,6 +279,9 @@ final class OverlayStore {
 
     void saveWindows() {
         try {
+            JSONArray own = new JSONArray();
+            for (OverlayItem item : shortcuts) own.put(item.actionToJson());
+            windows.put("keyboardWide", keyboardWide).put("keyboardUpright", keyboardUpright).put("shortcutKeys", shortcutKeys).put("shortcuts", own);
             windows.put("pointerSpeed", pointerSpeed).put("scrollSpeed", scrollSpeed).put("naturalScroll", naturalScroll)
                     .put("middleClick", middleClickOnThreeFingers).put("dockContent", dockContent).put("functionRow", functionRow)
                     .put("dockHeightLandscape", dockHeightLandscape).put("dockHeightPortrait", dockHeightPortrait)

@@ -265,7 +265,8 @@ final class OverlayTheme {
             // On a narrow key the sign in the corner would lie on it
             float lower = shifted != null && rect.width() < rect.height() ? rect.height() * 0.2f : 0;
             rect.top += lower;
-            drawLabel(canvas, label, rect, color, label.length() == 1 ? 0.5f : 0.36f);
+            // Words have to stay readable in a flat row
+            drawLabel(canvas, label, rect, color, label.length() == 1 ? 0.5f : rect.height() < 5 * mm.y ? 0.45f : 0.36f);
             rect.top -= lower;
         }
         if (shifted != null && rect.height() > 4 * mm.y) {

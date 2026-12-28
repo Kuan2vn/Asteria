@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,7 +12,10 @@ import android.widget.ImageView;
 
 import com.limelight.R;
 
-/** Window with a title bar: menu, a grip to move it, a button to tuck it into the edge and one to close it. */
+/**
+ * Window with a title bar: menu, a grip to move it, a corner to resize it, a button to tuck it into the edge and one to
+ * close it. A keyboard that is split for two thumbs has its left half in here, and the right one at the other edge.
+ */
 @SuppressLint("ViewConstructor")
 final class FloatingPanel extends ViewGroup {
     interface Owner {
@@ -26,7 +30,13 @@ final class FloatingPanel extends ViewGroup {
 
         /** Moved or resized by hand. */
         void onArranged(FloatingPanel panel);
+
+        /** From now on width and height grow together, or each for itself again. */
+        void onLocked(FloatingPanel panel);
     }
+
+    /** Limits of the size, compared to the one it comes in. */
+    private static final float LEAST = 0.5f, MOST = 2.5f;
 
     final String key;
     final View content;
@@ -38,18 +48,22 @@ final class FloatingPanel extends ViewGroup {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF card = new RectF();
     private final Grip grip;
-    private final ImageView menu, tuck, close;
+    private final ImageView menu, size, tuck, close;
+    private final Ui ui;
     private final int bar, frame, margin;
+    /** Height at the lower edge of the screen that has to stay free. */
+    int strip;
     private OverlayTheme theme = OverlayTheme.ALL[0];
     private int opacity = 60;
     /** Size of the content at 100%. */
     private float baseWidth, baseHeight;
 
-    private boolean resizing, resizeLeft;
+    private boolean resizing, pulled, pullsLeft, pullsTop;
     private float downX, downY, startWidth, startHeight;
 
     FloatingPanel(Ui ui, Mm mm, String key, String title, int icon, View content, boolean tablet, Owner owner) {
         super(ui.context);
+        this.ui = ui;
         this.mm = mm;
         this.key = key;
         this.icon = icon;
@@ -62,10 +76,18 @@ final class FloatingPanel extends ViewGroup {
         margin = mm.w(2.6f);
         menu = button(ui, R.drawable.ic_ov_more, title, () -> owner.onMenu(this));
         grip = new Grip(title);
+        size = button(ui, R.drawable.ic_ov_size, ui.string(R.string.ov_pull_size), this::flipLock);
+        size.setOnTouchListener((v, event) -> {
+            // At the top, because the lower corners are off the screen when the window lies at its edge
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) grab(event, false, true);
+            else pull(event, v::performClick);
+            return true;
+        });
         tuck = button(ui, R.drawable.ic_ov_tuck, ui.string(R.string.ov_tuck), () -> owner.onTuck(this));
         close = button(ui, R.drawable.ic_ov_close, ui.string(R.string.ov_close), () -> owner.onClose(this));
         addView(menu);
         addView(grip);
+        addView(size);
         addView(tuck);
         addView(close);
         addView(content);
@@ -81,13 +103,37 @@ final class FloatingPanel extends ViewGroup {
     void setLook(OverlayTheme theme, int opacity) {
         this.theme = theme;
         this.opacity = opacity;
-        int color = theme.textColor(Math.max(opacity, 40), false);
-        for (ImageView view : new ImageView[]{menu, tuck, close}) {
-            view.getDrawable().mutate().setTint(color | 0xFF000000);
-            view.getDrawable().setAlpha(color >>> 24);
-        }
+        tint();
         invalidate();
         grip.invalidate();
+    }
+
+    private void tint() {
+        int color = theme.textColor(Math.max(opacity, 40), false);
+        for (ImageView view : new ImageView[]{menu, size, tuck, close}) {
+            boolean lit = view == size && state.locked;
+            view.getDrawable().mutate().setTint(lit ? Ui.ACCENT : color | 0xFF000000);
+            view.getDrawable().setAlpha(lit ? 255 : color >>> 24);
+        }
+    }
+
+    /** After its state was changed or replaced. */
+    void showLock() {
+        size.setImageDrawable(ui.icon(state.locked ? R.drawable.ic_ov_lock : R.drawable.ic_ov_size, 0xFFFFFFFF));
+        tint();
+        invalidate();
+    }
+
+    private void flipLock() {
+        state.locked = !state.locked;
+        showLock();
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        owner.onLocked(this);
+    }
+
+    /** The keyboard with its right half apart, or null. */
+    private KeyboardView split() {
+        return content instanceof KeyboardView && ((KeyboardView) content).style().isSplit() ? (KeyboardView) content : null;
     }
 
     void setBase(float width, float height) {
@@ -103,22 +149,70 @@ final class FloatingPanel extends ViewGroup {
     void arrange() {
         View area = area();
         if (area == null || area.getWidth() == 0) return;
-        int width = Math.round(Math.min(baseWidth * state.width, area.getWidth() - 2 * frame)) + 2 * (frame + margin);
-        int height = Math.round(Math.min(baseHeight * state.height, area.getHeight() - bar - frame)) + bar + frame + 2 * margin;
         LayoutParams params = getLayoutParams();
-        if (params.width != width || params.height != height) {
-            params.width = width;
-            params.height = height;
-            setLayoutParams(params);
-        }
-        moveTo(state.x * area.getWidth() - width / 2f, state.y * area.getHeight() - height / 2f, width, height);
+        fit(params);
+        moveTo(state.x * area.getWidth() - params.width / 2f, state.y * area.getHeight() - params.height / 2f, params.width, params.height);
+    }
+
+    /** Most room for the content. */
+    private float mostWidth() {
+        return split() != null ? area().getWidth() / 2f - 2 * frame : area().getWidth() - 2 * frame;
+    }
+
+    private float mostHeight() {
+        return area().getHeight() - bar - Math.max(strip, frame);
+    }
+
+    /** Takes over the size of the state. */
+    private void fit(LayoutParams params) {
+        int width = Math.round(Math.min(baseWidth * state.width, mostWidth())) + 2 * (frame + margin);
+        int height = Math.round(Math.min(baseHeight * state.height, mostHeight())) + bar + frame + 2 * margin;
+        if (params.width == width && params.height == height) return;
+        params.width = width;
+        params.height = height;
+        setLayoutParams(params);
     }
 
     private void moveTo(float x, float y, int width, int height) {
         View area = area();
-        setX(Math.max(-margin, Math.min(area.getWidth() - width + margin, x)));
-        setY(Math.max(-margin, Math.min(area.getHeight() - height + margin, y)));
+        KeyboardView halves = split();
+        setX(halves != null ? -margin : Math.max(-margin, Math.min(area.getWidth() - width + margin, x)));
+        setY(Math.max(-margin, Math.min(area.getHeight() - Math.max(0, strip - frame) - height + margin, y)));
+        if (content instanceof KeyboardView) {
+            View wing = ((KeyboardView) content).wing;
+            wing.setVisibility(halves != null ? getVisibility() : GONE);
+            if (halves != null) {
+                halves.wing.frame = frame;
+                LayoutParams params = wing.getLayoutParams();
+                params.width = width - 2 * margin;
+                params.height = height - 2 * margin - bar + frame;
+                wing.setLayoutParams(params);
+                wing.setX(area.getWidth() - params.width);
+                wing.setY(getY() + margin + bar - frame);
+            }
+        }
         owner.onMoved();
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        super.setVisibility(visibility);
+        if (split() != null) split().wing.setVisibility(visibility);
+    }
+
+    /** What it hides, in pixels of the area. */
+    RectF[] cards() {
+        if (split() == null) return new RectF[]{bounds()};
+        View wing = split().wing;
+        LayoutParams size = wing.getLayoutParams();
+        return new RectF[]{bounds(), new RectF(wing.getX(), wing.getY(), wing.getX() + size.width, wing.getY() + size.height)};
+    }
+
+    boolean covers(float x, float y) {
+        for (RectF card : cards()) {
+            if (getVisibility() == VISIBLE && card.contains(x, y)) return true;
+        }
+        return false;
     }
 
     /** The visible card, in pixels of the area. Known before the first layout. */
@@ -134,15 +228,28 @@ final class FloatingPanel extends ViewGroup {
         owner.onArranged(this);
     }
 
-    /** Changes the size around the center. */
+    /** Changes the size. In the lower part of the screen the lower edge stays, or a keyboard would come loose from the edge there. */
     void resize(float width, float height) {
+        float low = bounds().bottom;
         state.width = clampScale(width);
         state.height = clampScale(height);
+        if (state.y > 0.5f) state.y = (low + margin - getSizeFor(state.height) / 2f) / area().getHeight();
         arrange();
     }
 
+    /** With its lower edge there, as far as the screen has room. */
+    void standOn(float low) {
+        LayoutParams params = getLayoutParams();
+        moveTo(getX(), low + margin - params.height, params.width, params.height);
+        remember();
+    }
+
+    private float getSizeFor(float height) {
+        return Math.min(baseHeight * height, mostHeight()) + bar + frame + 2 * margin;
+    }
+
     private static float clampScale(float scale) {
-        return Math.max(0.5f, Math.min(2.5f, scale));
+        return Math.max(LEAST, Math.min(MOST, scale));
     }
 
     @Override
@@ -151,11 +258,11 @@ final class FloatingPanel extends ViewGroup {
         setMeasuredDimension(width, height);
         int inner = Math.max(0, width - 2 * (frame + margin));
         content.measure(exactly(inner), exactly(Math.max(0, height - bar - frame - 2 * margin)));
-        int button = Math.min(Math.round(bar * 1.35f), inner / 5);
-        for (View view : new View[]{menu, tuck, close}) {
+        int button = Math.min(Math.round(bar * 1.35f), inner / 6);
+        for (View view : new View[]{menu, size, tuck, close}) {
             view.measure(exactly(button), exactly(bar));
         }
-        grip.measure(exactly(inner - 3 * button), exactly(bar));
+        grip.measure(exactly(inner - 4 * button), exactly(bar));
     }
 
     private static int exactly(int size) {
@@ -165,7 +272,7 @@ final class FloatingPanel extends ViewGroup {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int x = margin + frame;
-        for (View view : new View[]{menu, grip, tuck, close}) {
+        for (View view : new View[]{menu, grip, size, tuck, close}) {
             view.layout(x, margin, x + view.getMeasuredWidth(), margin + bar);
             x += view.getMeasuredWidth();
         }
@@ -180,11 +287,12 @@ final class FloatingPanel extends ViewGroup {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(theme.panelColor(opacity));
         canvas.drawRoundRect(card, corner, corner, paint);
+        if (split() != null) return;
         // Arcs around the lower corners: pull them to resize
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeWidth(0.45f * mm.x);
-        paint.setColor(OverlayTheme.fade(0xFFFFFFFF, Math.max(opacity, 35), resizing ? 1.7f : 0.9f));
+        paint.setColor(state.locked ? Ui.ACCENT : OverlayTheme.fade(0xFFFFFFFF, Math.max(opacity, 35), resizing ? 1.7f : 0.9f));
         float out = 0.75f * mm.x;
         card.inset(-out, -out);
         float size = 2 * (corner + out);
@@ -198,44 +306,62 @@ final class FloatingPanel extends ViewGroup {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 float x = event.getX(), y = event.getY(), reach = 9 * mm.x;
-                boolean low = y > getHeight() - margin - frame - mm.y;
-                resizeLeft = x < reach;
-                resizing = low && (resizeLeft || x > getWidth() - reach);
-                if (!resizing) {
-                    // The card swallows stray touches, the empty room around it does not
-                    return x > margin && x < getWidth() - margin && y > margin && y < getHeight() - margin;
+                boolean low = split() == null && y > getHeight() - margin - frame - mm.y;
+                if (low && (x < reach || x > getWidth() - reach)) {
+                    grab(event, x < reach, false);
+                    return true;
                 }
-                downX = event.getRawX();
-                downY = event.getRawY();
-                startWidth = getWidth() - 2 * (frame + margin);
-                startHeight = getHeight() - bar - frame - 2 * margin;
-                invalidate();
-                return true;
-            case MotionEvent.ACTION_MOVE:
-                if (resizing) {
-                    float right = getX() + getWidth(), top = getY();
-                    float left = getX(), dx = event.getRawX() - downX;
-                    state.width = clampScale((startWidth + (resizeLeft ? -dx : dx)) / baseWidth);
-                    state.height = clampScale((startHeight + event.getRawY() - downY) / baseHeight);
-                    // The opposite corner stays where it is
-                    int width = Math.round(Math.min(baseWidth * state.width, area().getWidth() - 2 * frame)) + 2 * (frame + margin);
-                    int height = Math.round(Math.min(baseHeight * state.height, area().getHeight() - bar - frame)) + bar + frame + 2 * margin;
-                    getLayoutParams().width = width;
-                    getLayoutParams().height = height;
-                    requestLayout();
-                    moveTo(resizeLeft ? right - width : left, top, width, height);
-                }
-                return true;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                if (resizing) {
-                    resizing = false;
-                    remember();
-                    invalidate();
-                }
+                // The card swallows stray touches, the empty room around it does not
+                return x > margin && x < getWidth() - margin && y > margin && y < getHeight() - margin;
+            default:
+                pull(event, this::flipLock);
                 return true;
         }
-        return true;
+    }
+
+    private void grab(MotionEvent event, boolean left, boolean top) {
+        resizing = true;
+        pulled = false;
+        pullsLeft = left;
+        pullsTop = top;
+        downX = event.getRawX();
+        downY = event.getRawY();
+        startWidth = getWidth() - 2 * (frame + margin);
+        startHeight = getHeight() - bar - frame - 2 * margin;
+        invalidate();
+    }
+
+    /** @param tap what happens when the finger did not move */
+    private void pull(MotionEvent event, Runnable tap) {
+        if (!resizing) return;
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_MOVE) {
+            float dx = (event.getRawX() - downX) * (pullsLeft ? -1 : 1), dy = (event.getRawY() - downY) * (pullsTop ? -1 : 1);
+            if (!pulled && Math.hypot(dx, dy) < 1.5f * mm.x) return;
+            pulled = true;
+            float width = startWidth + dx, height = startHeight + dy;
+            if (state.locked) {
+                // Along the diagonal, and no further than both sides can go
+                float grow = 1 + (dx * startWidth + dy * startHeight) / (startWidth * startWidth + startHeight * startHeight);
+                float most = Math.min(Math.min(mostWidth(), baseWidth * MOST) / startWidth, Math.min(mostHeight(), baseHeight * MOST) / startHeight);
+                float least = Math.max(baseWidth * LEAST / startWidth, baseHeight * LEAST / startHeight);
+                grow = Math.max(Math.min(1, least), Math.min(Math.max(1, most), grow));
+                width = startWidth * grow;
+                height = startHeight * grow;
+            }
+            state.width = clampScale(width / baseWidth);
+            state.height = clampScale(height / baseHeight);
+            // The opposite corner stays where it is
+            LayoutParams params = getLayoutParams();
+            float right = getX() + params.width, bottom = getY() + params.height;
+            fit(params);
+            moveTo(pullsLeft ? right - params.width : getX(), pullsTop ? bottom - params.height : getY(), params.width, params.height);
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            resizing = false;
+            if (pulled) remember();
+            else if (action == MotionEvent.ACTION_UP) tap.run();
+            invalidate();
+        }
     }
 
     private final class Grip extends View {
@@ -280,7 +406,7 @@ final class FloatingPanel extends ViewGroup {
                     area().getLocationOnScreen(origin);
                     float x = event.getRawX() - origin[0];
                     // Pushed against the side of the screen
-                    if (event.getActionMasked() == MotionEvent.ACTION_UP && (x < 3 * mm.x || x > area().getWidth() - 3 * mm.x)) {
+                    if (split() == null && event.getActionMasked() == MotionEvent.ACTION_UP && (x < 3 * mm.x || x > area().getWidth() - 3 * mm.x)) {
                         owner.onTuck(panel);
                     }
                     break;

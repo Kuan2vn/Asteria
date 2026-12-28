@@ -127,6 +127,11 @@ final class OverlayItem {
     final Map<String, OverlayItem> more = new LinkedHashMap<>();
     Placement landscape, portrait;
 
+    OverlayItem named(String label) {
+        this.label = label;
+        return this;
+    }
+
     static OverlayItem button(Integer... codes) {
         OverlayItem item = new OverlayItem();
         item.steps.add(new Step(codes));
@@ -349,6 +354,19 @@ final class OverlayItem {
         if (!label.isEmpty()) o.put("label", label);
         if (toggle) o.put("toggle", true);
         if (repeat) o.put("repeat", true);
+    }
+
+    /** Only what it does, for a key that has its place anyway. */
+    JSONObject actionToJson() throws JSONException {
+        JSONObject o = new JSONObject();
+        putKeys(o);
+        return o;
+    }
+
+    static OverlayItem actionFromJson(JSONObject o) throws JSONException {
+        OverlayItem item = new OverlayItem();
+        item.readKeys(o);
+        return item;
     }
 
     private void readKeys(JSONObject o) throws JSONException {
