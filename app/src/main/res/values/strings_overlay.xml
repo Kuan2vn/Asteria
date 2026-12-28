@@ -396,4 +396,6 @@
     <string name="ov_zone_swipes">R: swipe</string>
     <string name="ov_guide_swipe">swipe like in a mobile game: the camera turns as far as your finger</string>
     <string name="ov_guide_mouse">moves the mouse</string>
+    <string name="ov_function_row">F1–F12 always in sight</string>
+    <string name="ov_function_row_hint">Off, they are behind the key ?123, together with all signs, Home, End and a number pad. Tap ?123 to turn the page, or hold it, press a key and let go to come straight back.</string>
 </resources>

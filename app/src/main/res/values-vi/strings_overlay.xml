@@ -396,4 +396,6 @@
     <string name="ov_zone_swipes">R: vuốt</string>
     <string name="ov_guide_swipe">vuốt như game mobile: ngón đi bao xa, camera quay bấy nhiêu</string>
     <string name="ov_guide_mouse">di chuột</string>
+    <string name="ov_function_row">Luôn hiện hàng F1–F12</string>
+    <string name="ov_function_row_hint">Khi tắt, chúng nằm sau phím ?123 cùng mọi ký hiệu, Home, End và ô số 3×3. Chạm ?123 để lật trang, hoặc giữ ?123, bấm một phím rồi thả ra là về ngay trang chữ.</string>
 </resources>

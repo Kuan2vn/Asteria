@@ -258,11 +258,15 @@ final class OverlayTheme {
         outline.addRoundRect(rect, corner, corner, Path.Direction.CW);
         drawShape(canvas, mm, Math.min(strokeMm, 0.12f) * mm.x, down, opacity, 0);
         int color = textColor(opacity, down);
-        int icon = code == VK_LWIN ? InputCodes.icon(code) : 0;
+        int icon = code == VK_LWIN ? InputCodes.icon(code) : code == 0x08 ? com.limelight.R.drawable.ic_ov_backspace : 0;
         if (icon != 0) {
             drawIcon(canvas, context, icon, rect, 0.42f, color);
         } else if (!label.isEmpty()) {
+            // On a narrow key the sign in the corner would lie on it
+            float lower = shifted != null && rect.width() < rect.height() ? rect.height() * 0.2f : 0;
+            rect.top += lower;
             drawLabel(canvas, label, rect, color, label.length() == 1 ? 0.5f : 0.36f);
+            rect.top -= lower;
         }
         if (shifted != null && rect.height() > 4 * mm.y) {
             paint.setTextSize(rect.height() * 0.24f);

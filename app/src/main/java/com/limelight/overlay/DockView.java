@@ -78,18 +78,18 @@ final class DockView extends ViewGroup {
     }
 
     /** Height in millimetres when the user has not chosen one. */
-    static float defaultHeight(float width, float height, int content) {
+    static float defaultHeight(float width, float height, int content, float rows) {
         if (height > width) {
-            float keys = KeyboardView.ROWS * Math.max(7, Math.min(9, height * 0.047f)), pad = Math.min(60, width * 0.55f);
+            float keys = rows * Math.max(7, Math.min(9, height * 0.047f)), pad = Math.min(60, width * 0.55f);
             return Math.min(height * 0.62f, 6 + (content == KEYBOARD ? keys : content == TOUCHPAD ? pad : keys + pad));
         }
-        return Math.min(height * 0.5f, 6 + KeyboardView.ROWS * 9.5f);
+        return Math.min(height * 0.5f, 6 + rows * 9.5f);
     }
 
     int heightFor(View area) {
         float width = area.getWidth() / mm.x, height = area.getHeight() / mm.y;
         float chosen = height > width ? store.dockHeightPortrait : store.dockHeightLandscape;
-        float mms = chosen > 0 ? chosen * height : defaultHeight(width, height, store.dockContent);
+        float mms = chosen > 0 ? chosen * height : defaultHeight(width, height, store.dockContent, KeyboardView.rows(store.functionRow));
         return Math.round(Math.max(height * 0.2f, Math.min(height * 0.75f, mms)) * mm.y);
     }
 
@@ -120,7 +120,7 @@ final class DockView extends ViewGroup {
             put(keyboard, left, top, keys, room);
             put(touchpad, left + keys + gap, top, pad, room);
         } else {
-            int keys = Math.min(Math.round(room * 0.56f), mm.h(KeyboardView.ROWS * 9));
+            int keys = Math.min(Math.round(room * 0.56f), mm.h(KeyboardView.rows(store.functionRow) * 9));
             int w = Math.min(wide, mm.w(KeyboardView.COLUMNS * 12.5f));
             put(keyboard, (width - w) / 2, top, w, keys);
             put(touchpad, (width - w) / 2, top + keys + gap, w, room - keys - gap);

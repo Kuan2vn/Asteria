@@ -1054,34 +1054,142 @@ public class OverlayTest {
         assertTrue(enter.right - esc.left < 50);
     }
 
-    /** Every key once, and nothing a shortcut could need is out of reach. */
-    @Test public void keyboardAndPickerPagesHoldEveryKey() throws Exception {
-        KeyboardView view = new KeyboardView(context, new Mm(metrics()), false, (code, down) -> { });
-        view.layout(0, 0, 1400, 572);
-        Field rows = KeyboardView.class.getDeclaredField("rows");
-        rows.setAccessible(true);
-        Set<Integer> codes = new HashSet<>();
-        for (List<?> row : (List<List<?>>) rows.get(view)) {
+    private static Object value(Object of, String name) throws Exception {
+        Field field = of.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(of);
+    }
+
+    /** The keys of one page by what is written on them. */
+    private static java.util.Map<String, RectF> keys(KeyboardView view, int page) throws Exception {
+        java.util.Map<String, RectF> keys = new java.util.LinkedHashMap<>();
+        for (List<?> row : ((List<List<List<?>>>) value(view, "pages")).get(page)) {
             float weight = 0;
             for (Object key : row) {
-                Field w = key.getClass().getDeclaredField("weight"), c = key.getClass().getDeclaredField("code");
-                w.setAccessible(true);
-                c.setAccessible(true);
-                weight += w.getFloat(key);
-                assertTrue("twice " + c.getInt(key), codes.add(c.getInt(key)));
+                weight += (float) value(key, "weight");
+                String label = (String) value(key, "label");
+                RectF other = keys.put(label, (RectF) value(key, "area"));
+                // With F1 to F12 above, the digits stay in their row and are on the number pad as well
+                assertTrue("twice " + label, other == null || page == 1 && (boolean) value(view, "functions") && "1234567890-=".contains(label));
             }
             assertEquals(KeyboardView.COLUMNS, weight, 0.001f);
+        }
+        return keys;
+    }
+
+    /** Every key once on a page, and nothing a shortcut could need is out of reach. */
+    @Test public void keyboardAndPickerPagesHoldEveryKey() throws Exception {
+        Set<Integer> codes = new HashSet<>();
+        for (boolean functions : new boolean[]{true, false}) {
+            KeyboardView view = new KeyboardView(context, new Mm(metrics()), false, (code, down) -> { });
+            view.setFunctions(functions);
+            view.layout(0, 0, 1400, 500);
+            java.util.Map<String, RectF> letters = keys(view, 0), signs = keys(view, 1);
+            for (String label : new String[]{"Esc", "`", "Backspace", "Tab", "Ctrl", "Win", "Alt", "Shift", "Del", "\\"}) assertTrue(label, letters.containsKey(label));
+            // Fingers find these without looking after the page was turned
+            for (String label : new String[]{"Esc", "Backspace", "Tab", "Ctrl", "Win", "Alt", "Shift"}) assertEquals(label, letters.get(label).toString(), signs.get(label).toString());
+            assertEquals(letters.get("?123").toString(), signs.get("ABC").toString());
+            for (char sign : "~!@#$%^&*()_+{}|:\"<>?".toCharArray()) assertTrue("" + sign, signs.containsKey("" + sign));
+            for (int i = 1; i <= 12; i++) assertTrue(signs.containsKey("F" + i));
+            assertEquals(functions, letters.containsKey("F1"));
+            // Three by three
+            for (int i = 1; i <= 9 && !functions; i++) {
+                assertEquals(signs.get("" + ((i - 1) % 3 + 1)).left, signs.get("" + i).left, 0.01f);
+                assertEquals(signs.get("" + ((i - 1) / 3 * 3 + 1)).top, signs.get("" + i).top, 0.01f);
+            }
+            for (List<?> row : ((List<List<List<?>>>) value(view, "pages")).get(0)) for (Object key : row) codes.add((int) value(key, "code"));
         }
         assertFalse(codes.contains(0xA1) || codes.contains(0xA3) || codes.contains(0xA5));
         for (int[] page : new int[][]{MOUSE, MEDIA, EXTRA, GAMEPAD, APP}) {
             for (int code : page) {
-                assertTrue("twice " + code, codes.add(code));
+                codes.add(code);
                 assertFalse(InputCodes.label(context, code).isEmpty());
             }
         }
         for (int code : new int[]{0x2C, 0x2D, 0x21, 0x22, 0x23, 0x24, 0x5D, 0xC0, 0xA1, 0xA3, 0xA5, 0xAD, 0xAE, 0xAF}) {
             assertTrue(codes.contains(code));
         }
+    }
+
+    private static void finger(KeyboardView view, int action, float... at) {
+        int count = at.length / 2, index = action >> 8;
+        android.view.MotionEvent.PointerProperties[] ids = new android.view.MotionEvent.PointerProperties[count];
+        android.view.MotionEvent.PointerCoords[] places = new android.view.MotionEvent.PointerCoords[count];
+        for (int i = 0; i < count; i++) {
+            ids[i] = new android.view.MotionEvent.PointerProperties();
+            ids[i].id = i;
+            places[i] = new android.view.MotionEvent.PointerCoords();
+            places[i].x = at[2 * i];
+            places[i].y = at[2 * i + 1];
+        }
+        android.view.MotionEvent event = android.view.MotionEvent.obtain(1000, 1000, action, count, ids, places, 0, 0, 1, 1, 0, 0, 0, 0);
+        view.onTouchEvent(event);
+        event.recycle();
+    }
+
+    private static void tap(KeyboardView view, RectF key) {
+        finger(view, 0, key.centerX(), key.centerY());
+        finger(view, 1, key.centerX(), key.centerY());
+    }
+
+    @Test public void theOtherPageTypesSigns() throws Exception {
+        List<String> typed = new ArrayList<>();
+        KeyboardView view = new KeyboardView(context, new Mm(metrics()), false, (code, down) -> typed.add(Integer.toHexString(code) + (down ? "+" : "-")));
+        new android.widget.FrameLayout(context).addView(view);
+        view.layout(0, 0, 1400, 500);
+        java.util.Map<String, RectF> letters = keys(view, 0), signs = keys(view, 1);
+        tap(view, letters.get("`"));
+        assertEquals(List.of("c0+", "c0-"), typed);
+        typed.clear();
+        // A tap turns the page and it stays
+        tap(view, letters.get("?123"));
+        assertTrue(typed.isEmpty());
+        tap(view, signs.get("~"));
+        assertEquals(List.of("a0+", "c0+", "c0-", "a0-"), typed);
+        typed.clear();
+        tap(view, signs.get("7"));
+        assertEquals(List.of("37+", "37-"), typed);
+        typed.clear();
+        // Typing fast, the next finger lands before the first one lifts
+        RectF at = signs.get("@"), seven = signs.get("7");
+        finger(view, 0, at.centerX(), at.centerY());
+        finger(view, 5 | 1 << 8, at.centerX(), at.centerY(), seven.centerX(), seven.centerY());
+        finger(view, 6, at.centerX(), at.centerY(), seven.centerX(), seven.centerY());
+        assertEquals(List.of("a0+", "32+", "32-", "a0-", "37+"), typed);
+        view.release();
+        assertEquals("37-", typed.get(typed.size() - 1));
+        typed.clear();
+        tap(view, signs.get("ABC"));
+        // Alt stays for the key on the other page, and holding the page key comes back by itself
+        tap(view, letters.get("Alt"));
+        RectF page = letters.get("?123"), f4 = signs.get("F4");
+        finger(view, 0, page.centerX(), page.centerY());
+        finger(view, 5 | 1 << 8, page.centerX(), page.centerY(), f4.centerX(), f4.centerY());
+        finger(view, 6 | 1 << 8, page.centerX(), page.centerY(), f4.centerX(), f4.centerY());
+        finger(view, 1, page.centerX(), page.centerY());
+        assertEquals(List.of("a4+", "73+", "73-", "a4-"), typed);
+        typed.clear();
+        tap(view, letters.get("Q"));
+        assertEquals(List.of("51+", "51-"), typed);
+        // Closing it in the middle leaves nothing down
+        typed.clear();
+        tap(view, letters.get("?123"));
+        finger(view, 0, at.centerX(), at.centerY());
+        view.release();
+        assertEquals(List.of("a0+", "32+", "32-", "a0-"), typed);
+    }
+
+    @Test public void signsCanBePickedForAButton() throws Exception {
+        List<String> typed = new ArrayList<>();
+        KeyboardView view = new KeyboardView(context, new Mm(metrics()), true, (code, down) -> typed.add(Integer.toHexString(code) + (down ? "+" : "-")));
+        new android.widget.FrameLayout(context).addView(view);
+        view.layout(0, 0, 1400, 500);
+        tap(view, keys(view, 0).get("?123"));
+        tap(view, keys(view, 1).get("!"));
+        assertEquals(Set.of(VK_SHIFT, (int) '1'), view.picked);
+        tap(view, keys(view, 1).get("!"));
+        assertEquals(List.of("a0+", "31+", "31-"), typed);
+        assertEquals(Set.of(VK_SHIFT), view.picked);
     }
 
     @Test public void sharedKeysGoUpOnce() {

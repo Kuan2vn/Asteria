@@ -491,6 +491,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
                 showBubble(label, key);
             }
         });
+        view.setFunctions(store.functionRow);
         view.sticky = sticky;
         view.vibrate = vibrate;
         return view;
@@ -523,11 +524,11 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     }
 
     /** Size of one key in millimetres: a fingertip, without hiding more of the picture than needed. */
-    static float[] keySize(float width, float height) {
+    static float[] keySize(float width, float height, float rows) {
         float most = width * 0.98f / KeyboardView.COLUMNS;
         float w = Math.min(most, Math.max(4.3f, Math.min(10, (height > width ? 0.98f : 0.7f) * width / KeyboardView.COLUMNS)));
         float h = Math.max(5.4f, Math.min(9, Math.max(38 / w, height * 0.047f)));
-        return new float[]{w, Math.min(h, height * 0.5f / KeyboardView.ROWS)};
+        return new float[]{w, Math.min(h, height * 0.5f / rows)};
     }
 
     static float[] touchpadSize(float width, float height) {
@@ -567,10 +568,11 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         panel.state = store.window(windowKey(panel.key));
         float width = root.getWidth() / mm.x, height = root.getHeight() / mm.y;
         boolean keyboard = panel == keyboardPanel;
-        float[] size = keyboard ? keySize(width, height) : touchpadSize(width, height);
+        float rows = KeyboardView.rows(store.functionRow);
+        float[] size = keyboard ? keySize(width, height, rows) : touchpadSize(width, height);
         if (keyboard) {
             size[0] *= KeyboardView.COLUMNS;
-            size[1] *= KeyboardView.ROWS;
+            size[1] *= rows;
         }
         panel.setBase(size[0] * mm.x, size[1] * mm.y);
         if (panel.state.x < 0) {
@@ -907,10 +909,20 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
             closeLayer(sheet);
             show(DOCK, true);
         }));
-        if (!keyboard) addTouchpadSettings(list, () -> ((TouchpadView) panel.content).applySettings());
+        if (keyboard) list.addView(functionRow(() -> placePanel(panel)));
+        else addTouchpadSettings(list, () -> ((TouchpadView) panel.content).applySettings());
         list.addView(ui.heading(ui.string(R.string.ov_theme)));
         list.addView(LayoutSheets.themes(this));
         if (keyboard && sticky) list.addView(ui.note(ui.string(R.string.ov_sticky_help)));
+    }
+
+    private View functionRow(Runnable place) {
+        return ui.toggle(ui.string(R.string.ov_function_row), ui.string(R.string.ov_function_row_hint), store.functionRow, on -> {
+            store.functionRow = on;
+            store.saveWindows();
+            visibleKeyboard().setFunctions(on);
+            place.run();
+        });
     }
 
     @Override
@@ -925,6 +937,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
                     placeDock();
                 }));
         list.addView(ui.note(ui.string(R.string.ov_dock_hint)));
+        list.addView(functionRow(this::placeDock));
         list.addView(ui.slider(ui.string(R.string.ov_dock_share), 45, 80, 1,
                 Math.round((store.dockKeyboardShare > 0 ? store.dockKeyboardShare : 0.64f) * 100), v -> v + "%", v -> {
                     store.dockKeyboardShare = v / 100f;

@@ -27,7 +27,7 @@ public final class InputCodes {
             // The left and the right stick pushed all the way: up, down, left, right
             PAD_LS_UP = 0x213, PAD_RS_UP = 0x217, PAD_RS_RIGHT = 0x21A;
 
-    /** What the pages of the key picker offer besides the keys of {@link KeyboardView}. */
+    /** What the pages of the key picker offer besides {@link KeyboardView}, which holds some of EXTRA on its other page. */
     public static final int[] MOUSE = {MOUSE_LEFT, MOUSE_RIGHT, MOUSE_MIDDLE, MOUSE_BACK, MOUSE_FORWARD,
             WHEEL_UP, WHEEL_DOWN, WHEEL_LEFT, WHEEL_RIGHT};
     public static final int[] MEDIA = {0xAF, 0xAE, 0xAD, 0xB3, 0xB1, 0xB0, 0xB2, 0xB5, 0xB7, 0xB4,

@@ -204,7 +204,7 @@ final class ShortcutEditor extends LinearLayout {
             int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
             ViewGroup.LayoutParams params = getChildAt(0).getLayoutParams();
             params.width = Math.min(width, manager.mm.w(KeyboardView.COLUMNS * 13));
-            params.height = Math.min(height, Math.max(manager.mm.h(KeyboardView.ROWS * 8), Math.round(params.width * 0.36f)));
+            params.height = Math.min(height, Math.max(manager.mm.h(KeyboardView.rows(false) * 8), Math.round(params.width * 0.32f)));
             super.onMeasure(widthSpec, heightSpec);
         }
     }

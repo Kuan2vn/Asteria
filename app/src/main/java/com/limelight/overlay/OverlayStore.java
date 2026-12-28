@@ -130,6 +130,8 @@ final class OverlayStore {
     int pointerSpeed = 100, scrollSpeed = 100;
     boolean naturalScroll = true, middleClickOnThreeFingers;
     int dockContent;
+    /** F1 to F12 in a row of their own above the keyboard. */
+    boolean functionRow;
     float dockHeightLandscape, dockHeightPortrait, dockKeyboardShare;
     private JSONObject windows = new JSONObject();
 
@@ -157,6 +159,7 @@ final class OverlayStore {
         naturalScroll = windows.optBoolean("naturalScroll", true);
         middleClickOnThreeFingers = windows.optBoolean("middleClick", false);
         dockContent = windows.optInt("dockContent", 0);
+        functionRow = windows.optBoolean("functionRow", false);
         dockHeightLandscape = (float) windows.optDouble("dockHeightLandscape", 0);
         dockHeightPortrait = (float) windows.optDouble("dockHeightPortrait", 0);
         dockKeyboardShare = (float) windows.optDouble("dockKeyboardShare", 0);
@@ -248,7 +251,7 @@ final class OverlayStore {
     void saveWindows() {
         try {
             windows.put("pointerSpeed", pointerSpeed).put("scrollSpeed", scrollSpeed).put("naturalScroll", naturalScroll)
-                    .put("middleClick", middleClickOnThreeFingers).put("dockContent", dockContent)
+                    .put("middleClick", middleClickOnThreeFingers).put("dockContent", dockContent).put("functionRow", functionRow)
                     .put("dockHeightLandscape", dockHeightLandscape).put("dockHeightPortrait", dockHeightPortrait)
                     .put("dockKeyboardShare", dockKeyboardShare);
             prefs.edit().putString(WINDOWS, windows.toString()).apply();
