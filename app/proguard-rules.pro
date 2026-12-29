@@ -46,3 +46,6 @@
 # MPAndroidChart
 -keep class com.github.mikephil.charting.** { *; }
 -dontwarn com.github.mikephil.charting.**
+
+# Registered by the library all at once, so none may go missing
+-keep class dev.n3on.lsfg.LsfgScreen { native <methods>; }

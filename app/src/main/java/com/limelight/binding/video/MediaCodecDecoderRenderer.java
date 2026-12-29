@@ -22,6 +22,8 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.utils.Stereo3DRenderer;
 import com.limelight.utils.TrafficStatsHelper;
 
+import dev.n3on.lsfg.LsfgScreen;
+
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -76,6 +78,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private boolean invertResolution;
     private int videoFormat;
     private Surface renderTarget;
+    // Between the decoder and renderTarget while pictures are put in between, else null
+    private LsfgScreen lsfg;
+    private volatile int lsfgBetween;
+    private volatile double lsfgRefreshRate;
+    // From a decoded frame to the screen, for the table of numbers
+    private volatile float screenTimeMs;
     private volatile boolean stopping;
 
     // Keeps a frame and the codec it goes into together while the codec is given back or built again
@@ -310,6 +318,56 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     public void setRenderTarget(Surface renderTarget) {
         this.renderTarget = renderTarget;
+    }
+
+    /** How many pictures LSFG puts between two of the stream, 0 for none. Counts from the next {@link #setup} or {@link #wake} on. */
+    public void setLsfg(int between, double refreshRate) {
+        lsfgBetween = between;
+        lsfgRefreshRate = refreshRate;
+    }
+
+    public void setLsfgRefreshRate(double refreshRate) {
+        LsfgScreen screen = lsfg;
+        if (screen != null && refreshRate != lsfgRefreshRate) {
+            lsfgRefreshRate = refreshRate;
+            screen.setRefreshRate(refreshRate);
+        }
+    }
+
+    /** Null while the decoder draws on the screen itself. */
+    public LsfgScreen.Stats getLsfgStats() {
+        LsfgScreen screen = lsfg;
+        return screen == null ? null : screen.stats();
+    }
+
+    /** From a decoded frame to the screen without LSFG, 0 while not measured. */
+    public float getScreenTimeMs() {
+        return screenTimeMs;
+    }
+
+    public boolean is10Bit() {
+        return (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0;
+    }
+
+    private void openLsfg() {
+        // An HDR picture would have to be turned into an ordinary one
+        if (lsfgBetween == 0 || is10Bit() || renderTarget == null) {
+            return;
+        }
+        LsfgScreen.Options options = new LsfgScreen.Options();
+        options.width = initialWidth;
+        options.height = initialHeight;
+        options.fps = targetFps;
+        options.refreshRate = lsfgRefreshRate;
+        options.between = lsfgBetween;
+        lsfg = LsfgScreen.open(context, renderTarget, options);
+        if (lsfg != null) {
+            int space = getPreferredColorSpace();
+            lsfg.setColors(space == MoonBridge.COLORSPACE_REC_601 ? MediaFormat.COLOR_STANDARD_BT601_NTSC : MediaFormat.COLOR_STANDARD_BT709,
+                    getPreferredColorRange() == MoonBridge.COLOR_RANGE_FULL ? MediaFormat.COLOR_RANGE_FULL : MediaFormat.COLOR_RANGE_LIMITED,
+                    MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+        }
+        LimeLog.info("LSFG " + (lsfg != null ? "x" + (lsfgBetween + 1) : "did not start"));
     }
 
     public MediaCodecDecoderRenderer(Activity activity, PreferenceConfiguration prefs,
@@ -556,7 +614,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         LimeLog.info("Configuring with format: "+format);
 
-        videoDecoder.configure(format, renderTarget, null, 0);
+        videoDecoder.configure(format, lsfg != null ? lsfg.input : renderTarget, null, 0);
 
         // On S+, Game.surfaceCreated() already asked for the refresh rate with CHANGE_FRAME_RATE_ALWAYS.
         // Repeating it here would downgrade that to a seamless-only request.
@@ -707,6 +765,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         adaptivePlayback = MediaCodecHelper.decoderSupportsAdaptivePlayback(selectedDecoderInfo, mimeType);
         fusedIdrFrame = MediaCodecHelper.decoderSupportsFusedIdrFrame(selectedDecoderInfo, mimeType);
 
+        if (lsfg == null) {
+            openLsfg();
+        }
+
         for (int tryNumber = 0;; tryNumber++) {
             LimeLog.info("Decoder configuration try: "+tryNumber);
 
@@ -744,8 +806,43 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 }
             }, null);
         }
+        measuring = false;
 
         return 0;
+    }
+
+    // The last frames sent to the screen, to find them again when the system reports them
+    private final long[] sentPts = new long[16], sentAt = new long[16];
+    private int sentCount;
+    private boolean measuring;
+
+    /** Only while the numbers are shown, to compare with LSFG on. */
+    @TargetApi(Build.VERSION_CODES.M)
+    private void measureScreenTime() {
+        screenTimeMs = 0;
+        videoDecoder.setOnFrameRenderedListener((codec, pts, at) -> {
+            synchronized (sentPts) {
+                for (int i = 0; i < sentPts.length; i++) {
+                    float ms = (at - sentAt[i]) / 1e6f;
+                    if (sentPts[i] == pts && ms > 0 && ms < 200) {
+                        screenTimeMs = screenTimeMs == 0 ? ms : screenTimeMs + (ms - screenTimeMs) / 32;
+                    }
+                }
+            }
+        }, null);
+    }
+
+    private void noteSent(long pts) {
+        if (prefs.enablePerfOverlay && lsfg == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (!measuring) {
+                measuring = true;
+                measureScreenTime();
+            }
+            synchronized (sentPts) {
+                sentPts[sentCount % sentPts.length] = pts;
+                sentAt[sentCount++ % sentPts.length] = System.nanoTime();
+            }
+        }
     }
 
     @Override
@@ -818,6 +915,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (videoDecoder != null) {
             videoDecoder.release();
             videoDecoder = null;
+        }
+        if (lsfg != null) {
+            // The decoder has let go of it and the screen's surface is free again
+            LsfgScreen screen = lsfg;
+            lsfg = null;
+            screen.close();
         }
     }
 
@@ -1130,8 +1233,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         Choreographer.getInstance().postFrameCallback(this);
     }
 
+    /** LSFG paces the pictures by itself and needs every one of them at once. */
+    private boolean isBalanced() {
+        return prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED && lsfg == null;
+    }
+
     private void startChoreographerThread() {
-        if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED) {
+        if (!isBalanced()) {
             // Not using Choreographer in this pacing mode
             return;
         }
@@ -1169,7 +1277,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             numFramesOut++;
 
                             // Render the latest frame now if frame pacing isn't in balanced mode
-                            if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED) {
+                            if (!isBalanced()) {
                                 // Get the last output buffer in the queue
                                 while ((outIndex = videoDecoder.dequeueOutputBuffer(info, 0)) >= 0) {
                                     videoDecoder.releaseOutputBuffer(lastIndex, false);
@@ -1180,6 +1288,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                     presentationTimeUs = info.presentationTimeUs;
                                 }
 
+                                noteSent(presentationTimeUs);
                                 if (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS ||
                                         prefs.framePacing == PreferenceConfiguration.FRAME_PACING_CAP_FPS) {
                                     // In max smoothness or cap FPS mode, we want to never drop frames

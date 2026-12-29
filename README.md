@@ -57,6 +57,11 @@ application id: installing one replaces the other and keeps your PCs and setting
   The two split keyboards have no window behind the keys and draw back to the edges when made smaller; the two-thumb one
   has a pad of commands that can be dragged about, or out to the edge to hide it.
 - **Monitors**: switch to another monitor of the PC from the quick menu or the ?123 page (Sunshine, Apollo, Vibepollo).
+- **Extra frames**: shows a 60 FPS stream as 120, made on the tablet or phone by the frame generation of
+  [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/), so the stream needs no more bandwidth.
+  Off until you turn it on, and you bring your own copy: pick its `Lossless.dll` in the settings. Nothing of it is in
+  this app. Each frame is shown a little later, because the one after it has to arrive first. Android 10, Vulkan and an
+  Adreno 7xx or newer (or a GPU as fast); not for HDR.
 - **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.
 
 Interface texts of the new parts are in English and Vietnamese.
@@ -82,7 +87,9 @@ cd Asteria
 Streaming itself is the work of the [Moonlight](https://github.com/moonlight-stream) team and of
 [ClassicOldSong](https://github.com/ClassicOldSong), who made Artemis and Apollo. This is an independent build, please
 don't report its problems to them. The ready gamepad layouts follow ideas that players share for
-[Better xCloud](https://github.com/redphx/better-xcloud). Changes in this fork by [Kuan2vn](https://github.com/Kuan2vn).
+[Better xCloud](https://github.com/redphx/better-xcloud). The extra frames run on the LSFG code of
+[ARMSX2](https://github.com/ARMSX2/ARMSX2), Eden and [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk), see
+[app/src/main/jni/lsfg](app/src/main/jni/lsfg/README.md). Changes in this fork by [Kuan2vn](https://github.com/Kuan2vn).
 
 [GNU General Public License v3.0](LICENSE.txt), like the projects it comes from.
 
@@ -98,6 +105,10 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
 - Giữ một mục trong Cài đặt để ghim ra trang đầu hoặc cất vào Nâng cao.
 - Thoát ra hoặc ẩn cửa sổ nổi thì luồng stream vẫn chờ 5 phút (chỉnh được), quay lại là có hình ngay. Nút
   "Tạm dừng" trong menu nhanh cũng vậy, còn "Thoát phiên" thì đóng cả ứng dụng trên PC.
+- Chèn khung (LSFG): Cài đặt > Độ trễ, codec và HDR > Chèn khung hình, chạm "Lossless.dll" và chọn tệp này trong bản
+  Lossless Scaling của bạn trên PC (`Steam\steamapps\common\Lossless Scaling`). Sau đó bật tắt bằng ô "Chèn khung" trong
+  menu nhanh, giữ ô để chọn x2, x3, x4. Stream 60 FPS hiện thành 120, không tốn thêm băng thông, đổi lại hình lên trễ
+  hơn một chút. Chưa dùng được với HDR.
 - Bàn phím có 5 kiểu (Chuẩn PC, Đầy đủ, Alice, Hai ngón cái, Gọn), mỗi kiểu 5 cỡ, chọn trong menu ba chấm của bàn phím.
   Màn ngang và màn dọc nhớ kiểu riêng. Space bắt đầu ngay dưới phím X cho người gõ bằng ngón cái trái; bên phải Space là
   các phím tắt, giữ một phím để đổi.

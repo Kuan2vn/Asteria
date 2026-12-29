@@ -272,6 +272,32 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="video.lsfg"
+        android:title="@string/set_cat_video_lsfg"
+        app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="lsfg_on"
+            android:summary="@string/lsfg_on_hint"
+            android:title="@string/lsfg_on"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="2"
+            android:dependency="lsfg_on"
+            android:entries="@array/lsfg_times_names"
+            android:entryValues="@array/lsfg_times_values"
+            android:key="lsfg_times"
+            android:summary="@string/lsfg_times_hint"
+            android:title="@string/lsfg_times"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="lsfg_dll"
+            android:summary="@string/lsfg_dll_none"
+            android:title="@string/lsfg_dll"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:key="video.color"
         android:title="@string/set_cat_video_color"
         app:iconSpaceReserved="false">

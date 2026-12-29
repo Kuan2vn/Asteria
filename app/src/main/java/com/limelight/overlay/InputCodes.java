@@ -20,7 +20,7 @@ public final class InputCodes {
     public static final int WHEEL_UP = 0x111, WHEEL_DOWN = 0x112, WHEEL_LEFT = 0x113, WHEEL_RIGHT = 0x114;
     public static final int APP_MENU = 0x121, APP_KEYBOARD = 0x122, APP_TOUCHPAD = 0x123, APP_DOCK = 0x124,
             APP_GAMEPAD = 0x125, APP_SHORTCUTS = 0x126, APP_ANDROID_KEYBOARD = 0x127, APP_STATS = 0x128,
-            APP_NEXT_LAYOUT = 0x129, APP_DISPLAY = 0x12A;
+            APP_NEXT_LAYOUT = 0x129, APP_DISPLAY = 0x12A, APP_LSFG = 0x12B;
     public static final int PAD_A = 0x201, PAD_B = 0x202, PAD_X = 0x203, PAD_Y = 0x204, PAD_LB = 0x205, PAD_RB = 0x206,
             PAD_LT = 0x207, PAD_RT = 0x208, PAD_L3 = 0x209, PAD_R3 = 0x20A, PAD_BACK = 0x20B, PAD_START = 0x20C,
             PAD_GUIDE = 0x20D, PAD_TOUCHPAD = 0x20E, PAD_UP = 0x20F, PAD_DOWN = 0x210, PAD_LEFT = 0x211, PAD_RIGHT = 0x212,
@@ -38,7 +38,7 @@ public final class InputCodes {
             PAD_BACK, PAD_START, PAD_GUIDE, PAD_TOUCHPAD, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT,
             PAD_LS_UP, PAD_LS_UP + 1, PAD_LS_UP + 2, PAD_LS_UP + 3, PAD_RS_UP, PAD_RS_UP + 1, PAD_RS_UP + 2, PAD_RS_RIGHT};
     public static final int[] APP = {APP_MENU, APP_KEYBOARD, APP_TOUCHPAD, APP_DOCK, APP_GAMEPAD, APP_SHORTCUTS,
-            APP_ANDROID_KEYBOARD, APP_STATS, APP_NEXT_LAYOUT, APP_DISPLAY};
+            APP_ANDROID_KEYBOARD, APP_STATS, APP_NEXT_LAYOUT, APP_DISPLAY, APP_LSFG};
 
     private static final int[] PAD_FLAGS = {ControllerPacket.A_FLAG, ControllerPacket.B_FLAG, ControllerPacket.X_FLAG,
             ControllerPacket.Y_FLAG, ControllerPacket.LB_FLAG, ControllerPacket.RB_FLAG, 0, 0,
@@ -64,7 +64,7 @@ public final class InputCodes {
     }
 
     static boolean isApp(int code) {
-        return code >= APP_MENU && code <= APP_DISPLAY;
+        return code >= APP_MENU && code <= APP_LSFG;
     }
 
     static boolean isPad(int code) {
@@ -228,6 +228,7 @@ public final class InputCodes {
             case APP_STATS: return R.string.ov_app_stats;
             case APP_NEXT_LAYOUT: return R.string.ov_app_next_layout;
             case APP_DISPLAY: return R.string.qm_display;
+            case APP_LSFG: return R.string.qm_lsfg;
             default: return 0;
         }
     }
@@ -249,6 +250,7 @@ public final class InputCodes {
             case APP_GAMEPAD: return R.drawable.ic_set_pad;
             case APP_SHORTCUTS: return R.drawable.ic_ov_shortcuts;
             case APP_DISPLAY: return R.drawable.ic_ov_displays;
+            case APP_LSFG: return R.drawable.ic_ov_frames;
             case VK_LWIN: return R.drawable.ic_ov_windows;
             default: return 0;
         }

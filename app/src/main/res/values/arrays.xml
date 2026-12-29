@@ -119,6 +119,16 @@
         <item>neverh265</item>
     </string-array>
 
+    <string-array name="lsfg_times_names" translatable="false">
+        <item>x2</item>
+        <item>x3</item>
+        <item>x4</item>
+    </string-array>
+    <string-array name="lsfg_times_values" translatable="false">
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
     <string-array name="video_frame_pacing_names">
         <item>@string/pacing_latency</item>
         <item>@string/pacing_balanced</item>

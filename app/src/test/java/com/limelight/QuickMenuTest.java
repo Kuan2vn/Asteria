@@ -32,8 +32,7 @@ public class QuickMenuTest {
         QuickMenu menu = QuickMenu.parse("");
         assertComplete(menu);
         assertEquals(KEYBOARD, menu.quick.get(0));
-        // Fills two rows of six and four rows of three
-        assertEquals(13, menu.quick.size());
+        assertEquals(14, menu.quick.size());
         assertTrue(menu.other.contains(SERVER_COMMANDS));
     }
 

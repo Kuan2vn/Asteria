@@ -48,6 +48,7 @@ final class SettingsPlan {
         RELATED.put("look.blocks", new String[]{"look_stream_glass"});
         RELATED.put("look.stream", new String[]{"arrange_quick_menu", "edit_screen_controls"});
         RELATED.put("video.speed", new String[]{"list_fps", "list_resolution", "checkbox_enable_perf_overlay"});
+        RELATED.put("video.lsfg", new String[]{"list_fps", "checkbox_enable_perf_overlay"});
         RELATED.put("video.color", new String[]{"seekbar_bitrate_kbps", "list_resolution"});
         RELATED.put("video.network", new String[]{"seekbar_bitrate_kbps", "checkbox_disable_warnings"});
         RELATED.put("screen.window", new String[]{"list_video_scale_mode", "checkbox_use_virtual_display"});
@@ -76,6 +77,7 @@ final class SettingsPlan {
         MENU.put("seekbar_bitrate_kbps", QuickMenu.Item.QUALITY);
         MENU.put("list_video_scale_mode", QuickMenu.Item.ASPECT);
         MENU.put("checkbox_enable_perf_overlay", QuickMenu.Item.STATS);
+        MENU.put("lsfg_on", QuickMenu.Item.LSFG);
         MENU.put("mouse_mode_list", QuickMenu.Item.TOUCH_MODE);
         MENU.put("checkbox_enable_touch_sensitivity", QuickMenu.Item.TOUCH_SPEED);
         MENU.put("checkbox_show_onscreen_controls", QuickMenu.Item.GAMEPAD);

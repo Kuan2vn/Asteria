@@ -5,3 +5,6 @@ APP_PLATFORM := android-21
 
 # We support 16KB pages
 APP_SUPPORT_FLEXIBLE_PAGE_SIZES := true
+
+# For lsfg, the only part in C++
+APP_STL := c++_static

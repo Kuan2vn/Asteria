@@ -54,6 +54,8 @@ import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
 
+import dev.n3on.lsfg.LsfgScreen;
+
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.AlertDialog;
@@ -757,6 +759,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             gamepadMask |= 1;
         }
 
+        SharedPreferences stored = getStoredSettings();
+        if (stored.getBoolean(LSFG_STARTING, false)) {
+            // Not again by itself
+            stored.edit().remove(LSFG_STARTING).putBoolean(PreferenceConfiguration.LSFG_ON, false).apply();
+            prefConfig.lsfgBetween = 0;
+            Toast.makeText(this, R.string.lsfg_crashed, Toast.LENGTH_LONG).show();
+        }
+
         // Set to the optimal mode for streaming
         float displayRefreshRate = prepareDisplayForRendering(currentDisplay);
         LimeLog.info("Display refresh rate: "+displayRefreshRate);
@@ -878,6 +888,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 // Der Decoder erhält die jeweils aktive Oberfläche vom Container
                 decoderRenderer.setRenderTarget(streamContainer.getSurface());
+                prepareLsfg();
 
                 // Starten Sie die NvConnection
                 audioRenderer = new AndroidAudioRenderer(Game.this, prefConfig.playHostAudio);
@@ -1488,9 +1499,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     private boolean mayReduceRefreshRate() {
-        return prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_CAP_FPS ||
+        // The frames of LSFG need the refreshes in between
+        return prefConfig.lsfgBetween == 0 && (prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_CAP_FPS ||
                 prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS ||
-                (prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED && prefConfig.reduceRefreshRate);
+                (prefConfig.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED && prefConfig.reduceRefreshRate));
     }
 
     public boolean isOnExternalDisplay() {
@@ -2121,6 +2133,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     /** The picture has a surface again: at once if the connection lived on, else by connecting again. */
     private void showPictureAgain() {
+        prepareLsfg();
         boolean works = decoderRenderer.wake(streamContainer.getSurface());
         timerHandler.removeCallbacks(checkPicture);
         timerHandler.postDelayed(checkPicture, works ? 4000 : 0);
@@ -2297,6 +2310,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             spinner = null;
         }
         decoderRenderer.setRenderTarget(streamContainer.getSurface());
+        prepareLsfg();
         String[] size = getIntent().getStringExtra("TestSize").split("x");
         decoderRenderer.setup(MoonBridge.VIDEO_FORMAT_H264, Integer.parseInt(size[0]), Integer.parseInt(size[1]), (int) prefConfig.fps);
         decoderRenderer.start();
@@ -4198,6 +4212,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
                 connected = true;
                 connecting = false;
+                watchLsfgFromNow();
                 getIntent().removeExtra(EXTRA_REFRAME_RETRIES);
                 timerHandler.postDelayed(checkRefreshRate, 2000);
                 updatePipAutoEnter();
@@ -4324,9 +4339,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        float desiredFrameRate;
-
         surfaceCreated = true;
+        askFrameRate(holder.getSurface());
+    }
+
+    private void askFrameRate(Surface surface) {
+        float desiredFrameRate;
 
         // Android will pick the lowest matching refresh rate for a given frame rate value, so we want
         // to report the true FPS value if refresh rate reduction is enabled. We also report the true
@@ -4348,12 +4366,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             // We want to change frame rate even if it's not seamless, since prepareDisplayForRendering()
             // will not set the display mode on S+ if it only differs by the refresh rate. It depends
             // on us to trigger the frame rate switch here.
-            holder.getSurface().setFrameRate(desiredFrameRate,
+            surface.setFrameRate(desiredFrameRate,
                     Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
                     Surface.CHANGE_FRAME_RATE_ALWAYS);
         }
         else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            holder.getSurface().setFrameRate(desiredFrameRate,
+            surface.setFrameRate(desiredFrameRate,
                     Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
         }
     }
@@ -4364,6 +4382,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             throw new IllegalStateException("Surface destroyed before creation!");
         }
 
+        timerHandler.removeCallbacks(watchLsfg);
+        lsfgStarted();
         if (mayStayHidden()) {
             decoderRenderer.sleep();
         } else if (attemptedConnection) {
@@ -4466,6 +4486,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             public void run() {
                 String text = pinnedModeId == 0 ? perfText : perfText + "\n" + getString(R.string.perf_display_rate,
                         Math.round(streamDisplay.getMode().getRefreshRate()), Math.round(pinnedRefreshRate));
+                String lsfg = lsfgLine();
+                if (lsfg != null) {
+                    text += "\n" + lsfg;
+                }
                 if(prefConfig.enablePerfOverlayLite){
                     performanceOverlayLite.setText(text);
                 }else{
@@ -4685,6 +4709,165 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         applyMouseMode(mode);
         if (prefConfig.rememberMouseMode) {
             getStoredSettings().edit().putString("mouse_mode_list", String.valueOf(mode)).apply();
+        }
+    }
+
+    // ---- Frames in between by LSFG ----
+
+    /** Stays behind when the app goes down while LSFG starts, so that it does not go down again with every stream. */
+    private static final String LSFG_STARTING = "lsfg_starting";
+    private long lsfgSince;
+
+    public boolean isLsfgOn() {
+        return prefConfig.lsfgBetween > 0;
+    }
+
+    /** Null when LSFG can run on this stream, else why not. */
+    private String lsfgProblem() {
+        if (prefConfig.renderMode != 0 || isOnExternalDisplay()) {
+            return getString(R.string.lsfg_no_2d);
+        }
+        String missing = LsfgScreen.missing();
+        if (missing != null) {
+            return getString(R.string.lsfg_unavailable, missing, LsfgScreen.gpu());
+        }
+        if (!LsfgScreen.hasDll(this)) {
+            return getString(R.string.lsfg_no_dll, getString(R.string.set_cat_video_lsfg));
+        }
+        if (decoderRenderer.is10Bit()) {
+            return getString(R.string.lsfg_no_hdr);
+        }
+        float most = 0;
+        for (Display.Mode mode : getActiveDisplay(this, prefConfig).getSupportedModes()) {
+            most = Math.max(most, mode.getRefreshRate());
+        }
+        if (most < prefConfig.fps * 1.5f) {
+            return getString(R.string.lsfg_no_room, Math.round(most), Math.round(prefConfig.fps));
+        }
+        return null;
+    }
+
+    public void toggleLsfg() {
+        if (isLsfgOn()) {
+            useLsfg(0, getString(R.string.lsfg_now_off));
+            return;
+        }
+        String problem = lsfgProblem();
+        if (problem != null) {
+            Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
+            return;
+        }
+        int between = PreferenceConfiguration.lsfgBetween(getStoredSettings());
+        useLsfg(between, getString(R.string.lsfg_now_on, between + 1));
+    }
+
+    public void setLsfgTimes(int times) {
+        getStoredSettings().edit().putString(PreferenceConfiguration.LSFG_TIMES, String.valueOf(times)).apply();
+        if (isLsfgOn() && prefConfig.lsfgBetween != times - 1) {
+            useLsfg(times - 1, null);
+        }
+    }
+
+    private void useLsfg(int between, String notice) {
+        getStoredSettings().edit().putBoolean(PreferenceConfiguration.LSFG_ON, between > 0).apply();
+        if (notice != null) {
+            Toast.makeText(this, notice, Toast.LENGTH_SHORT).show();
+        }
+        changeLsfg(between);
+    }
+
+    /** The decoder moves to the other surface, which needs a new whole frame from the host. */
+    private void changeLsfg(int between) {
+        boolean reduced = mayReduceRefreshRate();
+        prefConfig.lsfgBetween = between;
+        if (!connected || hidden || streamContainer.getSurface() == null) {
+            return;
+        }
+        if (reduced != mayReduceRefreshRate()) {
+            if (pinnedModeId != 0) {
+                desiredRefreshRate = pinRefreshRate(streamDisplay, getWindow().getAttributes());
+            }
+            askFrameRate(streamContainer.getSurface());
+        }
+        decoderRenderer.sleep();
+        showPictureAgain();
+    }
+
+    /** Before the decoder is built. */
+    private void prepareLsfg() {
+        timerHandler.removeCallbacks(watchLsfg);
+        String problem = isLsfgOn() ? lsfgProblem() : null;
+        if (problem != null) {
+            Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
+            prefConfig.lsfgBetween = 0;
+        }
+        decoderRenderer.setLsfg(prefConfig.lsfgBetween, getActiveDisplay(this, prefConfig).getMode().getRefreshRate());
+        if (isLsfgOn()) {
+            // Now, not some time later: the next line may be the last one that runs
+            getStoredSettings().edit().putBoolean(LSFG_STARTING, true).commit();
+            watchLsfgFromNow();
+        }
+    }
+
+    private void watchLsfgFromNow() {
+        timerHandler.removeCallbacks(watchLsfg);
+        if (isLsfgOn()) {
+            lsfgSince = SystemClock.uptimeMillis();
+            timerHandler.postDelayed(watchLsfg, 1000);
+        }
+    }
+
+    /** Follows the refresh rate, and goes back to the usual way when LSFG cannot go on. */
+    private final Runnable watchLsfg = new Runnable() {
+        @Override
+        public void run() {
+            if (!connected || hidden || !isLsfgOn()) {
+                // Starts again with the connection or the next surface
+                return;
+            }
+            LsfgScreen.Stats stats = decoderRenderer.getLsfgStats();
+            long time = SystemClock.uptimeMillis() - lsfgSince;
+            if (stats == null ? time > 5000 : stats.state == LsfgScreen.State.LOST || stats.state == LsfgScreen.State.FAILED ||
+                    stats.state == LsfgScreen.State.HDR) {
+                LimeLog.warning("LSFG stopped: " + (stats == null ? "did not start" : stats.state));
+                lsfgStarted();
+                Toast.makeText(Game.this, stats != null && stats.state == LsfgScreen.State.HDR || decoderRenderer.is10Bit() ?
+                        R.string.lsfg_no_hdr : R.string.lsfg_stopped, Toast.LENGTH_LONG).show();
+                changeLsfg(0);
+                return;
+            }
+            if (time > 8000) {
+                lsfgStarted();
+            }
+            if (BuildConfig.DEBUG) {
+                LimeLog.info(lsfgLine() + (stats == null ? "" : ", held " + stats.holdMs + " ms, lead " + stats.leadMs + " ms, dropped " + stats.dropped));
+            }
+            decoderRenderer.setLsfgRefreshRate(getActiveDisplay(Game.this, prefConfig).getMode().getRefreshRate());
+            timerHandler.postDelayed(this, 1000);
+        }
+    };
+
+    private void lsfgStarted() {
+        if (getStoredSettings().contains(LSFG_STARTING)) {
+            getStoredSettings().edit().remove(LSFG_STARTING).apply();
+        }
+    }
+
+    /** For the table of numbers, or null. */
+    private String lsfgLine() {
+        LsfgScreen.Stats stats = decoderRenderer.getLsfgStats();
+        if (stats == null) {
+            float ms = decoderRenderer.getScreenTimeMs();
+            return ms >= 0.5f ? getString(R.string.lsfg_line_plain, ms) : null;
+        }
+        switch (stats.state) {
+            case RUNNING:
+                String line = getString(R.string.lsfg_line_run, stats.inFps, stats.outFps, stats.gpuMs);
+                // Not every phone tells when a picture was seen
+                return stats.screenMs >= 0.5f ? line + ", " + getString(R.string.lsfg_line_screen, stats.screenMs) : line;
+            case RESTING: return getString(R.string.lsfg_line_rest, stats.gpuMs);
+            case NO_ROOM: return getString(R.string.lsfg_line_room, Math.round(getActiveDisplay(this, prefConfig).getMode().getRefreshRate()));
+            default: return getString(R.string.lsfg_line_start);
         }
     }
 

@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.app.Activity;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Vibrator;
 
 import androidx.activity.OnBackPressedCallback;
@@ -61,6 +62,8 @@ import com.limelight.utils.DisplayTuning;
 import com.limelight.utils.FileUriUtils;
 import com.limelight.utils.PerformanceDataTracker;
 import com.limelight.utils.UiHelper;
+
+import dev.n3on.lsfg.LsfgScreen;
 import org.json.JSONException;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -1045,6 +1048,16 @@ public class StreamSettings extends AppCompatActivity {
                 });
             }
 
+            _pref = findPreference("lsfg_dll");
+            if (_pref != null) {
+                showLossless();
+                _pref.setOnPreferenceClickListener(preference -> {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+                            PICK_LOSSLESS_DLL);
+                    return true;
+                });
+            }
+
             _pref = findPreference("import_keyboard_file");
             if (_pref != null) {
                 _pref.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
@@ -1316,10 +1329,53 @@ public class StreamSettings extends AppCompatActivity {
 
         int READ_REQUEST_CODE = 1001;
         int READ_REQUEST_SPECIAL_CODE = 1002;
+        private static final int PICK_LOSSLESS_DLL = 1003;
+
+        private void showLossless() {
+            Preference dll = findPreference("lsfg_dll");
+            if (dll == null) {
+                return;
+            }
+            Context context = requireContext().getApplicationContext();
+            // Asks the GPU and reads the file, so not on this thread
+            new Thread(() -> {
+                String missing = LsfgScreen.missing();
+                LsfgScreen.Dll found = LsfgScreen.inspect(LsfgScreen.dll(context));
+                say(dll, missing != null ? context.getString(R.string.lsfg_unavailable, missing, LsfgScreen.gpu()) :
+                        found.good() ? context.getString(R.string.lsfg_dll_ready, found.shaders) : context.getString(R.string.lsfg_dll_none));
+            }).start();
+        }
+
+        private void takeLossless(Uri uri) {
+            Preference dll = findPreference("lsfg_dll");
+            Context context = requireContext().getApplicationContext();
+            say(dll, context.getString(R.string.lsfg_dll_reading));
+            new Thread(() -> {
+                String text;
+                try {
+                    LsfgScreen.Dll found = LsfgScreen.take(context, uri);
+                    text = found.good() ? context.getString(R.string.lsfg_dll_ready, found.shaders) : context.getString(R.string.lsfg_dll_bad);
+                } catch (IOException | SecurityException e) {
+                    text = context.getString(R.string.lsfg_dll_unread, e.getMessage());
+                }
+                say(dll, text);
+            }).start();
+        }
+
+        private void say(Preference preference, String text) {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                preference.setSummary(text);
+                if (board != null) board.show();
+            });
+        }
 
         @Override
         public void onActivityResult(int requestCode, int resultCode, Intent data) {
             super.onActivityResult(requestCode, resultCode, data);
+            if (requestCode == PICK_LOSSLESS_DLL && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                takeLossless(data.getData());
+                return;
+            }
             if (requestCode == READ_REQUEST_CODE && resultCode == Activity.RESULT_OK && data.getData() != null) {
                 try {
                     Uri uri = data.getData();

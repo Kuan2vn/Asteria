@@ -464,6 +464,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
             case APP_LOOK: return new Action(getString(R.string.set_page_look_summary), null, this::showAppLook);
             case ROTATE: return dialogScreenContext != game ? null : new Action(null, null, true, game::rotateScreen);
             case STATS: return new Action(getString(R.string.qm_stats_hint), game.isHudShown(), false, game::toggleHUD);
+            case LSFG:
+                return game.isOnExternalDisplay() ? null : new Action(getString(R.string.qm_lsfg_hint), game.isLsfgOn(), false, game::toggleLsfg);
             case ZOOM: return new Action(getString(R.string.qm_zoom_hint), game.isZoomModeEnabled(), false, game::toggleZoomMode);
             case TOUCH_MODE:
                 return !game.allowChangeMouseMode ? null : new Action(game.getResources().getStringArray(R.array.mouse_mode_names)[game.getMouseMode()], null, this::showTouchModes);
@@ -684,6 +686,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 }));
                 list.addView(stored("checkbox_enable_perf_overlay", false, R.string.qm_stats_always, on -> {
                 }));
+                break;
+            case LSFG:
+                list.addView(ui.heading(getString(R.string.lsfg_times)));
+                list.addView(ui.choices(game.getResources().getStringArray(R.array.lsfg_times_names),
+                        PreferenceConfiguration.lsfgBetween(game.getStoredSettings()) - 1, index -> game.setLsfgTimes(index + 2)));
+                list.addView(ui.note(getString(R.string.lsfg_note)));
                 break;
             case TOUCH_SPEED:
                 list.addView(percent("seekbar_touch_sensitivity_opacity_x", R.string.title_touch_sensitivity_x, config.touchSensitivityX, v -> config.touchSensitivityX = v));

@@ -28,6 +28,7 @@ public final class QuickMenu {
         SEND_KEYS("send_keys", R.drawable.ic_ov_windows, R.string.qm_send_keys, true),
         ZOOM("zoom", R.drawable.ic_set_search, R.string.qm_zoom, true),
         STATS("stats", R.drawable.ic_set_about, R.string.qm_stats, true),
+        LSFG("lsfg", R.drawable.ic_ov_frames, R.string.qm_lsfg, true),
 
         APP_LOOK("app_look", R.drawable.ic_ov_palette, R.string.set_page_look, false),
         EDIT("edit", R.drawable.ic_ov_edit, R.string.ov_editor, false),
