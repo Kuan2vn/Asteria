@@ -48,10 +48,12 @@ application id: installing one replaces the other and keeps your PCs and setting
   thumbs on the screen for a second and all layouts move there. They keep clear of the camera hole, and a pull from the
   edge does not go back. If a device reports a wrong screen size, a bank card sets it right.
 - **Keyboard and touchpad**: a floating keyboard, shortcut buttons, and a floating touchpad with the gestures of a
-  Windows precision touchpad. The keyboard comes in five arrangements (PC, full with F row, Alice for ten fingers, split
-  for two thumbs, compact with ten columns) and five sizes of each. Esc, `, Ctrl, Win, Alt and the arrows are always
-  there, and ?123 turns the page to every sign, F1 to F12, Home, End and more. The space bar starts below X, for the left
-  thumb, and the keys to the right of it hold shortcuts of your choice.
+  Windows precision touchpad. The keyboard comes in ten arrangements,
+  shown side by side with pictures, key sizes and what each is good for: 60% with room between the letters and Ctrl, Win,
+  Shift and Enter, standard 60%, commands in columns at the sides, large letters, 75% with F row, two halves, Alice, and
+  smaller ones for the hands. Esc, `, Ctrl, Win, Alt and the arrows are always there, and ?123 turns the page to every
+  sign, F1 to F12, Home, End and more. Pull a key down for its sign; commands brushed while typing are ignored; the keys
+  adapt to where your fingers land. The space bar starts below X, for the left thumb.
 - **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.
 
 Interface texts of the new parts are in English and Vietnamese.

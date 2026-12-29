@@ -13,7 +13,10 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /** Keeps the layouts, and where the keyboard and touchpad windows were left. */
 final class OverlayStore {
@@ -28,15 +31,15 @@ final class OverlayStore {
         float width = 1, height = 1;
         /** Null to follow the opacity of the layout. */
         Integer opacity;
-        /** One of the sizes of {@link KeyboardStyle}, for a keyboard. */
-        int size = KeyboardStyle.MEDIUM;
+        /** One of the sizes of {@link KeyboardStyle}, for a keyboard. Below 0 for the one it comes in. */
+        int size = -1;
         /** Width and height grow together. */
         boolean locked;
 
         private JSONObject toJson() throws JSONException {
             JSONObject o = new JSONObject().put("x", x).put("y", y).put("width", width).put("height", height);
             if (opacity != null) o.put("opacity", opacity.intValue());
-            if (size != KeyboardStyle.MEDIUM) o.put("size", size);
+            if (size >= 0) o.put("size", size);
             if (locked) o.put("locked", true);
             return o;
         }
@@ -49,7 +52,7 @@ final class OverlayStore {
             s.width = Math.max(0.4f, Math.min(3, (float) o.optDouble("width", 1)));
             s.height = Math.max(0.4f, Math.min(3, (float) o.optDouble("height", 1)));
             s.opacity = o.has("opacity") ? Integer.valueOf(o.optInt("opacity")) : null;
-            s.size = Math.max(0, Math.min(KeyboardStyle.LOW, o.optInt("size", KeyboardStyle.MEDIUM)));
+            s.size = Math.max(-1, Math.min(KeyboardStyle.LOW, o.optInt("size", -1)));
             s.locked = o.optBoolean("locked");
             return s;
         }
@@ -148,6 +151,9 @@ final class OverlayStore {
     /** Keys for shortcuts next to the space bar, which is longer without them. */
     boolean shortcutKeys = true;
     final List<OverlayItem> shortcuts = new ArrayList<>();
+    KeyboardView.Typing typing = new KeyboardView.Typing();
+    /** What the keyboard knows about the fingers, by arrangement. */
+    private final Map<String, TouchLearning> learning = new HashMap<>();
     float dockHeightLandscape, dockHeightPortrait, dockKeyboardShare;
     private JSONObject windows = new JSONObject();
 
@@ -188,6 +194,17 @@ final class OverlayStore {
             } catch (JSONException e) {
                 LimeLog.warning("Skipping a damaged shortcut: " + e);
             }
+        }
+        typing.room = (float) windows.optDouble("room", -1);
+        typing.spacing = Math.max(0, Math.min(300, windows.optInt("spacing", 100)));
+        typing.pull = windows.optBoolean("pull", true);
+        typing.guard = windows.optBoolean("guard", true);
+        typing.learn = windows.optBoolean("learn", true);
+        typing.sound = windows.optBoolean("sound", false);
+        JSONObject fingers = windows.optJSONObject("fingers");
+        for (Iterator<String> i = fingers == null ? Collections.emptyIterator() : fingers.keys(); i.hasNext(); ) {
+            String style = i.next();
+            learning.put(style, TouchLearning.from(fingers.optString(style)));
         }
         dockHeightLandscape = (float) windows.optDouble("dockHeightLandscape", 0);
         dockHeightPortrait = (float) windows.optDouble("dockHeightPortrait", 0);
@@ -264,6 +281,17 @@ final class OverlayStore {
         }
     }
 
+    TouchLearning learning(KeyboardStyle style) {
+        TouchLearning known = learning.get(style.id);
+        if (known == null) learning.put(style.id, known = new TouchLearning());
+        return known;
+    }
+
+    void forgetFingers() {
+        learning.clear();
+        saveWindows();
+    }
+
     WindowState window(String key) {
         return WindowState.fromJson(windows.optJSONObject(key));
     }
@@ -282,6 +310,13 @@ final class OverlayStore {
             JSONArray own = new JSONArray();
             for (OverlayItem item : shortcuts) own.put(item.actionToJson());
             windows.put("keyboardWide", keyboardWide).put("keyboardUpright", keyboardUpright).put("shortcutKeys", shortcutKeys).put("shortcuts", own);
+            JSONObject fingers = new JSONObject();
+            for (Map.Entry<String, TouchLearning> one : learning.entrySet()) {
+                fingers.put(one.getKey(), one.getValue().toString());
+                one.getValue().changed = false;
+            }
+            windows.put("room", typing.room).put("spacing", typing.spacing).put("pull", typing.pull).put("guard", typing.guard)
+                    .put("learn", typing.learn).put("sound", typing.sound).put("fingers", fingers);
             windows.put("pointerSpeed", pointerSpeed).put("scrollSpeed", scrollSpeed).put("naturalScroll", naturalScroll)
                     .put("middleClick", middleClickOnThreeFingers).put("dockContent", dockContent).put("functionRow", functionRow)
                     .put("dockHeightLandscape", dockHeightLandscape).put("dockHeightPortrait", dockHeightPortrait)

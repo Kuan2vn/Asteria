@@ -336,15 +336,12 @@ final class LayoutSheets {
         Sample[] samples = new Sample[KeyboardStyle.ALL.length];
         for (int i = 0; i < samples.length; i++) {
             KeyboardStyle style = KeyboardStyle.ALL[i];
-            KeyboardView keys = new KeyboardView(ui.context, manager.mm, false, (code, down) -> {
-            });
-            keys.setStyle(style, false, manager.store.shortcutKeys ? java.util.Collections.nCopies(4, "") : null);
+            KeyboardGallery.Picture picture = new KeyboardGallery.Picture(manager, style);
             samples[i] = new Sample(manager, (canvas, w, h) -> {
-                float side = w * 0.08f, high = Math.min(h * 0.74f, w * 0.84f * keys.rows() / style.across);
-                if (style == KeyboardStyle.COMPACT) side = w * 0.22f;
-                if (style.isSplit() || side > w * 0.1f) high = h * 0.66f;
-                canvas.translate(side, (h - high) / 2);
-                keys.sketch(canvas, w - 2 * side, high);
+                float wide = style.isSplit() ? manager.root.getWidth() * 0.8f : picture.wide, scale = Math.min(w * 0.88f / wide, h * 0.8f / picture.high);
+                canvas.translate((w - wide * scale) / 2, (h - picture.high * scale) / 2);
+                canvas.scale(scale, scale);
+                picture.keyboard.picture(canvas, wide, picture.high, picture.key[0] * picture.keyboard.across() / 2 * manager.mm.x);
             });
             samples[i].chosen = manager.keyboardStyle() == style;
             Sample mine = samples[i];
@@ -352,12 +349,25 @@ final class LayoutSheets {
                 pick.pick(style);
                 for (Sample sample : samples) sample.choose(sample == mine);
             });
-            mine.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(112), ui.dp(58)));
+            mine.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(132), ui.dp(58)));
             cell.setPadding(0, 0, ui.dp(8), 0);
             cell.setContentDescription(ui.string(style.name));
             row.addView(cell);
         }
-        return ui.sideways(row);
+        View strip = ui.sideways(row);
+        // The one in use may lie outside to the right
+        strip.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int oldL, int oldT, int oldR, int oldB) {
+                if (r == l) return;
+                strip.removeOnLayoutChangeListener(this);
+                for (int i = 0; i < samples.length; i++) {
+                    View cell = row.getChildAt(i);
+                    if (samples[i].chosen) strip.scrollTo(Math.max(0, cell.getLeft() - (r - l - cell.getWidth()) / 2), 0);
+                }
+            }
+        });
+        return strip;
     }
 
     @SuppressLint("ViewConstructor")

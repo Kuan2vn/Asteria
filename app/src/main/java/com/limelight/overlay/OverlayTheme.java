@@ -249,37 +249,90 @@ final class OverlayTheme {
         canvas.drawPath(path, paint);
     }
 
-    /** A key of the keyboard: the shape of the buttons, with what Shift types in the corner. */
-    void drawKey(Canvas canvas, Context context, Mm mm, RectF area, float gap, int code, String label, String shifted,
-                 boolean down, boolean locked, int opacity) {
+    /**
+     * A key of the keyboard. Flat, with keys that type characters lighter than the others, so the eye finds the letters.
+     *
+     * @param corner what Shift or a pull down types, or null
+     * @param side   -1 or 1 to write at the left or right end instead of in the middle
+     */
+    void drawKey(Canvas canvas, Context context, Mm mm, RectF area, float gap, int code, String label, String corner, boolean command,
+                 int side, boolean down, boolean locked, int opacity) {
         rect.set(area.left + gap, area.top + gap, area.right - gap, area.bottom - gap);
-        float corner = Math.min(corner(rect.width(), rect.height()), 1.6f * mm.x) * 0.8f;
-        outline.reset();
-        outline.addRoundRect(rect, corner, corner, Path.Direction.CW);
-        drawShape(canvas, mm, Math.min(strokeMm, 0.12f) * mm.x, down, opacity, 0);
-        int color = textColor(opacity, down);
-        int icon = code == VK_LWIN ? InputCodes.icon(code) : code == 0x08 ? com.limelight.R.drawable.ic_ov_backspace : 0;
-        if (icon != 0) {
-            drawIcon(canvas, context, icon, rect, 0.42f, color);
-        } else if (!label.isEmpty()) {
-            // On a narrow key the sign in the corner would lie on it
-            float lower = shifted != null && rect.width() < rect.height() ? rect.height() * 0.2f : 0;
-            rect.top += lower;
-            // Words have to stay readable in a flat row
-            drawLabel(canvas, label, rect, color, label.length() == 1 ? 0.5f : rect.height() < 5 * mm.y ? 0.45f : 0.36f);
-            rect.top -= lower;
+        float high = rect.height(), wide = rect.width();
+        float round = Math.min(Math.min(high, wide) * 0.42f * roundness, 1.7f * mm.x);
+        paint.reset();
+        paint.setAntiAlias(true);
+        boolean clear = (bottom >>> 24) < 0x80;
+        int back = clear ? command ? 0x66000000 : 0x38000000 : command ? Look.mix(Look.mix(bottom, top, 0.2), 0xFF000000, dark() ? 0.18 : 0.1) :
+                Look.mix(bottom, top, dark() ? 0.62 : 0.8);
+        // Enter is the one to find without looking
+        if (code == 0x0D && !clear) back = Look.mix(back, pressed, 0.3);
+        if (!clear && opacity >= 90) {
+            // The edge of a real key, seen from above
+            float deep = Math.min(0.32f * mm.y, high * 0.05f);
+            paint.setColor(fade(Look.mix(back, 0xFF000000, 0.5), opacity, body));
+            canvas.drawRoundRect(rect, round, round, paint);
+            rect.bottom -= deep;
         }
-        if (shifted != null && rect.height() > 4 * mm.y) {
-            paint.setTextSize(rect.height() * 0.24f);
-            paint.setColor(fade(down ? textPressed : text, opacity, 1.1f));
-            canvas.drawText(shifted, rect.right - rect.width() * 0.2f, rect.top + rect.height() * 0.3f, paint);
+        paint.setColor(down ? fade(pressed, opacity, 1.4f) : fade(back, opacity, body));
+        canvas.drawRoundRect(rect, round, round, paint);
+        if (clear || glow) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.min(strokeMm, 0.16f) * mm.x);
+            paint.setColor(fade(stroke, opacity, command ? 0.7f : 1.1f));
+            canvas.drawRoundRect(rect, round, round, paint);
+        }
+        int color = textColor(opacity, down), faint = fade(color, 100, 0.62f);
+        if (code == 0x08 || code == VK_LWIN) {
+            float shift = side * Math.max(0, wide - high * 0.95f) / 2;
+            rect.offset(shift, 0);
+            drawIcon(canvas, context, code == 0x08 ? R.drawable.ic_ov_backspace : InputCodes.icon(code), rect, 0.44f, color);
+            rect.offset(-shift, 0);
+        } else if (command) {
+            boolean arrow = label.length() == 1;
+            float size = Math.min(high * (arrow ? 0.46f : high < 7 * mm.y ? 0.34f : 0.26f), 3.4f * mm.y);
+            write(canvas, label, side, rect.centerX(), rect.centerY(), size, Math.min(high * 0.24f, wide * 0.16f), arrow || down ? color : fade(color, 100, 0.88f));
+        } else if (!label.isEmpty()) {
+            boolean letter = Character.isLetter(label.charAt(0));
+            boolean two = corner != null && !letter && high > 4 * mm.y;
+            float size = Math.min(Math.min(high * (two ? 0.38f : 0.44f), wide * 0.56f), 6.5f * mm.y);
+            write(canvas, label, 0, rect.centerX(), rect.centerY() + (two ? high * 0.16f : 0), size, 0, color);
+            // The sign above its digit as on real keys, the one of a letter out of the way
+            if (two) write(canvas, corner, 0, rect.centerX(), rect.centerY() - high * 0.24f, size * 0.72f, 0, faint);
+            else if (corner != null && high > 5 * mm.y) write(canvas, corner, 0, rect.right - wide * 0.17f, rect.top + high * 0.2f, size * 0.55f, 0, faint);
+            if (label.equals("F") || label.equals("J")) {
+                // To be found by the eye, as the bump is by the finger
+                float half = wide * 0.1f, y = rect.bottom - high * 0.13f, thick = Math.max(1, 0.22f * mm.y);
+                paint.reset();
+                paint.setAntiAlias(true);
+                paint.setColor(faint);
+                canvas.drawRoundRect(rect.centerX() - half, y - thick / 2, rect.centerX() + half, y + thick / 2, thick, thick, paint);
+            }
         }
         if (locked) {
             paint.reset();
             paint.setAntiAlias(true);
             paint.setColor(color);
-            canvas.drawCircle(rect.right - 0.9f * mm.x, rect.top + 0.9f * mm.y, 0.4f * mm.x, paint);
+            canvas.drawCircle(rect.right - 1.2f * mm.x, rect.top + 1.2f * mm.y, 0.5f * mm.x, paint);
         }
+    }
+
+    /** Light text means a dark theme. */
+    private boolean dark() {
+        return Color.green(text) >= 0x80;
+    }
+
+    /** Around the point, or from the left or right edge of the shared rect. Smaller where the key is too narrow. */
+    private static void write(Canvas canvas, String label, int side, float x, float y, float size, float margin, int color) {
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setColor(color);
+        paint.setTextSize(size);
+        float room = rect.width() - 2 * Math.min(margin, rect.width() * 0.1f), wide = paint.measureText(label);
+        if (wide > room) paint.setTextSize(size * room / wide);
+        paint.setTextAlign(side < 0 ? Paint.Align.LEFT : side > 0 ? Paint.Align.RIGHT : Paint.Align.CENTER);
+        canvas.drawText(label, side < 0 ? rect.left + margin : side > 0 ? rect.right - margin : x, y - (paint.ascent() + paint.descent()) / 2, paint);
     }
 
     /** Backdrop of a floating window. */

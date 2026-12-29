@@ -1087,11 +1087,8 @@ public class OverlayTest {
     private static float[] corners(KeyboardView view, Object key) throws Exception {
         RectF r = (RectF) value(key, "area");
         float[] at = {r.left, r.top, r.right, r.top, r.right, r.bottom, r.left, r.bottom};
-        if ((boolean) value(key, "leans")) {
-            java.lang.reflect.Method turn = KeyboardView.class.getDeclaredMethod("turn", key.getClass());
-            turn.setAccessible(true);
-            turn.invoke(view, key);
-            ((android.graphics.Matrix) value(view, "matrix")).mapPoints(at);
+        if ((float) value(view, "lean") > 0) {
+            ((android.graphics.Matrix[]) value(view, "turns"))[(boolean) value(key, "right") ? 1 : 0].mapPoints(at);
         }
         return at;
     }
@@ -1126,10 +1123,11 @@ public class OverlayTest {
             for (KeyboardStyle style : KeyboardStyle.ALL) for (boolean functions : new boolean[]{false, true}) for (List<String> own : java.util.Arrays.asList(OWN, null)) {
                 for (int size = KeyboardStyle.SMALL; size <= KeyboardStyle.LOW; size++) {
                     float rows = style.rows(functions);
-                    float[] key = style.keySize(size, screen[0], screen[1], rows);
+                    float across = keyboard(style, functions, own, 100, 100).across();
+                    float[] key = style.keySize(size, screen[0], screen[1], across, rows);
                     String what = style.id + " " + size + " " + functions + " on " + screen[0] + ", keys " + key[0] + "x" + key[1];
-                    assertTrue(what, key[0] * style.across <= screen[0] && key[1] * rows <= screen[1] * 0.63f && key[1] >= 4.6f);
-                    float width = Math.round(key[0] * style.across * mm / (style.isSplit() ? 2 : 1)), height = Math.round(key[1] * rows * mm);
+                    assertTrue(what, key[0] * across <= screen[0] && key[1] * rows <= screen[1] * 0.63f && key[1] >= 4.6f);
+                    float width = Math.round(key[0] * across * mm / (style.isSplit() ? 2 : 1)), height = Math.round(key[1] * rows * mm);
                     KeyboardView view = keyboard(style, functions, own, width, height);
                     for (int page = 0; page < 2; page++) {
                         view.release();
@@ -1168,9 +1166,9 @@ public class OverlayTest {
             assertTrue(style.id + " space " + space, space.left <= x.left + key * 0.3f && space.right >= letters.get("V").right - key * 0.8f);
             // Fingers find these without looking after the page was turned
             for (String label : new String[]{"Esc", "Backspace", "Tab", "Ctrl", "Alt", "Shift", "Win", "Copy"}) {
-                if (own == null && label.equals("Copy") || style == KeyboardStyle.COMPACT && label.equals("Copy")) continue;
+                if (own == null && label.equals("Copy") || label.equals("Copy") && !signs.containsKey(label)) continue;
                 RectF one = letters.get(label), other = signs.get(label);
-                assertTrue(style.id + label + one + other, Math.abs(one.left - other.left) + Math.abs(one.right - other.right) + Math.abs(one.top - other.top) < 0.01f);
+                assertTrue(style.id + label + one + other, Math.abs(one.left - other.left) + (label.equals("Copy") ? 0 : Math.abs(one.right - other.right)) + Math.abs(one.top - other.top) < 0.01f);
             }
             assertEquals(letters.get("?123").left, signs.get("ABC").left, 0.01f);
             Set<Integer> codes = new HashSet<>();
@@ -1180,6 +1178,7 @@ public class OverlayTest {
                     codes.add((int) value(one, "code"));
                     written.add((String) value(one, "label"));
                     written.add((String) value(one, "shifted"));
+                    written.add((String) value(one, "pulled"));
                 }
             }
             for (char c : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`~!@#$%^&*()-_=+[]{}\\|;:'\",.<>/?".toCharArray()) assertTrue(style.id + " " + c, written.contains("" + c));
@@ -1190,7 +1189,7 @@ public class OverlayTest {
             // Three by three
             for (int i = 1; i <= 9 && !functions && style.functions != null; i++) {
                 assertEquals(signs.get("" + ((i - 1) / 3 * 3 + 1)).top, signs.get("" + i).top, 0.01f);
-                if (style != KeyboardStyle.ALICE) assertEquals(signs.get("" + ((i - 1) % 3 + 1)).left, signs.get("" + i).left, 0.01f);
+                assertEquals(signs.get("" + ((i - 1) % 3 + 1)).left, signs.get("" + i).left, 0.01f);
             }
         }
     }
@@ -1345,8 +1344,10 @@ public class OverlayTest {
         state.locked = true;
         store.saveWindow("keyboard_alice", state);
         OverlayStore again = new OverlayStore(context);
-        assertSame(KeyboardStyle.ALICE, KeyboardStyle.find(again.keyboardWide, false));
-        assertSame(KeyboardStyle.COMPACT, KeyboardStyle.find(again.keyboardUpright, true));
+        assertSame(KeyboardStyle.ALICE, KeyboardStyle.find(again.keyboardWide, false, true));
+        assertSame(KeyboardStyle.COMPACT, KeyboardStyle.find(again.keyboardUpright, true, false));
+        // What the earlier versions called the layout for a PC is gone, so the new one takes its place
+        assertSame(KeyboardStyle.APART, KeyboardStyle.find("pc", false, true));
         assertEquals("Win+D", again.shortcuts.get(2).title(context));
         assertEquals("Paste", again.shortcuts.get(1).title(context));
         assertEquals(KeyboardStyle.LARGE, again.window("keyboard_alice").size);
@@ -1403,6 +1404,7 @@ public class OverlayTest {
         assertEquals("37-", typed.get(typed.size() - 1));
         typed.clear();
         tap(view, signs.get("ABC"));
+        pass(400);
         // Alt stays for the key on the other page, and holding the page key comes back by itself
         tap(view, letters.get("Alt"));
         RectF page = letters.get("?123"), f4 = signs.get("F4");
@@ -1427,6 +1429,138 @@ public class OverlayTest {
         finger(view, 0, at.centerX(), at.centerY());
         view.release();
         assertEquals(List.of("a0+", "32+", "32-", "a0-"), typed);
+    }
+
+    private KeyboardView typingInto(List<String> typed, KeyboardStyle style) {
+        KeyboardView view = new KeyboardView(context, new Mm(metrics()), false, (code, down) -> typed.add(Integer.toHexString(code) + (down ? "+" : "-")));
+        view.setStyle(style, false, OWN);
+        new android.widget.FrameLayout(context).addView(view);
+        view.layout(0, 0, 1400, 500);
+        return view;
+    }
+
+    @Test public void pullingAKeyDownTypesItsSign() throws Exception {
+        List<String> typed = new ArrayList<>();
+        KeyboardView view = typingInto(typed, KeyboardStyle.BIG);
+        java.util.Map<String, RectF> keys = keys(view, 0);
+        RectF one = keys.get("1"), e = keys.get("E"), t = keys.get("T");
+        finger(view, 0, one.centerX(), one.centerY());
+        finger(view, 2, one.centerX(), one.centerY() + 60);
+        finger(view, 1, one.centerX(), one.centerY() + 80);
+        finger(view, 0, e.centerX(), e.centerY());
+        finger(view, 1, e.centerX() + 5, e.centerY() + 60);
+        assertEquals(List.of("a0+", "31+", "31-", "a0-", "db+", "db-"), typed);
+        // Typed fast, the letters still arrive in order
+        typed.clear();
+        finger(view, 0, e.centerX(), e.centerY());
+        finger(view, 5 | 1 << 8, e.centerX(), e.centerY(), t.centerX(), t.centerY());
+        finger(view, 6, e.centerX(), e.centerY(), t.centerX(), t.centerY());
+        assertEquals(List.of("45+", "45-"), typed);
+        pass(200);
+        assertEquals(List.of("45+", "45-", "54+"), typed);
+        // Held long enough it stays down, and a pull is too late
+        finger(view, 2, t.centerX(), t.centerY() + 80);
+        assertEquals(3, typed.size());
+        view.release();
+        assertEquals("54-", typed.get(3));
+        // With Shift it is the letter
+        typed.clear();
+        tap(view, keys.get("Shift"));
+        finger(view, 0, e.centerX(), e.centerY());
+        finger(view, 1, e.centerX(), e.centerY() + 60);
+        assertEquals(List.of("a0+", "45+", "45-", "a0-"), typed);
+        // Closed while it waits, nothing is left down
+        typed.clear();
+        finger(view, 0, e.centerX(), e.centerY());
+        view.release();
+        pass(300);
+        assertTrue(typed.isEmpty());
+    }
+
+    @Test public void brushedCommandsDoNothingWhileTyping() throws Exception {
+        List<String> typed = new ArrayList<>();
+        KeyboardView view = typingInto(typed, KeyboardStyle.APART);
+        java.util.Map<String, RectF> keys = keys(view, 0);
+        RectF ctrl = keys.get("Ctrl"), a = keys.get("A");
+        tap(view, a);
+        tap(view, ctrl);
+        tap(view, keys.get("Copy"));
+        tap(view, keys.get("W"));
+        assertEquals(List.of("41+", "41-", "57+", "57-"), typed);
+        // Held on purpose it counts
+        typed.clear();
+        finger(view, 0, ctrl.centerX(), ctrl.centerY());
+        pass(200);
+        finger(view, 5 | 1 << 8, ctrl.centerX(), ctrl.centerY(), a.centerX(), a.centerY());
+        finger(view, 6 | 1 << 8, ctrl.centerX(), ctrl.centerY(), a.centerX(), a.centerY());
+        finger(view, 1, ctrl.centerX(), ctrl.centerY());
+        assertEquals(List.of("a2+", "41+", "41-", "a2-"), typed);
+        // After a rest a tap is enough
+        typed.clear();
+        pass(400);
+        tap(view, ctrl);
+        tap(view, a);
+        assertEquals(List.of("a2+", "41+", "41-", "a2-"), typed);
+    }
+
+    @Test public void theRoomCanBeChangedButNotOnTheStandardBoard() {
+        for (KeyboardStyle style : KeyboardStyle.ALL) {
+            KeyboardView view = new KeyboardView(context, new Mm(metrics()), false, (code, down) -> {
+            });
+            view.setStyle(style, false, OWN);
+            float before = view.across();
+            KeyboardView.Typing typing = new KeyboardView.Typing();
+            typing.room = 1;
+            view.setTyping(typing, new TouchLearning());
+            assertEquals(style.id, style.canPart(), view.across() > before);
+        }
+        assertFalse(KeyboardStyle.PC.canPart() || KeyboardStyle.DENSE.canPart());
+        assertTrue(KeyboardStyle.APART.canPart());
+    }
+
+    @Test public void theRoomBesideTheLettersIsForThem() throws Exception {
+        for (KeyboardStyle style : new KeyboardStyle[]{KeyboardStyle.APART, KeyboardStyle.COLUMNS}) {
+            List<String> typed = new ArrayList<>();
+            KeyboardView view = typingInto(typed, style);
+            java.util.Map<String, RectF> keys = keys(view, 0);
+            RectF caps = keys.get("Caps"), a = keys.get("A");
+            assertTrue(style.id, a.left - caps.right > 20);
+            float x = caps.right + (a.left - caps.right) * 0.3f;
+            tap(view, new RectF(x, a.top, x, a.bottom));
+            assertEquals(style.id, List.of("41+", "41-"), typed);
+        }
+    }
+
+    @Test public void theKeyboardLearnsWhereFingersLand() throws Exception {
+        List<String> typed = new ArrayList<>();
+        KeyboardView view = typingInto(typed, KeyboardStyle.PC);
+        java.util.Map<String, RectF> keys = keys(view, 0);
+        RectF d = keys.get("D"), f = keys.get("F");
+        // Just over the border to F
+        float off = f.left + 6;
+        tap(view, new RectF(off, d.top, off, d.bottom));
+        assertEquals(List.of("46+", "46-"), typed);
+        // This hand always lands far to the right
+        for (int i = 0; i < 30; i++) {
+            for (String letter : new String[]{"D", "S", "A"}) {
+                RectF key = keys.get(letter);
+                float x = key.centerX() + key.width() * 0.35f;
+                tap(view, new RectF(x, key.top, x, key.bottom));
+            }
+            tap(view, keys.get(""));
+        }
+        typed.clear();
+        tap(view, new RectF(off, d.top, off, d.bottom));
+        assertEquals(List.of("44+", "44-"), typed);
+        // The middle of a key is always that key
+        typed.clear();
+        tap(view, f);
+        assertEquals(List.of("46+", "46-"), typed);
+        TouchLearning again = TouchLearning.from(view.learning.toString());
+        assertEquals(view.learning.dx('D'), again.dx('D'), 0.01f);
+        assertTrue(again.dx('D') > 0.2f && again.dx('K') == 0);
+        // Damaged notes are no reason to crash
+        TouchLearning.from("D:x:1:2;;Z:1:1;?:1:1:1");
     }
 
     @Test public void signsCanBePickedForAButton() throws Exception {

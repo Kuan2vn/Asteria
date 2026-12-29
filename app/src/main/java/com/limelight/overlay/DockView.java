@@ -96,7 +96,7 @@ final class DockView extends ViewGroup {
     /** The keyboard in one of the sizes it comes in. */
     void setKeys(int size, View area, int strip) {
         this.strip = strip;
-        key = keyboard.style().keySize(size, area.getWidth() / mm.x, area.getHeight() / mm.y, keyboard.rows());
+        key = keyboard.style().keySize(size, area.getWidth() / mm.x, area.getHeight() / mm.y, keyboard.across(), keyboard.rows());
         showContent();
     }
 
@@ -122,7 +122,7 @@ final class DockView extends ViewGroup {
         put(handle, button + gap, 0, width - 2 * (button + gap), bar);
         int top = bar, room = height - bar - gap - strip, wide = width - 2 * gap;
         boolean split = keyboard.style().isSplit(), beside = wide > room * 1.6f;
-        int keysWide = Math.min(wide, mm.w(keyboard.style().across * key[0]));
+        int keysWide = Math.min(wide, mm.w(keyboard.across() * key[0]));
         if (split && store.dockContent != TOUCHPAD && (beside || store.dockContent == KEYBOARD)) {
             // The touchpad between the hands
             int half = Math.min(keysWide / 2, (wide - (store.dockContent == BOTH ? mm.w(45) : 0)) / 2 - gap);
@@ -154,7 +154,7 @@ final class DockView extends ViewGroup {
     /** Part of the width for the keyboard when the touchpad is beside it. */
     float share(int wide) {
         return store.dockKeyboardShare > 0 ? store.dockKeyboardShare :
-                Math.max(0.45f, Math.min(0.76f, mm.w(keyboard.style().across * key[0]) / (float) Math.max(1, wide)));
+                Math.max(0.45f, Math.min(0.76f, mm.w(keyboard.across() * key[0]) / (float) Math.max(1, wide)));
     }
 
     private static void put(View view, int x, int y, int width, int height) {
