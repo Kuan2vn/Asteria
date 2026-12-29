@@ -37,7 +37,8 @@ public class KeyboardPictures {
             view.setLook(OverlayTheme.find(theme == null ? "glass" : theme), 100);
             float[] key = style.keySize(KeyboardStyle.LARGEST, 251, 178, view.across(), view.rows());
             boolean split = style.isSplit();
-            int half = mm.w(key[0] * view.across() / 2), w = split ? mm.w(251) : 2 * half, h = mm.h(key[1] * view.rows());
+            int half = mm.w(key[0] * view.acrossView()), w = split ? mm.w(251) : half, h = Math.round(mm.h(key[1] * view.rows()) / (1 - view.toolShare()));
+            view.bare = split;
             view.layout(0, 0, split ? half : w, h);
             if (System.getenv("KEYBOARD_PAGE") != null) {
                 java.lang.reflect.Field page = KeyboardView.class.getDeclaredField("page");
@@ -46,7 +47,7 @@ public class KeyboardPictures {
             }
             Bitmap picture = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(picture);
-            canvas.drawColor(0xFF0B0D11);
+            canvas.drawColor(split ? 0xFF5B7FA0 : 0xFF0B0D11);
             view.picture(canvas, w, h, half);
             System.out.println(style.id + " " + key[0] + " x " + key[1] + " mm, " + view.countKeys() + " keys, " + h / mm.y);
             try (FileOutputStream out = new FileOutputStream(folder + "/" + style.id + ".png")) {

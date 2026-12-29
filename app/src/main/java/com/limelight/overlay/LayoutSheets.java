@@ -341,7 +341,7 @@ final class LayoutSheets {
                 float wide = style.isSplit() ? manager.root.getWidth() * 0.8f : picture.wide, scale = Math.min(w * 0.88f / wide, h * 0.8f / picture.high);
                 canvas.translate((w - wide * scale) / 2, (h - picture.high * scale) / 2);
                 canvas.scale(scale, scale);
-                picture.keyboard.picture(canvas, wide, picture.high, picture.key[0] * picture.keyboard.across() / 2 * manager.mm.x);
+                picture.keyboard.picture(canvas, wide, picture.high, picture.key[0] * picture.keyboard.acrossView() * manager.mm.x);
             });
             samples[i].chosen = manager.keyboardStyle() == style;
             Sample mine = samples[i];

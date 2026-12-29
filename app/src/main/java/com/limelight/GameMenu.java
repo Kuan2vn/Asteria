@@ -14,6 +14,8 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import androidx.preference.PreferenceManager;
+
 import com.limelight.binding.input.GameInputDevice;
 import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.look.Block;
@@ -469,6 +471,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             case TOUCH_SPEED:
                 return new Action(getString(R.string.qm_touch_speed_hint), game.isTouchSensitivityOn(), false, game::switchTouchSensitivity);
             case SEND_KEYS: return new Action(null, null, this::showSpecialKeysMenu);
+            case DISPLAY: return new Action(getString(R.string.qm_display_hint), null, true, game::nextDisplay);
             case TASK_MANAGER:
                 return new Action(null, null, true,
                         () -> sendKeys(new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_ESCAPE}));
@@ -665,6 +668,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             case GAMEPAD: addPart(list, controls, OverlayManager.GAMEPAD); break;
             case SHORTCUTS: addPart(list, controls, OverlayManager.SHORTCUTS); break;
             case ASPECT: addScaling(list); break;
+            case DISPLAY: addDisplays(list); break;
             case STATS:
                 list.addView(stored("checkbox_enable_perf_overlay_lite", false, R.string.title_checkbox_enable_perf_overlay_lite, on -> {
                     config.enablePerfOverlayLite = on;
@@ -701,6 +705,22 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 break;
             default:
         }
+    }
+
+    private void addDisplays(LinearLayout list) {
+        list.addView(ui.choices(new String[]{"1", "2", "3", "4"}, game.shownDisplay(), index -> {
+            hideMenu();
+            runWithGameFocus(() -> game.showDisplay(index));
+        }));
+        list.addView(ui.note(getString(R.string.qm_display_note)));
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(game);
+        list.addView(ui.heading(getString(R.string.qm_display_count)));
+        list.addView(ui.choices(new String[]{"2", "3", "4"}, Math.max(2, prefs.getInt(Game.DISPLAY_COUNT, 2)) - 2,
+                index -> prefs.edit().putInt(Game.DISPLAY_COUNT, index + 2).apply()));
+        list.addView(ui.entry(R.drawable.ic_ov_window, getString(R.string.qm_display_move), getString(R.string.qm_display_move_hint), Ui.TEXT, () -> {
+            hideMenu();
+            runWithGameFocus(() -> sendKeys(new short[]{KeyboardTranslator.VK_LWIN, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_RIGHT}));
+        }));
     }
 
     private void addPart(LinearLayout list, OverlayManager controls, int part) {

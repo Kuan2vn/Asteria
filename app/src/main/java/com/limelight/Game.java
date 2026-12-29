@@ -2724,6 +2724,29 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return true;
     }
 
+    /** The monitor of the PC in the picture, counted from 0. The host never tells, so it is what was asked for last. */
+    private int display;
+
+    public int shownDisplay() {
+        return display;
+    }
+
+    public void nextDisplay() {
+        int count = Math.max(2, PreferenceManager.getDefaultSharedPreferences(this).getInt(DISPLAY_COUNT, 2));
+        showDisplay((display + 1) % count);
+    }
+
+    /** How many monitors the button for the next one goes through. */
+    static final String DISPLAY_COUNT = "display_count";
+
+    /** Sunshine, Apollo and those made from them switch on Ctrl+Alt+Shift with F1 and so on, and take the last one when there are fewer. */
+    public void showDisplay(int index) {
+        display = index;
+        sendKeys(new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_LSHIFT,
+                (short) (KeyboardTranslator.VK_F1 + index)});
+        Toast.makeText(this, getString(R.string.qm_display_now, index + 1), Toast.LENGTH_SHORT).show();
+    }
+
     public void sendKeys(short[] keys) {
         final byte[] modifier = {(byte) 0};
 

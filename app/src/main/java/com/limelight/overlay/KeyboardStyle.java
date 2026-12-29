@@ -36,7 +36,7 @@ final class KeyboardStyle {
             "Tab×1.5 · ~!@#$%^ Home PgUp 789 · /×.75 -×.75",
             "Caps×1.75 · &*()_{}×6.75 End PgDn 456 · Enter×1.5",
             "Shift×2.25 · |:\"<>?×6.25 Ins PrtSc 123 · +×.75 =×.75",
-            "Ctrl×1.25 Win Alt · Space×4.5 · Page×1.25 Own1 Own2 Own3 0×1.5 .×.75 Menu×.75"}};
+            "Ctrl×1.25 Win Alt · Space×4.5 · Page×1.25 Own1 Own2 Own3 0×1.5 .×.75 Screen×.75"}};
     private static final String[] SIXTY_FUNCTIONS = {"PrtSc · F1-12 · Home End"};
 
     /** The same cut between the hands, with a B for both. */
@@ -61,7 +61,7 @@ final class KeyboardStyle {
             "Ins×.5 Home PgUp 789 · /×1.25 -",
             "End PgDn×1.25 456 · Enter×2.25",
             ":\"×1.75 PrtSc 123 · =×1.25 Del",
-            "Page×1.25 · Own1×1.5 0×2 . <>?×2.25"}};
+            "Page×1.25 · Own1 Screen×.75 0×1.75 . <>?×2.25"}};
     private static final String[] HALVES_FUNCTIONS = {"Ins×1.5 · F1-6×5.75", "F7-12×6.4 · PrtSc×1.25"};
 
     /** Everything a PC needs, and a gap that catches fingers on their way to Ctrl or Win. */
@@ -84,7 +84,7 @@ final class KeyboardStyle {
                     "Esc×1.5 · F1-12×10.75 · Back×1.5",
                     "Tab×1.5 · !@#$%^×6.75 789 - · Del×1.5",
                     "Caps×1.5 · &*():\"×6.75 456 + · Enter×1.5",
-                    "Shift×1.5 · <>?_×4.5 Ins×1.125 PrtSc×1.125 123 = · Shift×1.5",
+                    "Shift×1.5 · <>?_×4.2 Ins×.85 PrtSc×.85 Screen×.85 123 = · Shift×1.5",
                     "Ctrl×1.5 · Win×.85 Alt×.9 Space×3.6 0×1.1 .×1.1 Home×.8 PgDn×.8 PgUp×.8 End×.8 · Page×1.5"}});
 
     /** The fewest keys, and letters as wide as on a real keyboard. */
@@ -100,7 +100,7 @@ final class KeyboardStyle {
                     "Esc · F1-12×10 · Del×1.25",
                     "Tab · !@#$%^ 789 . · Back×1.25",
                     "Caps×1.25 · &*():\"×5.75 456 - · Enter×1.25",
-                    "Shift×1.75 · <>?×3.15 Ins×1.05 PrtSc×1.05 123 0 · Shift×1.25",
+                    "Shift×1.75 · <>?×2.7 Ins×.85 PrtSc×.85 Screen×.85 123 0 · Shift×1.25",
                     "Ctrl Win×.85 Alt×.9 · Space×4 · Page×1.1 Own1×.9 Own2×.9 Home×.65 PgDn×.65 PgUp×.65 End×.65"}});
 
     /** With F1 to F12 and the keys to the right, like the boards of 75 %. */
@@ -117,11 +117,11 @@ final class KeyboardStyle {
                     "` · 1234567890-= · Back×2 End",
                     "Tab×1.5 · ~!@#$%^&*(×9 789 · /×1.5 PgUp",
                     "Caps×1.75 · )_+{}|:\"<×8.75 456 · Enter×1.5 PgDn",
-                    "Shift×2.25 · >?[]\\;',×8.25 123 · .×1.5 Del",
+                    "Shift×2.25 · >?[]\\;',×8.25 123 · .×.75 Screen×.75 Del",
                     "Ctrl×1.25 Win Alt · Space×4.5 · Page×1.25 Own1 Own2 Own3 0 Left Down Right"}});
 
     static final KeyboardStyle SPLIT = new KeyboardStyle("split", R.string.ov_keys_split, R.string.ov_keys_split_hint, TABLE, 15.25f, 0.2f, 5, 0,
-            null, HALVES_FUNCTIONS, HALVES, HALVES_SIGNS).halves(1.5f, 0);
+            null, HALVES_FUNCTIONS, HALVES, HALVES_SIGNS).halves(1.5f, 0).edges(8);
 
     /** Both halves follow the lower arms. */
     static final KeyboardStyle ALICE = new KeyboardStyle("alice", R.string.ov_keys_alice, R.string.ov_keys_alice_hint, TABLE, 15.25f, 0.2f, 5, 0,
@@ -140,34 +140,41 @@ final class KeyboardStyle {
                     "Esc F1-12×11.7 Back×1.3",
                     "Tab ~!@#$%^ Home PgUp 789 /",
                     "&*()_{}| End PgDn 456 -",
-                    "Shift×2 :\"<>? = Ins PrtSc 123 +",
+                    "Shift×2 :\"<>?=×5.25 Ins×.9 PrtSc×.9 Screen×.95 123 +",
                     "Ctrl Win Alt Space×4 Page×1.3 Own1×.9 Own2×.9 Own3×.9 0 . Enter"}});
 
-    /** A half at each edge of the screen, no wider than a thumb reaches, and the picture in between. */
-    static final KeyboardStyle THUMBS = new KeyboardStyle("thumbs", R.string.ov_keys_thumbs, R.string.ov_keys_thumbs_hint, HELD, 12, 0, 5, 0,
-            new float[]{7.5f, 9, 10.5f, 12}, new String[]{"F1-6", "F7-12×5.14 PrtSc×.86"},
+    /**
+     * A half at each edge of the screen, no wider than a thumb reaches, and the picture in between. Every letter is as wide
+     * as the others, and G and V are on both sides, so each thumb gets to them. What is not for writing has a pad of its own.
+     */
+    static final KeyboardStyle THUMBS = new KeyboardStyle("thumbs", R.string.ov_keys_thumbs, R.string.ov_keys_thumbs_hint, HELD, 11, 0, 5, 0,
+            new float[]{7.5f, 8.8f, 10, 11.5f}, new String[]{"F1-6×5.5", "F7-12×5.5"},
             new String[][]{{
-                    "Esc×.86 `12345×5.14",
-                    "Tab QWERT",
-                    "Caps ASDFG",
-                    "Shift ZXCVB",
-                    "Ctrl×.8 Win×.7 Alt×.7 Space×3.8"}, {
-                    "67890-=×6",
-                    "YUIOP Back",
-                    "HJKL; Enter",
-                    "NM,./'",
-                    "Own1 Own2 Page Left×.75 Down×.75 Up×.75 Right×.75"}},
+                    "12345 _×.5",
+                    "QWERT _×.5",
+                    "_×.5 ASDFG",
+                    "Shift×1.5 ZXCV",
+                    "Page×1.1 Ctrl×1.1 Space×3.3"}, {
+                    "_×.5 67890",
+                    "_×.5 YUIOP",
+                    "GHJKL _×.5",
+                    "VBNM Back×1.5",
+                    "Space×2 ,. Enter×1.5"}, {
+                    "Esc Tab Win Alt Up Del",
+                    "Own1 Own2 Own3 Left Down Right"}},
             new String[][]{{
-                    "Esc×.86 F1-6×5.14",
-                    "Tab !@#$%",
-                    "Ins ^&*()",
-                    "Shift []{}\\",
-                    "Ctrl×.8 Win×.7 Alt×.7 Space×3.8"}, {
-                    "F7-12×5.14 PrtSc×.86",
-                    "Home 789 PgUp Back",
-                    "End 456 PgDn Enter",
-                    "| 123 0 Del",
-                    "Own1 Own2 Page Left×.75 Down×.75 Up×.75 Right×.75"}});
+                    "F1-6×5.5",
+                    "!@#$% _×.5",
+                    "_×.5 ^&*()",
+                    "Shift×1.5 `-=\\",
+                    "Page×1.1 Ctrl×1.1 Space×3.3"}, {
+                    "F7-12×5.5",
+                    "789[] _×.5",
+                    "456;' _×.5",
+                    "1230 Back×1.5",
+                    "Space ,./ Enter×1.5"}, {
+                    "Esc Tab Win Alt PgUp Ins",
+                    "Screen PrtSc Caps Home PgDn End"}}).halves(0.6f, 0).edges(5.5f);
 
     /** Ten columns as on phones, with a flat row for the keys these lack. */
     static final KeyboardStyle COMPACT = new KeyboardStyle("compact", R.string.ov_keys_compact, R.string.ov_keys_compact_hint, HELD, 10, 0, 5, 1,
@@ -180,7 +187,7 @@ final class KeyboardStyle {
                     "Shift×1.5 ZXCVBNM Back×1.5",
                     "Ctrl×1.25 Alt×1.15 Space×3.7 ,.×1.6 Page×1.1 Enter×1.2"}},
             new String[][]{{
-                    "Esc Tab Win Caps Home End PgUp PgDn Ins PrtSc",
+                    "Esc Tab Win Caps×.875 Home×.875 End×.875 PgUp×.875 PgDn×.875 Ins×.875 PrtSc×.875 Screen×.875",
                     "F1-12×10",
                     "!@#$%^&*()",
                     "~_+={}[]|\\",
@@ -207,6 +214,8 @@ final class KeyboardStyle {
     final String[][] letters, signs;
     /** Width of a key for hands that hold the device, in millimetres. Null for keyboards that grow with the screen. */
     private final float[] held;
+    /** Width of a half in keys when each lies at its edge of the screen. 0 for keyboards in one window. */
+    float half;
     /** Room between the halves on a table, in keys, and how far they lean, in degrees. */
     float between, lean;
 
@@ -232,6 +241,11 @@ final class KeyboardStyle {
         return this;
     }
 
+    private KeyboardStyle edges(float half) {
+        this.half = half;
+        return this;
+    }
+
     /** What fits when nothing was chosen: letters of a useful size on a phone, room around them on a tablet. */
     static KeyboardStyle find(String id, boolean upright, boolean tablet) {
         for (KeyboardStyle style : ALL) {
@@ -242,10 +256,15 @@ final class KeyboardStyle {
 
     /** One half at each edge of the screen. */
     boolean isSplit() {
-        return this == THUMBS;
+        return half > 0;
     }
 
-    /** Two halves in one window. */
+    /** The rows of the pad for commands, which can be anywhere on the screen. 0 without one. */
+    int toolRows() {
+        return letters.length > 2 ? letters[2].length : 0;
+    }
+
+    /** Two halves, the right one of which is laid out from its right end. */
     boolean hasHalves() {
         return between > 0;
     }
@@ -277,8 +296,8 @@ final class KeyboardStyle {
         int step = size == LOW ? LARGEST : size;
         float wanted = held != null ? held[step] : Math.max(LEAST[step], Math.min(WIDEST, full) * SHARE[step]);
         // Upright there is room above, and narrow keys are easier to hit when they are tall
-        float high = Math.min(HIGHEST, wanted * (height > width ? 1.1f : 0.8f)) * (size == LOW ? 0.65f : 1);
-        high = Math.min(high, height * (isSplit() ? 0.62f : 0.5f) / rows);
+        float high = Math.min(HIGHEST, wanted * (height > width ? 1.1f : isSplit() && use == HELD ? 0.95f : 0.8f)) * (size == LOW ? 0.65f : 1);
+        high = Math.min(high, height * (isSplit() && use == HELD ? 0.62f : 0.5f) / rows);
         return new float[]{Math.min(wanted, full), Math.max(size == LOW ? 4.6f : 5.2f, high)};
     }
 }

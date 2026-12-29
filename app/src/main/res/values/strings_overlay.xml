@@ -405,7 +405,7 @@
     <string name="ov_keys_alice">Alice</string>
     <string name="ov_keys_alice_hint">Two halves that lean like your lower arms, so the wrists stay straight when you type for long. B is on both sides.</string>
     <string name="ov_keys_thumbs">Two thumbs</string>
-    <string name="ov_keys_thumbs_hint">For typing while you hold the device: a half at each edge, within reach of the thumbs. The picture in between can be seen and touched.</string>
+    <string name="ov_keys_thumbs_hint">For typing while you hold the device: letters under each thumb, G and V on both sides, the picture free in between. Esc, Win, Alt, the arrows and your shortcuts are on a pad that you can pull anywhere, or into an edge to put it away.</string>
     <string name="ov_keys_compact">Compact</string>
     <string name="ov_keys_compact_hint">Ten columns as on a phone, so the letters are large. For a phone held upright, or for one hand.</string>
     <string name="ov_size_small">Small</string>
@@ -426,7 +426,7 @@
     <string name="ov_keys_big">Large letters</string>
     <string name="ov_keys_big_hint">The fewest keys, with letters as wide as on a real keyboard. Made for writing. Pull a letter down for the rarer signs.</string>
     <string name="ov_keys_split">Two halves</string>
-    <string name="ov_keys_split_hint">A gap between the hands, and B on both sides. Straight rows, easier to get used to than Alice.</string>
+    <string name="ov_keys_split_hint">All keys of a 60% board with a half at each edge and nothing behind them. Make it smaller and the halves move apart. B is on both sides.</string>
     <string name="ov_keys_dense">Dense</string>
     <string name="ov_keys_dense_hint">The earlier layout of this app: 14 columns without any gap. For small screens.</string>
     <string name="ov_keys_table">Ten fingers, device on the table</string>
@@ -448,4 +448,16 @@
     <string name="ov_learn_hint">Notices to which side of each letter you tend to miss, and makes up for it. What you type is not stored.</string>
     <string name="ov_typing_reset">Back to the defaults, learn my fingers anew</string>
     <string name="ov_key_sound">Key sounds</string>
+    <string name="ov_tools">Command pad</string>
+    <string name="ov_tools_hint">Esc, Tab, Win, Alt, arrows and shortcuts. Pull its bar to move it; tap the bar or pull it out of the screen to put it away. The tab at the edge brings it back.</string>
+    <string name="ov_bare">See-through background</string>
+    <string name="ov_bare_hint">Only the keys are drawn, so more of the picture shows.</string>
+    <string name="ov_size_halves">Smaller moves both halves towards the edges and leaves the middle free.</string>
+    <string name="qm_display">Next monitor</string>
+    <string name="qm_display_hint">Hold to pick one</string>
+    <string name="qm_display_now">Asked the PC for monitor %1$d</string>
+    <string name="qm_display_count">Monitors on the PC</string>
+    <string name="qm_display_note">Shows another monitor of the PC. Works with Apollo, Sunshine and Vibepollo while at least two monitors are on. If the host turns the real ones off during a stream, there is nothing to switch to.</string>
+    <string name="qm_display_move">Move the window over</string>
+    <string name="qm_display_move_hint">Win+Shift+→: the window in use goes to the next monitor</string>
 </resources>

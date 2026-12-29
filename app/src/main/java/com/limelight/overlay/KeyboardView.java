@@ -39,9 +39,9 @@ final class KeyboardView extends View {
     /** The key that turns the page. */
     private static final int PAGE = 0;
     private static final List<String> NAMES = Arrays.asList("Esc", "Tab", "Caps", "Shift", "Ctrl", "Win", "Alt", "Back", "Enter", "Space",
-            "Page", "Del", "Ins", "Home", "End", "PgUp", "PgDn", "PrtSc", "Menu", "Left", "Up", "Right", "Down", "Own1", "Own2", "Own3", "Own4");
+            "Page", "Del", "Ins", "Home", "End", "PgUp", "PgDn", "PrtSc", "Menu", "Left", "Up", "Right", "Down", "Own1", "Own2", "Own3", "Own4", "Screen");
     private static final int[] CODES = {0x1B, VK_TAB, VK_CAPS, VK_SHIFT, VK_CTRL, VK_LWIN, VK_ALT, 0x08, 0x0D, 0x20,
-            PAGE, 0x2E, 0x2D, 0x24, 0x23, 0x21, 0x22, 0x2C, 0x5D, 0x25, 0x26, 0x27, 0x28, -1, -2, -3, -4};
+            PAGE, 0x2E, 0x2D, 0x24, 0x23, 0x21, 0x22, 0x2C, 0x5D, 0x25, 0x26, 0x27, 0x28, -1, -2, -3, -4, APP_DISPLAY};
     private static final String SIGNS = "~!@#$%^&*()_+{}|:\"<>?", PLAIN = "`1234567890-=[]\\;',./";
     /** The keys that type them, the signs together with Shift. */
     private static final int[] SIGN_KEYS = {0xC0, '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 0xBD, 0xBB, 0xDB, 0xDD, 0xDC, 0xBA, 0xDE, 0xBC, 0xBE, 0xBF};
@@ -92,6 +92,8 @@ final class KeyboardView extends View {
         /** How often that room lies between it and that end. */
         int rooms;
         int row;
+        /** LEFT, RIGHT or TOOLS. Without halves everything is LEFT. */
+        int part;
         boolean right;
         /** In pixels, before the half it belongs to is turned. */
         final RectF area = new RectF();
@@ -170,7 +172,11 @@ final class KeyboardView extends View {
     private final Mm mm;
     private final Listener listener;
     private final boolean picking;
-    final Wing wing;
+    /** The right half and the pad for commands, for arrangements that have them apart. */
+    final Wing wing, tools;
+    static final int LEFT = 0, RIGHT = 1, TOOLS = 2;
+    /** Nothing lies behind the keys, so they are see-through themselves and their labels are not. */
+    boolean bare;
 
     /** Keys lit up in picking mode. */
     final Set<Integer> picked = new LinkedHashSet<>();
@@ -193,7 +199,8 @@ final class KeyboardView extends View {
         this.mm = mm;
         this.picking = picking;
         this.listener = listener;
-        wing = new Wing(context);
+        wing = new Wing(context, RIGHT);
+        tools = new Wing(context, TOOLS);
         build();
     }
 
@@ -201,14 +208,30 @@ final class KeyboardView extends View {
         return listener;
     }
 
-    /** The right half when the keys are split for two thumbs. It lies at the other edge, with the picture in between. */
+    /** Tells where a finger pulls the pad for commands, in pixels of the screen. */
+    interface OnPull {
+        void onPull(int action, float x, float y);
+    }
+
+    /** The right half when the keys are split, at the other edge with the picture in between, or the pad for commands. */
     final class Wing extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         /** Width of the edge around the keys, which is drawn like a window. 0 for none. */
         int frame;
+        /** Height of the strip above the keys that moves the pad. 0 for none. */
+        int grip;
+        OnPull pull;
+        private final int part;
+        private boolean pulling;
 
-        private Wing(Context context) {
+        private Wing(Context context, int part) {
             super(context);
+            this.part = part;
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+            if (part == TOOLS) placeTools();
         }
 
         @Override
@@ -218,18 +241,37 @@ final class KeyboardView extends View {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (grip > 0) {
+                float w = 12 * mm.x, h = 0.9f * mm.y, x = getWidth() / 2f, y = grip / 2f;
+                // Seen on any picture: a dark rim around a light bar
+                paint.setColor(0x73000000);
+                canvas.drawRoundRect(x - w / 2 - h / 2, y - h, x + w / 2 + h / 2, y + h, h, h, paint);
+                paint.setColor(pulling ? Ui.FILL : 0xD9FFFFFF);
+                canvas.drawRoundRect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, h / 2, h / 2, paint);
+                canvas.translate(0, grip);
+            }
             if (frame > 0) {
                 paint.setColor(theme.panelColor(opacity));
-                canvas.drawRoundRect(0, 0, getWidth(), getHeight(), 2.4f * mm.x, 2.4f * mm.x, paint);
+                if (!bare) canvas.drawRoundRect(0, 0, getWidth(), getHeight() - grip, 2.4f * mm.x, 2.4f * mm.x, paint);
                 canvas.translate(frame, frame);
             }
-            drawKeys(canvas, true);
+            drawKeys(canvas, part);
         }
 
         @SuppressLint("ClickableViewAccessibility")
         @Override
         public boolean onTouchEvent(MotionEvent event) {
-            return touch(event, true, frame);
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                pulling = event.getY() < grip;
+                if (pulling) invalidate();
+            }
+            if (!pulling) return touch(event, part, frame, frame + grip);
+            pull.onPull(event.getActionMasked(), event.getRawX(), event.getRawY());
+            if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                pulling = false;
+                invalidate();
+            }
+            return true;
         }
     }
 
@@ -244,15 +286,16 @@ final class KeyboardView extends View {
             List<Key> keys = new ArrayList<>();
             for (int half = 0; half < halves.length; half++) {
                 int row = 0;
-                if (functions && style.functions != null) addRow(keys, style.functions[half], row++, half == 1);
+                boolean above = functions && style.functions != null && half < TOOLS;
+                if (above) addRow(keys, style.functions[half], row++, half);
                 for (int i = 0; i < halves[half].length; i++) {
                     String words = halves[half][i];
                     // They are above it already, so the digits stay
-                    boolean twice = functions && style.functions != null && i == functionRow();
-                    addRow(keys, twice ? style.letters[half][i] : words, row++, half == 1);
+                    boolean twice = above && i == functionRow();
+                    addRow(keys, twice ? style.letters[half][i] : words, row++, half);
                 }
             }
-            if (pages.isEmpty()) addPulled(keys);
+            addPulled(keys);
             pages.add(keys);
         }
     }
@@ -264,8 +307,9 @@ final class KeyboardView extends View {
         return row;
     }
 
-    private void addRow(List<Key> keys, String words, int row, boolean right) {
-        if (shortcuts == null) words = withoutShortcuts(words);
+    private void addRow(List<Key> keys, String words, int row, int part) {
+        boolean right = part == RIGHT;
+        if (shortcuts == null) words = part == TOOLS ? words.replace("Own1 Own2 Own3", "PrtSc Home End") : withoutShortcuts(words);
         float x = 0;
         int first = keys.size(), rooms = 0;
         for (String word : words.split(" ")) {
@@ -283,6 +327,7 @@ final class KeyboardView extends View {
             float width = (cross > 0 ? Float.parseFloat(word.substring(cross + 1)) : group.size()) / group.size();
             for (Key key : group) {
                 key.row = row;
+                key.part = part;
                 key.right = right;
                 key.rooms = rooms;
                 key.x = x;
@@ -291,6 +336,7 @@ final class KeyboardView extends View {
                 keys.add(key);
             }
         }
+        if (part == TOOLS) return;
         boolean halves = style.letters.length > 1;
         if (!halves || !right) keys.get(first).first = true;
         if (!halves || right) keys.get(keys.size() - 1).last = true;
@@ -363,7 +409,8 @@ final class KeyboardView extends View {
                 int shifted = SIGNS.indexOf(c), plain = PLAIN.indexOf(c);
                 // The digits of the upper row: those of a number pad type nothing while Num Lock is off
                 Key key = new Key(shifted >= 0 ? SIGN_KEYS[shifted] : plain >= 0 ? SIGN_KEYS[plain] : c, String.valueOf(c),
-                        plain >= 0 && pages.isEmpty() ? SIGNS.substring(plain, plain + 1) : null);
+                        // Two thumbs have fewer keys, so there one key holds both signs on the other page as well
+                        plain >= 0 && (pages.isEmpty() || style.toolRows() > 0 && !Character.isDigit(c)) ? SIGNS.substring(plain, plain + 1) : null);
                 key.sign = shifted >= 0;
                 keys.add(key);
             }
@@ -386,6 +433,7 @@ final class KeyboardView extends View {
         page = 0;
         build();
         place(getWidth(), getHeight());
+        placeTools();
         refresh();
     }
 
@@ -410,6 +458,11 @@ final class KeyboardView extends View {
         return style.across(room());
     }
 
+    /** Width of what lies in one view: a half when there is one at each edge of the screen. */
+    float acrossView() {
+        return style.isSplit() ? style.half + room() : across();
+    }
+
     /** Height of the keyboard in rows. */
     float rows() {
         return style.rows(functions);
@@ -418,6 +471,7 @@ final class KeyboardView extends View {
     private void refresh() {
         invalidate();
         wing.invalidate();
+        tools.invalidate();
     }
 
     void setLook(OverlayTheme theme, int opacity) {
@@ -440,7 +494,7 @@ final class KeyboardView extends View {
     private void place(float w, float h) {
         int flat = style.flat + (functions && style.functions != null ? 1 : 0);
         float rows = style.high + flat * KeyboardStyle.FLAT, room = room();
-        keyWidth = w / (across() / (style.isSplit() ? 2 : 1));
+        keyWidth = w / acrossView();
         keyHeight = h / rows;
         inset = 0;
         // Leaning takes width at the lower corners and height in the middle, so both sides of a key depend on both of the
@@ -458,6 +512,7 @@ final class KeyboardView extends View {
         }
         for (List<Key> keys : pages) {
             for (Key key : keys) {
+                if (key.part == TOOLS) continue;
                 float x = (key.x + key.rooms * room) * keyWidth + (key.right && style.hasHalves() ? w : 0);
                 float y = (key.row < flat ? key.row * KeyboardStyle.FLAT : flat * KeyboardStyle.FLAT + key.row - flat) * keyHeight;
                 key.area.set(x, y, x + key.width * keyWidth, y + (key.row < flat ? KeyboardStyle.FLAT : 1) * keyHeight);
@@ -470,13 +525,28 @@ final class KeyboardView extends View {
         }
     }
 
+    private void placeTools() {
+        placeTools(tools.getWidth() - 2 * tools.frame, tools.getHeight() - tools.grip - 2 * tools.frame);
+    }
+
+    /** The pad for commands is a grid that fills its view. */
+    private void placeTools(float w, float h) {
+        for (List<Key> keys : pages) {
+            for (Key key : keys) {
+                if (key.part != TOOLS) continue;
+                float wide = w / 6, high = h / style.toolRows();
+                key.area.set(key.x * wide, key.row * high, (key.x + key.width) * wide, (key.row + 1) * high);
+            }
+        }
+    }
+
     private final Matrix[] turns = {new Matrix(), new Matrix()};
 
     /** Width of the longest row of a half in keys. */
     private float widest(boolean right, float room) {
         float widest = 0;
         for (Key key : pages.get(0)) {
-            if (key.right != right) continue;
+            if (key.part == TOOLS || key.right != right) continue;
             widest = Math.max(widest, right ? -key.x - key.rooms * room : key.x + key.rooms * room + key.width);
         }
         return widest;
@@ -502,12 +572,12 @@ final class KeyboardView extends View {
      * Every point belongs to a key, so a tap beside a small one still counts. The room between letters and commands is
      * for the letters: a letter too much is easier to undo than a window closed by Ctrl and W.
      */
-    private Key keyAt(float x, float y, boolean right) {
+    private Key keyAt(float x, float y, int part) {
         Key found = null;
         float nearest = Float.MAX_VALUE;
         float[] here = unturned(x, y, false), there = unturned(x, y, true);
         for (Key key : pages.get(page)) {
-            if (style.isSplit() && key.right != right) continue;
+            if (style.isSplit() && key.part != part) continue;
             float[] at = key.right ? there : here;
             float distance = distance(key, at[0], at[1]) * (key.command ? 4 : 1);
             if (distance < nearest) {
@@ -565,10 +635,10 @@ final class KeyboardView extends View {
         if (key.command || keyWidth > BLIND * mm.x) return;
         RectF place = new RectF(key.area);
         if (lean > 0) turns[key.right ? 1 : 0].mapRect(place);
-        boolean there = style.isSplit() && key.right;
+        Wing there = !style.isSplit() || key.part == LEFT ? null : key.part == RIGHT ? wing : tools;
         int[] at = new int[2];
-        (there ? wing : this).getLocationOnScreen(at);
-        place.offset(at[0] + (there ? wing.frame : 0), at[1] + (there ? wing.frame : 0));
+        (there != null ? there : this).getLocationOnScreen(at);
+        place.offset(at[0] + (there != null ? there.frame : 0), at[1] + (there != null ? there.frame + there.grip : 0));
         listener.onPreview(label, place);
     }
 
@@ -581,14 +651,16 @@ final class KeyboardView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        drawKeys(canvas, false);
+        drawKeys(canvas, LEFT);
     }
 
-    private void drawKeys(Canvas canvas, boolean right) {
+    private void drawKeys(Canvas canvas, int part) {
+        // Keys are read all the time, so they stay clearer than the buttons of a pad; 0 and 100 are the same
+        int clear = Math.round((float) Math.sqrt(opacity * 100f));
         float gap = Math.min(0.55f * mm.x, keyWidth * 0.045f) * typing.spacing / 100;
         boolean shift = !picking && isHeld(VK_SHIFT);
         for (Key key : pages.get(page)) {
-            if (style.isSplit() && key.right != right) continue;
+            if (style.isSplit() && key.part != part) continue;
             if (lean > 0) {
                 canvas.save();
                 canvas.concat(turns[key.right ? 1 : 0]);
@@ -598,19 +670,33 @@ final class KeyboardView extends View {
             int side = !key.command || key.label.length() == 1 ? 0 : key.first ? -1 : key.last ? 1 : 0;
             theme.drawKey(canvas, getContext(), mm, key.area, gap, key.code, shift && key.shifted != null ? key.shifted : key.label,
                     corner, key.command, side, isDown(key), locked.contains(key.code),
-                    // Keys are read all the time, so they stay clearer than the buttons of a pad; 0 and 100 are the same
-                    Math.round((float) Math.sqrt(opacity * 100f)));
+                    bare ? Math.round(opacity * 0.6f) : clear, bare ? Math.max(75, clear) : clear);
             if (lean > 0) canvas.restore();
         }
     }
 
     /** All of it on one canvas, with each half this wide when they are at the two edges. */
     void picture(Canvas canvas, float width, float height, float half) {
-        place(style.isSplit() ? half : width, height);
-        drawKeys(canvas, false);
+        float pad = height * toolShare();
+        place(style.isSplit() ? half : width, height - pad);
+        canvas.translate(0, pad);
+        drawKeys(canvas, LEFT);
         if (!style.isSplit()) return;
         canvas.translate(width - half, 0);
-        drawKeys(canvas, true);
+        drawKeys(canvas, RIGHT);
+        if (pad == 0) return;
+        placeTools(half, pad * 0.92f);
+        canvas.translate(0, -pad);
+        drawKeys(canvas, TOOLS);
+    }
+
+    /** Height of a row of the pad for commands, compared to a row of letters. */
+    static final float TOOL = 0.9f;
+
+    /** How much of a picture with everything on it goes to the pad for commands, above the right half. */
+    float toolShare() {
+        float pad = style.toolRows() * TOOL * 1.08f;
+        return pad / (pad + rows());
     }
 
     int countKeys() {
@@ -628,26 +714,27 @@ final class KeyboardView extends View {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        return touch(event, false, 0);
+        return touch(event, LEFT, 0, 0);
     }
 
     /** {@link MotionEvent#FLAG_CANCELED}, from Android 13 on. */
     private static final int CANCELED = 0x20;
 
-    private boolean touch(MotionEvent event, boolean right, int frame) {
+    private boolean touch(MotionEvent event, int part, int frame, int above) {
         int index = event.getActionIndex();
-        float x = event.getX(index) - frame, y = event.getY(index) - frame;
+        float x = event.getX(index) - frame, y = event.getY(index) - above;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                (right ? wing : this).getParent().requestDisallowInterceptTouchEvent(true);
+                (part == RIGHT ? wing : part == TOOLS ? tools : this).getParent().requestDisallowInterceptTouchEvent(true);
             case MotionEvent.ACTION_POINTER_DOWN:
-                Key hit = keyAt(x, y, right);
+                Key hit = keyAt(x, y, part);
+                if (hit == null || style.isSplit() && isBeside(hit, x, y)) break;
                 press(event.getPointerId(index), hit, x, y);
                 break;
             case MotionEvent.ACTION_MOVE:
                 for (int i = 0; i < event.getPointerCount(); i++) {
-                    pull(event.getPointerId(i), event.getY(i) - frame);
-                    Key over = slidTo(event.getPointerId(i), event.getX(i) - frame, event.getY(i) - frame, right);
+                    pull(event.getPointerId(i), event.getY(i) - above);
+                    Key over = slidTo(event.getPointerId(i), event.getX(i) - frame, event.getY(i) - above, part);
                     if (over != null) preview(over, over.label);
                 }
                 break;
@@ -656,7 +743,7 @@ final class KeyboardView extends View {
                 pull(event.getPointerId(index), y);
                 // The system took it for a palm
                 if ((event.getFlags() & CANCELED) != 0) drop(event.getPointerId(index));
-                lift(event.getPointerId(index), slidTo(event.getPointerId(index), x, y, right));
+                lift(event.getPointerId(index), slidTo(event.getPointerId(index), x, y, part));
                 break;
             case MotionEvent.ACTION_CANCEL:
                 release();
@@ -665,12 +752,17 @@ final class KeyboardView extends View {
         return true;
     }
 
+    /** Where the picture shows between the halves nobody aims at a key. */
+    private boolean isBeside(Key key, float x, float y) {
+        return key.part != TOOLS && Math.max(key.area.left - x, x - key.area.right) > 0.6f * keyWidth;
+    }
+
     /** As on phones a finger may slide from the key that turns the page to a sign. The key it is on now, or null. */
-    private Key slidTo(int pointer, float x, float y, boolean right) {
+    private Key slidTo(int pointer, float x, float y, int part) {
         Key from = touched.get(pointer);
         if (from == null || from.code != PAGE || usedWithPage) return null;
         float[] at = unturned(x, y, from.right);
-        return distance(from, at[0], at[1]) < keyHeight * 0.3f ? null : keyAt(x, y, right);
+        return distance(from, at[0], at[1]) < keyHeight * 0.3f ? null : keyAt(x, y, part);
     }
 
     private boolean canPull(Key key) {

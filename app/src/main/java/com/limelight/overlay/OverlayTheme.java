@@ -256,7 +256,7 @@ final class OverlayTheme {
      * @param side   -1 or 1 to write at the left or right end instead of in the middle
      */
     void drawKey(Canvas canvas, Context context, Mm mm, RectF area, float gap, int code, String label, String corner, boolean command,
-                 int side, boolean down, boolean locked, int opacity) {
+                 int side, boolean down, boolean locked, int opacity, int ink) {
         rect.set(area.left + gap, area.top + gap, area.right - gap, area.bottom - gap);
         float high = rect.height(), wide = rect.width();
         float round = Math.min(Math.min(high, wide) * 0.42f * roundness, 1.7f * mm.x);
@@ -267,6 +267,10 @@ final class OverlayTheme {
                 Look.mix(bottom, top, dark() ? 0.62 : 0.8);
         // Enter is the one to find without looking
         if (code == 0x0D && !clear) back = Look.mix(back, pressed, 0.3);
+        // Nothing lies behind such keys. Like subtitles, light letters with a dark rim can be read on any picture
+        boolean bare = ink > opacity && !down;
+        halo = bare ? 0xD9000000 : 0;
+        if (bare && !dark()) back = command ? 0xFF14171D : code == 0x0D ? 0xFF4A505C : 0xFF2B303A;
         if (!clear && opacity >= 90) {
             // The edge of a real key, seen from above
             float deep = Math.min(0.32f * mm.y, high * 0.05f);
@@ -276,14 +280,14 @@ final class OverlayTheme {
         }
         paint.setColor(down ? fade(pressed, opacity, 1.4f) : fade(back, opacity, body));
         canvas.drawRoundRect(rect, round, round, paint);
-        if (clear || glow) {
+        if (clear || glow || bare) {
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.min(strokeMm, 0.16f) * mm.x);
-            paint.setColor(fade(stroke, opacity, command ? 0.7f : 1.1f));
+            paint.setStrokeWidth(Math.min(clear || glow ? strokeMm : 0.16f, 0.16f) * mm.x);
+            paint.setColor(bare ? 0x59FFFFFF : fade(stroke, opacity, command ? 0.7f : 1.1f));
             canvas.drawRoundRect(rect, round, round, paint);
         }
-        int color = textColor(opacity, down), faint = fade(color, 100, 0.62f);
-        if (code == 0x08 || code == VK_LWIN) {
+        int color = bare && !dark() ? fade(0xFFFFFFFF, ink, 1.7f) : textColor(ink, down), faint = fade(color, 100, 0.62f);
+        if (code == 0x08 || code == VK_LWIN || code == APP_DISPLAY) {
             float shift = side * Math.max(0, wide - high * 0.95f) / 2;
             rect.offset(shift, 0);
             drawIcon(canvas, context, code == 0x08 ? R.drawable.ic_ov_backspace : InputCodes.icon(code), rect, 0.44f, color);
@@ -309,6 +313,7 @@ final class OverlayTheme {
                 canvas.drawRoundRect(rect.centerX() - half, y - thick / 2, rect.centerX() + half, y + thick / 2, thick, thick, paint);
             }
         }
+        halo = 0;
         if (locked) {
             paint.reset();
             paint.setAntiAlias(true);
@@ -322,6 +327,9 @@ final class OverlayTheme {
         return Color.green(text) >= 0x80;
     }
 
+    /** Colour around the letters where they are written on the picture itself. 0 for none. */
+    private static int halo;
+
     /** Around the point, or from the left or right edge of the shared rect. Smaller where the key is too narrow. */
     private static void write(Canvas canvas, String label, int side, float x, float y, float size, float margin, int color) {
         paint.reset();
@@ -329,6 +337,7 @@ final class OverlayTheme {
         paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         paint.setColor(color);
         paint.setTextSize(size);
+        if (halo != 0) paint.setShadowLayer(size * 0.14f, 0, 0, halo);
         float room = rect.width() - 2 * Math.min(margin, rect.width() * 0.1f), wide = paint.measureText(label);
         if (wide > room) paint.setTextSize(size * room / wide);
         paint.setTextAlign(side < 0 ? Paint.Align.LEFT : side > 0 ? Paint.Align.RIGHT : Paint.Align.CENTER);

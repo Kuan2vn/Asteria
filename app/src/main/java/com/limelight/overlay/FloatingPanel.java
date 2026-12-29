@@ -14,7 +14,8 @@ import com.limelight.R;
 
 /**
  * Window with a title bar: menu, a grip to move it, a corner to resize it, a button to tuck it into the edge and one to
- * close it. A keyboard that is split for two thumbs has its left half in here, and the right one at the other edge.
+ * close it. A keyboard that is split has its left half in here, and the right one at the other edge, so making it smaller
+ * leaves more of the picture in the middle. Its pad for commands can be pulled anywhere, or into an edge.
  */
 @SuppressLint("ViewConstructor")
 final class FloatingPanel extends ViewGroup {
@@ -33,6 +34,10 @@ final class FloatingPanel extends ViewGroup {
 
         /** From now on width and height grow together, or each for itself again. */
         void onLocked(FloatingPanel panel);
+
+        /** The pad for commands was put away. */
+        default void onTools(FloatingPanel panel) {
+        }
     }
 
     /** Limits of the size, compared to the one it comes in. */
@@ -53,6 +58,10 @@ final class FloatingPanel extends ViewGroup {
     private final int bar, frame, margin;
     /** Height at the lower edge of the screen that has to stay free. */
     int strip;
+    /** Room between the halves and the sides of the screen, where thumbs hardly reach. */
+    int side;
+    /** Only the keys, without a window behind them. */
+    boolean bare;
     private OverlayTheme theme = OverlayTheme.ALL[0];
     private int opacity = 60;
     /** Size of the content at 100%. */
@@ -85,6 +94,10 @@ final class FloatingPanel extends ViewGroup {
         });
         tuck = button(ui, R.drawable.ic_ov_tuck, ui.string(R.string.ov_tuck), () -> owner.onTuck(this));
         close = button(ui, R.drawable.ic_ov_close, ui.string(R.string.ov_close), () -> owner.onClose(this));
+        if (content instanceof KeyboardView) {
+            ((KeyboardView) content).tools.grip = mm.h(4.5f);
+            ((KeyboardView) content).tools.pull = this::pullTools;
+        }
         addView(menu);
         addView(grip);
         addView(size);
@@ -109,12 +122,17 @@ final class FloatingPanel extends ViewGroup {
     }
 
     private void tint() {
-        int color = theme.textColor(Math.max(opacity, 40), false);
+        int color = barColor();
         for (ImageView view : new ImageView[]{menu, size, tuck, close}) {
             boolean lit = view == size && state.locked;
             view.getDrawable().mutate().setTint(lit ? Ui.ACCENT : color | 0xFF000000);
             view.getDrawable().setAlpha(lit ? 255 : color >>> 24);
         }
+    }
+
+    /** Without a window the bar lies on the picture itself, so it is light on dark in every look. */
+    private int barColor() {
+        return bare ? 0xE6FFFFFF : theme.textColor(Math.max(opacity, 40), false);
     }
 
     /** After its state was changed or replaced. */
@@ -156,7 +174,7 @@ final class FloatingPanel extends ViewGroup {
 
     /** Most room for the content. */
     private float mostWidth() {
-        return split() != null ? area().getWidth() / 2f - 2 * frame : area().getWidth() - 2 * frame;
+        return split() != null ? area().getWidth() / 2f - 2 * frame - side : area().getWidth() - 2 * frame;
     }
 
     private float mostHeight() {
@@ -176,7 +194,7 @@ final class FloatingPanel extends ViewGroup {
     private void moveTo(float x, float y, int width, int height) {
         View area = area();
         KeyboardView halves = split();
-        setX(halves != null ? -margin : Math.max(-margin, Math.min(area.getWidth() - width + margin, x)));
+        setX(halves != null ? side - margin : Math.max(-margin, Math.min(area.getWidth() - width + margin, x)));
         setY(Math.max(-margin, Math.min(area.getHeight() - Math.max(0, strip - frame) - height + margin, y)));
         if (content instanceof KeyboardView) {
             View wing = ((KeyboardView) content).wing;
@@ -187,11 +205,80 @@ final class FloatingPanel extends ViewGroup {
                 params.width = width - 2 * margin;
                 params.height = height - 2 * margin - bar + frame;
                 wing.setLayoutParams(params);
-                wing.setX(area.getWidth() - params.width);
+                wing.setX(area.getWidth() - side - params.width);
                 wing.setY(getY() + margin + bar - frame);
+                placeTools(params.width, params.height);
             }
         }
         owner.onMoved();
+    }
+
+    boolean hasTools() {
+        return split() != null && split().style().toolRows() > 0;
+    }
+
+    /** Above the right half until it was pulled somewhere else. */
+    private void placeTools(int width, int height) {
+        if (!hasTools()) return;
+        KeyboardView keys = split();
+        View tools = keys.tools, area = area();
+        keys.tools.frame = frame;
+        LayoutParams params = tools.getLayoutParams();
+        params.width = width;
+        params.height = Math.round((height - 2 * frame) / keys.rows() * keys.style().toolRows() * KeyboardView.TOOL) + 2 * frame + keys.tools.grip;
+        tools.setLayoutParams(params);
+        float x = keys.wing.getX(), y = keys.wing.getY() - params.height;
+        if (state.toolsX >= 0) {
+            x = state.toolsX * area.getWidth() - width / 2f;
+            y = state.toolsY * area.getHeight() - params.height / 2f;
+        } else if (y < 0 && area.getWidth() - 2 * (width + side) >= width) {
+            // No room above, but between the hands
+            x = (area.getWidth() - width) / 2f;
+            y = keys.wing.getY() + height - params.height;
+        }
+        x = Math.max(0, Math.min(area.getWidth() - width, x));
+        for (RectF half : new RectF[]{bounds(), place(keys.wing)}) {
+            // Never on the letters or the bar while there is room above them
+            boolean over = x < half.right && x + width > half.left && y < half.bottom && y + params.height > half.top;
+            if (over && half.top >= params.height) y = half.top - params.height;
+        }
+        tools.setX(x);
+        tools.setY(Math.max(0, Math.min(area.getHeight() - Math.max(0, strip - frame) - params.height, y)));
+    }
+
+    private float toolsX, toolsY, pullX, pullY;
+
+    private void pullTools(int action, float x, float y) {
+        View tools = split().tools, area = area();
+        int width = tools.getWidth();
+        if (action == MotionEvent.ACTION_DOWN) {
+            toolsX = tools.getX();
+            toolsY = tools.getY();
+            pullX = x;
+            pullY = y;
+        } else if (action == MotionEvent.ACTION_MOVE) {
+            tools.setX(Math.max(-0.7f * width, Math.min(area.getWidth() - 0.3f * width, toolsX + x - pullX)));
+            tools.setY(Math.max(0, Math.min(area.getHeight() - Math.max(0, strip - frame) - tools.getHeight(), toolsY + y - pullY)));
+            owner.onMoved();
+        } else if (action == MotionEvent.ACTION_UP) {
+            boolean tapped = Math.hypot(x - pullX, y - pullY) < 2 * mm.x;
+            float out = Math.max(-tools.getX(), tools.getX() + width - area.getWidth());
+            state.toolsHidden = tapped || out > 0.2f * width;
+            if (!tapped) {
+                // Where it comes back lies within the screen
+                float left = Math.max(0, Math.min(area.getWidth() - width, tools.getX()));
+                state.toolsX = (left + width / 2f) / area.getWidth();
+                state.toolsY = (tools.getY() + tools.getHeight() / 2f) / area.getHeight();
+            }
+            arrange();
+            owner.onArranged(this);
+            if (state.toolsHidden) {
+                tools.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                owner.onTools(this);
+            }
+        } else {
+            arrange();
+        }
     }
 
     @Override
@@ -203,9 +290,13 @@ final class FloatingPanel extends ViewGroup {
     /** What it hides, in pixels of the area. */
     RectF[] cards() {
         if (split() == null) return new RectF[]{bounds()};
-        View wing = split().wing;
-        LayoutParams size = wing.getLayoutParams();
-        return new RectF[]{bounds(), new RectF(wing.getX(), wing.getY(), wing.getX() + size.width, wing.getY() + size.height)};
+        View tools = split().tools;
+        return tools.getVisibility() == VISIBLE ? new RectF[]{bounds(), place(split().wing), place(tools)} : new RectF[]{bounds(), place(split().wing)};
+    }
+
+    private static RectF place(View view) {
+        LayoutParams size = view.getLayoutParams();
+        return new RectF(view.getX(), view.getY(), view.getX() + size.width, view.getY() + size.height);
     }
 
     boolean covers(float x, float y) {
@@ -286,7 +377,13 @@ final class FloatingPanel extends ViewGroup {
         float corner = 2.4f * mm.x;
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(theme.panelColor(opacity));
-        canvas.drawRoundRect(card, corner, corner, paint);
+        if (bare) {
+            // Something to hold the window by, and to see its buttons on any picture
+            paint.setColor(OverlayTheme.fade(0xFF14171D, Math.max(30, opacity), 0.6f));
+            canvas.drawRoundRect(card.left, card.top, card.right, card.top + bar, bar / 2f, bar / 2f, paint);
+        } else {
+            canvas.drawRoundRect(card, corner, corner, paint);
+        }
         if (split() != null) return;
         // Arcs around the lower corners: pull them to resize
         paint.setStyle(Paint.Style.STROKE);
@@ -379,7 +476,7 @@ final class FloatingPanel extends ViewGroup {
             float w = Math.min(getWidth() * 0.6f, 14 * mm.x), h = Math.max(2, 0.9f * mm.y);
             pill.set((getWidth() - w) / 2, (getHeight() - h) / 2, (getWidth() + w) / 2, (getHeight() + h) / 2);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(held ? Ui.FILL : theme.textColor(Math.max(opacity, 40), false));
+            paint.setColor(held ? Ui.FILL : barColor());
             canvas.drawRoundRect(pill, h / 2, h / 2, paint);
         }
 

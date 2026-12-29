@@ -65,7 +65,7 @@ final class KeyboardGallery {
         if (chosen) title.addView(ui.text(ui.string(R.string.ov_keys_chosen), 12, Ui.ACCENT));
         card.addView(title);
         View facts = ui.text(ui.context.getString(R.string.ov_keys_facts, picture.key[0], picture.keyboard.countKeys(),
-                Math.round(100f * picture.high / manager.root.getHeight())), 12, Ui.ACCENT);
+                Math.round(100f * picture.covered / manager.root.getHeight())), 12, Ui.ACCENT);
         View hint = ui.text(ui.string(style.hint), 12, Ui.HINT);
         for (View words : new View[]{facts, hint}) {
             words.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), 0);
@@ -84,6 +84,8 @@ final class KeyboardGallery {
         final KeyboardView keyboard;
         final float[] key;
         final int wide, high;
+        /** Without the pad for commands, which can be put away. */
+        final int covered;
         private final Mm mm;
         private final int screen, shown;
         private final OverlayTheme theme;
@@ -103,7 +105,9 @@ final class KeyboardGallery {
             screen = root.getWidth();
             key = style.keySize(style.usualSize(manager.isTablet()), screen / mm.x, root.getHeight() / mm.y, keyboard.across(), keyboard.rows());
             wide = style.isSplit() ? screen : Math.round(key[0] * keyboard.across() * mm.x);
-            high = Math.round(key[1] * keyboard.rows() * mm.y);
+            covered = Math.round(key[1] * keyboard.rows() * mm.y);
+            high = Math.round(covered / (1 - keyboard.toolShare()));
+            keyboard.bare = style.isSplit();
             shown = Math.min(root.getHeight(), Math.round(high * 1.12f));
         }
 
@@ -126,11 +130,8 @@ final class KeyboardGallery {
             float edge = 0.9f * mm.x, x = (screen - wide) / 2f, y = shown - high - edge;
             paint.setColor(theme.panelColor(100));
             if (keyboard.style().isSplit()) {
-                float half = key[0] * keyboard.across() / 2 * mm.x;
-                canvas.drawRoundRect(-edge, y - edge, half + edge, shown + edge, 2.4f * mm.x, 2.4f * mm.x, paint);
-                canvas.drawRoundRect(screen - half - edge, y - edge, screen + edge, shown + edge, 2.4f * mm.x, 2.4f * mm.x, paint);
                 canvas.translate(0, y);
-                keyboard.picture(canvas, screen, high, half);
+                keyboard.picture(canvas, screen, high, key[0] * keyboard.acrossView() * mm.x);
             } else {
                 canvas.drawRoundRect(x - edge, y - edge, x + wide + edge, shown + edge, 2.4f * mm.x, 2.4f * mm.x, paint);
                 canvas.translate(x, y);

@@ -23,6 +23,7 @@ public final class QuickMenu {
         ANDROID_KEYBOARD("android_keyboard", R.drawable.ic_android_keyboard, R.string.qm_android_keyboard, true),
         ASPECT("aspect", R.drawable.ic_set_screen, R.string.qm_aspect, true),
         QUALITY("quality", R.drawable.ic_set_video, R.string.qm_quality, true),
+        DISPLAY("display", R.drawable.ic_ov_displays, R.string.qm_display, true),
         TOUCH_MODE("touch_mode", R.drawable.ic_set_touch, R.string.qm_touch_mode, true),
         SEND_KEYS("send_keys", R.drawable.ic_ov_windows, R.string.qm_send_keys, true),
         ZOOM("zoom", R.drawable.ic_set_search, R.string.qm_zoom, true),

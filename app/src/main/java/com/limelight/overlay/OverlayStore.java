@@ -35,12 +35,21 @@ final class OverlayStore {
         int size = -1;
         /** Width and height grow together. */
         boolean locked;
+        /** Only the keys, without a window behind them. Null for what the arrangement comes with. */
+        Boolean bare;
+        /** Center of the pad for commands, as a share of the screen. Negative while it stays above the right half. */
+        float toolsX = -1, toolsY = -1;
+        /** The pad is tucked into an edge. */
+        boolean toolsHidden;
 
         private JSONObject toJson() throws JSONException {
             JSONObject o = new JSONObject().put("x", x).put("y", y).put("width", width).put("height", height);
             if (opacity != null) o.put("opacity", opacity.intValue());
             if (size >= 0) o.put("size", size);
             if (locked) o.put("locked", true);
+            if (bare != null) o.put("bare", bare.booleanValue());
+            if (toolsX >= 0) o.put("toolsX", toolsX).put("toolsY", toolsY);
+            if (toolsHidden) o.put("toolsHidden", true);
             return o;
         }
 
@@ -54,6 +63,10 @@ final class OverlayStore {
             s.opacity = o.has("opacity") ? Integer.valueOf(o.optInt("opacity")) : null;
             s.size = Math.max(-1, Math.min(KeyboardStyle.LOW, o.optInt("size", -1)));
             s.locked = o.optBoolean("locked");
+            s.bare = o.has("bare") ? Boolean.valueOf(o.optBoolean("bare")) : null;
+            s.toolsX = (float) o.optDouble("toolsX", -1);
+            s.toolsY = (float) o.optDouble("toolsY", -1);
+            s.toolsHidden = o.optBoolean("toolsHidden");
             return s;
         }
     }

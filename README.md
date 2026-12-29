@@ -54,6 +54,9 @@ application id: installing one replaces the other and keeps your PCs and setting
   smaller ones for the hands. Esc, `, Ctrl, Win, Alt and the arrows are always there, and ?123 turns the page to every
   sign, F1 to F12, Home, End and more. Pull a key down for its sign; commands brushed while typing are ignored; the keys
   adapt to where your fingers land. The space bar starts below X, for the left thumb.
+  The two split keyboards have no window behind the keys and draw back to the edges when made smaller; the two-thumb one
+  has a pad of commands that can be dragged about, or out to the edge to hide it.
+- **Monitors**: switch to another monitor of the PC from the quick menu or the ?123 page (Sunshine, Apollo, Vibepollo).
 - **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.
 
 Interface texts of the new parts are in English and Vietnamese.

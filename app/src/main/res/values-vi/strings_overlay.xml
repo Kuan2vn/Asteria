@@ -405,7 +405,7 @@
     <string name="ov_keys_alice">Alice</string>
     <string name="ov_keys_alice_hint">Hai nửa nghiêng theo cẳng tay nên cổ tay thẳng, đỡ mỏi khi gõ lâu. Phím B có ở cả hai bên.</string>
     <string name="ov_keys_thumbs">Hai ngón cái</string>
-    <string name="ov_keys_thumbs_hint">Gõ khi đang cầm máy: mỗi nửa nằm sát một mép, vừa tầm ngón cái. Ở giữa vẫn xem và chạm được hình.</string>
+    <string name="ov_keys_thumbs_hint">Gõ khi đang cầm máy: phím chữ nằm gọn dưới từng ngón cái, G và V có ở cả hai bên, ở giữa vẫn thấy hình. Esc, Win, Alt, mũi tên và phím tắt gom thành một cụm kéo đi đâu cũng được; kéo ra mép là ẩn.</string>
     <string name="ov_keys_compact">Gọn</string>
     <string name="ov_keys_compact_hint">10 cột như bàn phím điện thoại nên chữ to. Hợp cầm dọc hoặc gõ một tay.</string>
     <string name="ov_size_small">Nhỏ</string>
@@ -426,7 +426,7 @@
     <string name="ov_keys_big">Chữ to</string>
     <string name="ov_keys_big_hint">Ít phím nhất, phím chữ rộng như bàn phím thật. Hợp gõ văn bản. Dấu ít dùng thì vuốt phím chữ xuống.</string>
     <string name="ov_keys_split">Tách đôi</string>
-    <string name="ov_keys_split_hint">Có khoảng hở giữa hai tay, phím B ở cả hai bên. Các hàng vẫn thẳng nên dễ quen hơn Alice.</string>
+    <string name="ov_keys_split_hint">Đủ phím của bàn 60%, mỗi nửa nằm sát một mép, không có nền phía sau. Thu nhỏ thì hai nửa lùi về hai bên. Phím B có ở cả hai bên.</string>
     <string name="ov_keys_dense">Khít</string>
     <string name="ov_keys_dense_hint">Kiểu trước đây của ứng dụng: 14 cột kín phím, không có khoảng hở. Hợp màn hình nhỏ.</string>
     <string name="ov_keys_table">Gõ mười ngón, máy đặt trên bàn</string>
@@ -448,4 +448,16 @@
     <string name="ov_learn_hint">Để ý bạn hay chạm lệch về phía nào ở từng phím chữ rồi bù lại. Không lưu nội dung bạn gõ.</string>
     <string name="ov_typing_reset">Về mặc định và học lại ngón tay</string>
     <string name="ov_key_sound">Tiếng gõ phím</string>
+    <string name="ov_tools">Cụm phím lệnh</string>
+    <string name="ov_tools_hint">Esc, Tab, Win, Alt, mũi tên và phím tắt. Kéo thanh trên cụm để dời; chạm thanh đó hoặc kéo ra mép để ẩn. Chạm mẩu ở mép để hiện lại.</string>
+    <string name="ov_bare">Nền trong suốt</string>
+    <string name="ov_bare_hint">Chỉ vẽ các phím nên thấy được nhiều hình hơn.</string>
+    <string name="ov_size_halves">Thu nhỏ thì hai nửa lùi về hai mép, chừa trống ở giữa.</string>
+    <string name="qm_display">Đổi màn hình</string>
+    <string name="qm_display_hint">Giữ để chọn màn hình</string>
+    <string name="qm_display_now">Đã yêu cầu PC chuyển sang màn hình %1$d</string>
+    <string name="qm_display_count">Số màn hình của PC</string>
+    <string name="qm_display_note">Xem màn hình khác của PC. Dùng được với Apollo, Sunshine, Vibepollo khi PC đang bật từ hai màn hình. Nếu máy chủ tắt màn thật lúc stream thì không có màn nào để đổi.</string>
+    <string name="qm_display_move">Chuyển cửa sổ sang màn bên</string>
+    <string name="qm_display_move_hint">Win+Shift+→: đưa cửa sổ đang dùng sang màn hình kế tiếp</string>
 </resources>

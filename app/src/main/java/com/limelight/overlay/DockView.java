@@ -58,6 +58,7 @@ final class DockView extends ViewGroup {
         addView(close);
         addView(keyboard);
         addView(keyboard.wing);
+        addView(keyboard.tools);
         addView(touchpad);
         showContent();
     }
@@ -68,6 +69,7 @@ final class DockView extends ViewGroup {
     void showContent() {
         keyboard.setVisibility(store.dockContent == TOUCHPAD ? GONE : VISIBLE);
         keyboard.wing.setVisibility(store.dockContent != TOUCHPAD && keyboard.style().isSplit() ? VISIBLE : GONE);
+        keyboard.tools.setVisibility(store.dockContent != TOUCHPAD && keyboard.style().toolRows() > 0 ? VISIBLE : GONE);
         touchpad.setVisibility(store.dockContent == KEYBOARD ? GONE : VISIBLE);
         requestLayout();
     }
@@ -104,8 +106,13 @@ final class DockView extends ViewGroup {
         float width = area.getWidth() / mm.x, height = area.getHeight() / mm.y;
         float chosen = height > width ? store.dockHeightPortrait : store.dockHeightLandscape;
         float around = (bar + strip) / mm.y + 0.8f;
-        float mms = chosen > 0 ? chosen * height : Math.min(height * 0.62f, around + defaultHeight(width, height, store.dockContent, keyboard.rows() * key[1]));
+        float mms = chosen > 0 ? chosen * height : Math.min(height * 0.62f, around + defaultHeight(width, height, store.dockContent, (keyboard.rows() + (height > width ? tools() : 0)) * key[1]));
         return Math.round(Math.max(height * 0.2f, Math.min(height * 0.75f, mms)) * mm.y);
+    }
+
+    /** Rows of letters that the pad for commands would take. */
+    private float tools() {
+        return keyboard.style().toolRows() * KeyboardView.TOOL;
     }
 
     @Override
@@ -124,15 +131,21 @@ final class DockView extends ViewGroup {
         boolean split = keyboard.style().isSplit(), beside = wide > room * 1.6f;
         int keysWide = Math.min(wide, mm.w(keyboard.across() * key[0]));
         if (split && store.dockContent != TOUCHPAD && (beside || store.dockContent == KEYBOARD)) {
-            // The touchpad between the hands
-            int half = Math.min(keysWide / 2, (wide - (store.dockContent == BOTH ? mm.w(45) : 0)) / 2 - gap);
+            // The touchpad between the hands, below the commands
+            int half = Math.min(mm.w(keyboard.acrossView() * key[0]), (wide - (store.dockContent == BOTH ? mm.w(45) : 0)) / 2 - gap);
             put(keyboard, gap, top, half, room);
             put(keyboard.wing, width - gap - half, top, half, room);
             int pad = store.dockContent == BOTH ? Math.min(wide - 2 * (half + gap), mm.w(130)) : 0;
-            put(touchpad, (width - pad) / 2, top, pad, room);
+            int commands = Math.round(tools() * room / keyboard.rows()), middle = wide - 2 * (half + gap);
+            if (commands > 0) {
+                int broad = Math.min(middle, half);
+                put(keyboard.tools, (width - broad) / 2, top, broad, commands);
+                commands += gap;
+            }
+            put(touchpad, (width - pad) / 2, top + commands, pad, room - commands);
             return;
         }
-        if (store.dockContent != BOTH) {
+        if (store.dockContent != BOTH && !split || store.dockContent == TOUCHPAD) {
             View only = store.dockContent == KEYBOARD ? keyboard : touchpad;
             int w = store.dockContent == KEYBOARD ? keysWide : Math.min(wide, mm.w(160));
             put(only, (width - w) / 2, top, w, room);
@@ -143,8 +156,14 @@ final class DockView extends ViewGroup {
             put(keyboard, left, top, keys, room);
             put(touchpad, left + keys + gap, top, pad, room);
         } else {
-            int keys = Math.min(Math.round(room * 0.6f), mm.h(keyboard.rows() * key[1])), left = (width - keysWide) / 2;
-            int half = split ? (keysWide - gap) / 2 : keysWide;
+            int keys = Math.min(Math.round(room * 0.6f), mm.h((keyboard.rows() + tools()) * key[1])), left = (width - keysWide) / 2;
+            int half = split ? (keysWide - gap) / 2 : keysWide, commands = Math.round(keys * tools() / (keyboard.rows() + tools()));
+            if (commands > 0) {
+                put(keyboard.tools, left, top, keysWide, commands);
+                top += commands;
+                keys -= commands;
+                room -= commands;
+            }
             put(keyboard, left, top, half, keys);
             if (split) put(keyboard.wing, left + keysWide - half, top, half, keys);
             put(touchpad, left, top + keys + gap, keysWide, room - keys - gap);

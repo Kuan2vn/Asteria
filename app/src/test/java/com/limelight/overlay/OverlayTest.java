@@ -1076,6 +1076,7 @@ public class OverlayTest {
         KeyboardView view = new KeyboardView(context(), new Mm(context().getResources().getDisplayMetrics()), false, (code, down) -> { });
         view.setStyle(style, functions, own);
         view.layout(0, 0, Math.round(width), Math.round(height));
+        view.tools.layout(0, 0, Math.round(width), Math.round(height * style.toolRows() * KeyboardView.TOOL / view.rows()));
         return view;
     }
 
@@ -1116,7 +1117,7 @@ public class OverlayTest {
 
     /** In every arrangement and size: no key on another one or outside, and a finger in the middle of a key gets that key. */
     @Test public void keysOfAllStylesLieSideBySide() throws Exception {
-        java.lang.reflect.Method keyAt = KeyboardView.class.getDeclaredMethod("keyAt", float.class, float.class, boolean.class);
+        java.lang.reflect.Method keyAt = KeyboardView.class.getDeclaredMethod("keyAt", float.class, float.class, int.class);
         keyAt.setAccessible(true);
         float mm = 10;
         for (float[] screen : new float[][]{{156, 72}, {72, 156}, {254, 180}, {180, 254}}) {
@@ -1127,7 +1128,7 @@ public class OverlayTest {
                     float[] key = style.keySize(size, screen[0], screen[1], across, rows);
                     String what = style.id + " " + size + " " + functions + " on " + screen[0] + ", keys " + key[0] + "x" + key[1];
                     assertTrue(what, key[0] * across <= screen[0] && key[1] * rows <= screen[1] * 0.63f && key[1] >= 4.6f);
-                    float width = Math.round(key[0] * across * mm / (style.isSplit() ? 2 : 1)), height = Math.round(key[1] * rows * mm);
+                    float width = Math.round(key[0] * keyboard(style, functions, own, 100, 100).acrossView() * mm), height = Math.round(key[1] * rows * mm);
                     KeyboardView view = keyboard(style, functions, own, width, height);
                     for (int page = 0; page < 2; page++) {
                         view.release();
@@ -1137,15 +1138,15 @@ public class OverlayTest {
                         List<?> keys = ((List<List<?>>) value(view, "pages")).get(page);
                         for (int i = 0; i < keys.size(); i++) {
                             Object one = keys.get(i);
-                            boolean right = (boolean) value(one, "right");
+                            int part = (int) value(one, "part");
                             float[] a = corners(view, one);
                             float x = (a[0] + a[4]) / 2, y = (a[1] + a[5]) / 2;
-                            assertSame(what + " " + value(one, "label"), one, keyAt.invoke(view, x, y, right));
+                            assertSame(what + " " + value(one, "label"), one, keyAt.invoke(view, x, y, part));
                             for (int k = 0; k < 8; k += 2) {
                                 assertTrue(what + " outside " + value(one, "label"), a[k] > -1.5f && a[k] < width + 1.5f && a[k + 1] > -1.5f && a[k + 1] < height + 1.5f);
                             }
                             for (int k = i + 1; k < keys.size(); k++) {
-                                if (style.isSplit() && right != (boolean) value(keys.get(k), "right")) continue;
+                                if (style.isSplit() && part != (int) value(keys.get(k), "part")) continue;
                                 float deep = overlap(a, corners(view, keys.get(k)));
                                 assertTrue(what + ": " + value(one, "label") + " on " + value(keys.get(k), "label") + " " + deep, deep < 0.08f * key[0] * mm);
                             }
@@ -1249,6 +1250,98 @@ public class OverlayTest {
             event.recycle();
         }
         assertEquals(List.of("a0+", "59+", "59-", "a0-"), typed);
+        // Alt from the pad for commands holds for a letter of the left half
+        typed.clear();
+        root.addView(view.tools);
+        view.tools.grip = 30;
+        List<Integer> pulls = new ArrayList<>();
+        view.tools.pull = (action, x, at) -> pulls.add(action);
+        view.tools.layout(900, 0, 1500, 210);
+        pass(400);
+        RectF alt = keys(view, 0).get("Alt"), f = keys.get("F");
+        touch(view.tools, alt.centerX(), alt.centerY() + 30);
+        tap(view, f);
+        assertEquals(List.of("a4+", "46+", "46-", "a4-"), typed);
+        // Its bar moves it and types nothing
+        typed.clear();
+        touch(view.tools, 300, 10);
+        assertEquals(List.of(0, 1), pulls);
+        // Neither does the room between the halves
+        pass(400);
+        RectF t = keys.get("T");
+        tap(view, new RectF(t.right + 0.8f * t.width(), t.top, t.right + 1.2f * t.width(), t.bottom));
+        assertTrue("" + typed, typed.isEmpty());
+    }
+
+    private static void touch(android.view.View view, float x, float y) {
+        for (int action = 0; action < 2; action++) {
+            android.view.MotionEvent event = android.view.MotionEvent.obtain(1000, 1000, action, x, y, 0);
+            view.dispatchTouchEvent(event);
+            event.recycle();
+        }
+    }
+
+    /** As in the split layout of tablets: letters of one width, each half as wide as the other, G and V for both thumbs. */
+    @Test public void thumbsHaveEvenLetters() throws Exception {
+        KeyboardView view = keyboard(KeyboardStyle.THUMBS, false, OWN, 1100, 500);
+        java.util.Map<String, Integer> sides = new java.util.HashMap<>();
+        for (Object one : ((List<List<?>>) value(view, "pages")).get(0)) {
+            String label = (String) value(one, "label");
+            RectF area = (RectF) value(one, "area");
+            if (label.length() == 1 && Character.isLetterOrDigit(label.charAt(0))) {
+                assertEquals(label, 200, area.width(), 0.1f);
+                sides.merge(label, 1 << (int) value(one, "part"), Integer::sum);
+            }
+        }
+        assertEquals(36, sides.size());
+        for (java.util.Map.Entry<String, Integer> one : sides.entrySet()) {
+            int wanted = "GV".contains(one.getKey()) ? 3 : "12345QWERTASDFZXC".contains(one.getKey()) ? 1 : 2;
+            assertEquals(one.getKey(), wanted, (int) one.getValue());
+        }
+    }
+
+    /** Smaller halves stay at the edges, and the pad for commands goes away over the edge and comes back inside. */
+    @Test public void halvesKeepToTheEdges() throws Exception {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(context);
+        root.layout(0, 0, 2400, 1200);
+        for (KeyboardStyle style : new KeyboardStyle[]{KeyboardStyle.SPLIT, KeyboardStyle.THUMBS}) {
+            KeyboardView keys = keyboard(style, false, OWN, 100, 100);
+            FloatingPanel panel = new FloatingPanel(new Ui(context), new Mm(metrics()), "x", "x", R.drawable.ic_ov_keyboard, keys, false, NOBODY);
+            for (android.view.View one : new android.view.View[]{panel, keys.wing, keys.tools}) root.addView(one, new android.widget.FrameLayout.LayoutParams(0, 0));
+            panel.setBase(900, 300);
+            panel.state.x = 0.5f;
+            panel.state.y = 1;
+            panel.arrange();
+            float free = 0;
+            for (float scale : new float[]{1, 0.8f, 0.6f}) {
+                panel.resize(scale, scale);
+                RectF[] cards = panel.cards();
+                assertEquals(0, cards[0].left, 1);
+                assertEquals(2400, cards[1].right, 1);
+                assertTrue(cards[1].left - cards[0].right > free);
+                free = cards[1].left - cards[0].right;
+                if (style == KeyboardStyle.THUMBS) assertTrue(cards[2] + " " + cards[1], cards[2].bottom <= cards[1].top + 1 && cards[2].top >= 0 && cards[2].right <= 2401);
+            }
+            if (style == KeyboardStyle.SPLIT) continue;
+            android.view.ViewGroup.LayoutParams size = keys.tools.getLayoutParams();
+            keys.tools.layout(0, 0, size.width, size.height);
+            float x = keys.tools.getX();
+            keys.tools.pull.onPull(0, 1000, 500);
+            keys.tools.pull.onPull(2, 700, 600);
+            keys.tools.pull.onPull(1, 700, 600);
+            assertFalse(panel.state.toolsHidden);
+            assertEquals(x - 300, keys.tools.getX(), 1);
+            keys.tools.pull.onPull(0, 1000, 500);
+            keys.tools.pull.onPull(2, -1500, 500);
+            keys.tools.pull.onPull(1, -1500, 500);
+            assertTrue(panel.state.toolsHidden);
+            assertEquals(0, keys.tools.getX(), 1);
+            // Dropped on the letters it goes above them
+            panel.state.toolsY = 0.95f;
+            panel.arrange();
+            assertEquals(panel.bounds().top, panel.cards()[0].top, 0);
+            assertEquals(panel.bounds().top, keys.tools.getY() + keys.tools.getLayoutParams().height, 1);
+        }
     }
 
     private static final FloatingPanel.Owner NOBODY = new FloatingPanel.Owner() {

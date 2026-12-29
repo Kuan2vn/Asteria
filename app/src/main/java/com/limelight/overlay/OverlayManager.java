@@ -52,7 +52,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
     private boolean vibrate = true, sticky = true;
     private final List<ItemView> items = new ArrayList<>();
     private FloatingPanel keyboardPanel, touchpadPanel;
-    private EdgeTab keyboardTab, touchpadTab;
+    private EdgeTab keyboardTab, touchpadTab, toolsTab;
     private DockView dock;
     private int inset;
     private final TextView bubble;
@@ -399,11 +399,17 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         for (FloatingPanel panel : new FloatingPanel[]{keyboardPanel, touchpadPanel}) {
             if (panel == null) continue;
             int opacity = panel.state.opacity != null ? panel.state.opacity : layout.opacity;
+            if (panel.content instanceof KeyboardView) panel.bare = ((KeyboardView) panel.content).bare = isBare(panel);
             panel.setLook(theme, opacity);
             if (panel.content instanceof KeyboardView) ((KeyboardView) panel.content).setLook(theme, opacity);
             else ((TouchpadView) panel.content).setLook(theme, opacity);
         }
         if (dock != null) dock.setLook(theme);
+    }
+
+    /** Halves are for typing while watching, so they come without a window behind them. */
+    private boolean isBare(FloatingPanel panel) {
+        return panel.state.bare != null ? panel.state.bare : keyboardStyle().isSplit();
     }
 
     List<ItemView> itemViews() {
@@ -437,7 +443,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         for (FloatingPanel panel : new FloatingPanel[]{keyboardPanel, touchpadPanel}) {
             if (panel != null && panel.covers(x, y)) return true;
         }
-        return isUnder(dock, x, y) || isUnder(keyboardTab, x, y) || isUnder(touchpadTab, x, y) || isButtonAt(x, y);
+        return isUnder(dock, x, y) || isUnder(keyboardTab, x, y) || isUnder(touchpadTab, x, y) || isUnder(toolsTab, x, y) || isButtonAt(x, y);
     }
 
     /** A button or a key, which has to stay usable next to the touchpad. */
@@ -447,7 +453,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         x -= origin[0];
         y -= origin[1];
         if (keyboardPanel != null && keyboardPanel.covers(x, y)) return true;
-        return dock != null && (isUnder(dock.keyboard, x, y - dock.getY()) || isUnder(dock.keyboard.wing, x, y - dock.getY())) || isButtonAt(x, y);
+        return dock != null && (isUnder(dock.keyboard, x, y - dock.getY()) || isUnder(dock.keyboard.wing, x, y - dock.getY()) || isUnder(dock.keyboard.tools, x, y - dock.getY())) || isButtonAt(x, y);
     }
 
     /** The part of the touchpad where fingers move and scroll, or null when there is none here. */
@@ -593,11 +599,13 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         panel.setOutlineProvider(null);
         root.addView(panel, new FrameLayout.LayoutParams(0, 0));
         if (panel.content instanceof KeyboardView) {
-            View wing = ((KeyboardView) panel.content).wing;
-            wing.setElevation(PANEL_LEVEL);
-            wing.setOutlineProvider(null);
-            wing.setVisibility(View.GONE);
-            root.addView(wing, new FrameLayout.LayoutParams(0, 0));
+            KeyboardView keys = (KeyboardView) panel.content;
+            for (View apart : new View[]{keys.wing, keys.tools}) {
+                apart.setElevation(PANEL_LEVEL);
+                apart.setOutlineProvider(null);
+                apart.setVisibility(View.GONE);
+                root.addView(apart, new FrameLayout.LayoutParams(0, 0));
+            }
         }
         placePanel(panel);
         applyLook();
@@ -629,7 +637,9 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
             dress(view);
             split = view.style().isSplit();
             size = view.style().keySize(sizeOf(panel.state), width, height, view.across(), view.rows());
-            size[0] *= view.across() / (split ? 2 : 1);
+            size[0] *= view.acrossView();
+            // About 18 dp together with the edge of the window
+            panel.side = split && view.style().use == KeyboardStyle.HELD ? mm.w(2) : 0;
             size[1] *= view.rows();
         } else {
             size = touchpadSize(width, height);
@@ -639,7 +649,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         if (panel.state.x < 0) {
             panel.state.x = keyboard ? 0.5f : 1;
             panel.state.y = 1;
-            if (split && isTablet()) {
+            if (split && view(panel).style().use == KeyboardStyle.HELD && isTablet()) {
                 // A tablet is held further up, so the middle row goes where the thumbs are
                 Area area = area();
                 float rest = area.left != null ? area.left[1] : OverlayLayout.thumbs(width, height)[1];
@@ -661,14 +671,64 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
             }
         }
         panel.arrange();
+        if (keyboard) {
+            showTools();
+            hideCovered();
+        }
+    }
+
+    private static KeyboardView view(FloatingPanel panel) {
+        return (KeyboardView) panel.content;
+    }
+
+    /** The pad for commands, or the tab that is left of it at the edge. */
+    private void showTools() {
+        FloatingPanel panel = keyboardPanel;
+        boolean wanted = panel != null && panel.hasTools() && panel.getVisibility() == View.VISIBLE;
+        if (panel != null) view(panel).tools.setVisibility(wanted && !panel.state.toolsHidden ? View.VISIBLE : View.GONE);
+        if (toolsTab != null) root.removeView(toolsTab);
+        toolsTab = null;
+        if (wanted && panel.state.toolsHidden) {
+            View tools = view(panel).tools;
+            boolean right = tools.getX() + tools.getLayoutParams().width / 2f >= root.getWidth() / 2f;
+            EdgeTab tab = new EdgeTab(ui.context, mm, R.drawable.ic_ov_shortcuts, ui.string(R.string.ov_tools), isTablet(), () -> {
+                panel.state.toolsHidden = false;
+                // The tab may have been pulled to the other side
+                if (toolsTab.right != right) {
+                    panel.state.toolsX = toolsTab.right ? 1 : 0;
+                    panel.state.toolsY = (toolsTab.getY() + toolsTab.size / 2f) / root.getHeight();
+                }
+                onArranged(panel);
+                placePanel(panel);
+                hideCovered();
+            });
+            tab.right = right;
+            tab.setAlpha(0.75f);
+            tab.setElevation(TAB_LEVEL);
+            tab.setOutlineProvider(null);
+            root.addView(tab, new FrameLayout.LayoutParams(tab.size, tab.size));
+            tab.place(tools.getY() + tools.getLayoutParams().height / 2f);
+            toolsTab = tab;
+        }
+    }
+
+    @Override
+    public void onTools(FloatingPanel panel) {
+        view(panel).release();
+        showTools();
+        hideCovered();
     }
 
     private FloatingPanel closePanel(FloatingPanel panel) {
         if (panel != null) {
             removeTab(panel);
             root.removeView(panel);
-            if (panel.content instanceof KeyboardView) root.removeView(((KeyboardView) panel.content).wing);
             panel.setVisibility(View.GONE);
+            if (panel.content instanceof KeyboardView) {
+                root.removeView(view(panel).wing);
+                root.removeView(view(panel).tools);
+                showTools();
+            }
             bubble.setVisibility(View.GONE);
             hideCovered();
         }
@@ -712,6 +772,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         if (keyboard) keyboardTab = tab;
         else touchpadTab = tab;
         panel.setVisibility(View.INVISIBLE);
+        if (keyboard) showTools();
         hideCovered();
     }
 
@@ -720,6 +781,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         if (panel != null) {
             removeTab(panel);
             panel.setVisibility(View.VISIBLE);
+            if (part == KEYBOARD) showTools();
             hideCovered();
         }
     }
@@ -952,11 +1014,15 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         boolean keyboard = panel == keyboardPanel;
         Sheet sheet = openSheet(ui.string(keyboard ? R.string.ov_keyboard : R.string.ov_touchpad), Sheet.beside(panel, root));
         LinearLayout list = sheet.content;
-        LinearLayout size = ui.column(), keys = ui.column();
+        LinearLayout size = ui.column(), keys = ui.column(), bareToggle = ui.column();
         Runnable[] showSize = new Runnable[1];
         showSize[0] = () -> {
             size.removeAllViews();
-            if (keyboard) addKeySettings(keys, () -> placePanel(panel));
+            if (keyboard) {
+                addKeySettings(keys, () -> placePanel(panel));
+                fillBare(bareToggle, panel);
+                if (keyboardStyle().isSplit()) size.addView(ui.note(ui.string(R.string.ov_size_halves)));
+            }
             if (keyboard) {
                 size.addView(ui.choices(sizeNames(), sizeOf(panel.state), index -> {
                     panel.state.size = index;
@@ -981,6 +1047,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         list.addView(size);
         list.addView(ui.note(ui.string(R.string.ov_size_hint)));
         list.addView(keys);
+        if (keyboard) list.addView(bareToggle);
         LinearLayout own = ui.column();
         Runnable showOwn = () -> {
             own.removeAllViews();
@@ -1004,6 +1071,7 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         list.addView(ui.entry(R.drawable.ic_ov_reset, ui.string(R.string.ov_reset_window), null, Ui.TEXT, () -> {
             OverlayStore.WindowState fresh = new OverlayStore.WindowState();
             fresh.opacity = panel.state.opacity;
+            fresh.bare = panel.state.bare;
             store.saveWindow(windowKey(panel.key), fresh);
             placePanel(panel);
             showSize[0].run();
@@ -1016,6 +1084,22 @@ public final class OverlayManager implements FloatingPanel.Owner, DockView.Owner
         list.addView(ui.heading(ui.string(R.string.ov_theme)));
         list.addView(LayoutSheets.themes(this));
         if (keyboard && sticky) list.addView(ui.note(ui.string(R.string.ov_sticky_help)));
+    }
+
+    /** What the keys lie on, and the pad for commands where there is one. */
+    private void fillBare(LinearLayout into, FloatingPanel panel) {
+        into.removeAllViews();
+        into.addView(ui.toggle(ui.string(R.string.ov_bare), ui.string(R.string.ov_bare_hint), isBare(panel), on -> {
+            panel.state.bare = on;
+            onArranged(panel);
+            applyLook();
+        }));
+        if (!panel.hasTools()) return;
+        into.addView(ui.toggle(ui.string(R.string.ov_tools), ui.string(R.string.ov_tools_hint), !panel.state.toolsHidden, on -> {
+            panel.state.toolsHidden = !on;
+            onArranged(panel);
+            onTools(panel);
+        }));
     }
 
     private String[] sizeNames() {

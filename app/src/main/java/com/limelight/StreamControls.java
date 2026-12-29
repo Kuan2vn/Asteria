@@ -70,6 +70,9 @@ public class StreamControls implements OverlayManager.Host {
             case InputCodes.APP_STATS:
                 game.toggleHUD();
                 break;
+            case InputCodes.APP_DISPLAY:
+                game.nextDisplay();
+                break;
             case InputCodes.APP_NEXT_LAYOUT:
                 overlay.nextLayout();
                 break;
