@@ -4717,6 +4717,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     /** Stays behind when the app goes down while LSFG starts, so that it does not go down again with every stream. */
     private static final String LSFG_STARTING = "lsfg_starting";
     private long lsfgSince;
+    private boolean lsfgRoomTold;
 
     public boolean isLsfgOn() {
         return prefConfig.lsfgBetween > 0;
@@ -4737,13 +4738,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (decoderRenderer.is10Bit()) {
             return getString(R.string.lsfg_no_hdr);
         }
-        float most = 0;
-        for (Display.Mode mode : getActiveDisplay(this, prefConfig).getSupportedModes()) {
-            most = Math.max(most, mode.getRefreshRate());
-        }
-        if (most < prefConfig.fps * 1.5f) {
-            return getString(R.string.lsfg_no_room, Math.round(most), Math.round(prefConfig.fps));
-        }
+        // Whether there is room is up to the pictures that come, not to the rate that was asked for:
+        // a game held at 60 comes at 60 in a stream of 120. watchLsfg tells when there is none.
         return null;
     }
 
@@ -4818,6 +4814,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         timerHandler.removeCallbacks(watchLsfg);
         if (isLsfgOn()) {
             lsfgSince = SystemClock.uptimeMillis();
+            lsfgRoomTold = false;
             timerHandler.postDelayed(watchLsfg, 1000);
         }
     }
@@ -4846,6 +4843,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
             if (BuildConfig.DEBUG) {
                 LimeLog.info(lsfgLine() + (stats == null ? "" : ", held " + stats.holdMs + " ms, lead " + stats.leadMs + " ms, dropped " + stats.dropped));
+            }
+            if (stats != null && stats.state == LsfgScreen.State.NO_ROOM && time > 3000 && !lsfgRoomTold) {
+                lsfgRoomTold = true;
+                Toast.makeText(Game.this, getString(R.string.lsfg_no_room,
+                        Math.round(getActiveDisplay(Game.this, prefConfig).getMode().getRefreshRate()), Math.round(stats.inFps)), Toast.LENGTH_LONG).show();
             }
             decoderRenderer.setLsfgRefreshRate(getActiveDisplay(Game.this, prefConfig).getMode().getRefreshRate());
             timerHandler.postDelayed(this, 1000);

@@ -169,6 +169,8 @@ int main()
 		{"stream 60 on 120, bunches", 60, 120, 1, 0.7, 4, false, 0, 40, 30, 0, 0.15, 90},
 		{"stream 60 on 120, many bunches", 60, 120, 1, 1.5, 4, false, 0, 0, 34, 0, 0.4, 75},
 		{"stream 60 on 120, game at 30", 30, 120, 1, 0.7, 4, false, 0, 95, 28, 60, 0, 59},
+		{"stream 120 on 120, game at 60", 60, 120, 1, 0.7, 4, false, 0, 95, 19, 120},
+		{"stream 120 on 144, game at 60", 60, 144, 1, 0.7, 4, false, 0, 0, 19, 120},
 		{"stream 60 on 120, game at 45", 60, 120, 1, 0.7, 4, false, 0.25, 0, 26, 0, 0, 80},
 		{"stream 30 on 120, x4", 30, 120, 3, 0.7, 4, false, 0, 95, 36},
 		{"stream 30 on 60", 30, 60, 1, 0.7, 4, false, 0, 95, 36},

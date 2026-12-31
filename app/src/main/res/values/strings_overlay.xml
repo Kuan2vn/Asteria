@@ -479,7 +479,7 @@
     <string name="lsfg_no_dll">First pick your Lossless.dll: Settings &gt; %1$s</string>
     <string name="lsfg_no_hdr">LSFG does not work with HDR. Turn HDR off in the settings to use it.</string>
     <string name="lsfg_no_2d">LSFG does not work with the 3D modes.</string>
-    <string name="lsfg_no_room">The screen shows at most %1$d Hz, so there is no room between the frames of a %2$d FPS stream.</string>
+    <string name="lsfg_no_room">The screen is at %1$d Hz and the picture comes at %2$d FPS, so there is no room for frames in between. It starts by itself when the game runs slower.</string>
     <string name="lsfg_now_on">LSFG on, x%1$d</string>
     <string name="lsfg_now_off">LSFG off</string>
     <string name="lsfg_stopped">LSFG could not go on, the stream is shown the usual way again</string>

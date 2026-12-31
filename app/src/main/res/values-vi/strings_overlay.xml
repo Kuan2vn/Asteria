@@ -479,7 +479,7 @@
     <string name="lsfg_no_dll">Hãy chọn Lossless.dll trước: Cài đặt &gt; %1$s</string>
     <string name="lsfg_no_hdr">LSFG chưa dùng được với HDR. Tắt HDR trong cài đặt để dùng.</string>
     <string name="lsfg_no_2d">LSFG không dùng được với chế độ 3D.</string>
-    <string name="lsfg_no_room">Màn hình tối đa %1$d Hz nên không còn chỗ chèn cho stream %2$d FPS.</string>
+    <string name="lsfg_no_room">Màn hình đang ở %1$d Hz mà hình tới %2$d FPS nên chưa có chỗ chèn. Khi game chạy chậm hơn thì tự chèn.</string>
     <string name="lsfg_now_on">Đã bật LSFG x%1$d</string>
     <string name="lsfg_now_off">Đã tắt LSFG</string>
     <string name="lsfg_stopped">LSFG không chạy tiếp được, stream đã về đường hình thường</string>
