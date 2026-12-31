@@ -290,6 +290,15 @@
             android:summary="@string/lsfg_times_hint"
             android:title="@string/lsfg_times"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="2"
+            android:dependency="lsfg_on"
+            android:entries="@array/lsfg_model_names"
+            android:entryValues="@array/lsfg_model_values"
+            android:key="lsfg_model"
+            android:summary="@string/lsfg_model_hint"
+            android:title="@string/lsfg_model"
+            app:iconSpaceReserved="false" />
         <Preference
             android:key="lsfg_dll"
             android:summary="@string/lsfg_dll_none"

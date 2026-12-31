@@ -23,3 +23,5 @@ target_include_directories(lsfg_desktop PRIVATE ${ROOT}/video ${ROOT}/core ${ROO
 target_link_libraries(lsfg_desktop dxbc)
 add_executable(lsfg_pacer pacer.cpp)
 target_include_directories(lsfg_pacer PRIVATE ${ROOT}/video ${ROOT}/shim)
+add_executable(lsfg_cut cut.cpp)
+target_include_directories(lsfg_cut PRIVATE ${ROOT}/video ${ROOT}/shim)

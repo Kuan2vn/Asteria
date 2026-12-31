@@ -4768,6 +4768,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    public void setLsfgModel(int model) {
+        getStoredSettings().edit().putString(PreferenceConfiguration.LSFG_MODEL, String.valueOf(model)).apply();
+        decoderRenderer.setLsfgModel(model);
+    }
+
     private void useLsfg(int between, String notice) {
         getStoredSettings().edit().putBoolean(PreferenceConfiguration.LSFG_ON, between > 0).apply();
         if (notice != null) {
@@ -4801,7 +4806,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
             prefConfig.lsfgBetween = 0;
         }
-        decoderRenderer.setLsfg(prefConfig.lsfgBetween, getActiveDisplay(this, prefConfig).getMode().getRefreshRate());
+        decoderRenderer.setLsfg(prefConfig.lsfgBetween, PreferenceConfiguration.lsfgModel(getStoredSettings()), getActiveDisplay(this, prefConfig).getMode().getRefreshRate());
         if (isLsfgOn()) {
             // Now, not some time later: the next line may be the last one that runs
             getStoredSettings().edit().putBoolean(LSFG_STARTING, true).commit();
@@ -4862,7 +4867,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         switch (stats.state) {
             case RUNNING:
-                String line = getString(R.string.lsfg_line_run, stats.inFps, stats.outFps, stats.gpuMs);
+                String line = getString(R.string.lsfg_line_run, stats.inFps, stats.outFps, stats.gpuMs, stats.lsfg4 ? "4" : "3.1");
                 // Not every phone tells when a picture was seen
                 return stats.screenMs >= 0.5f ? line + ", " + getString(R.string.lsfg_line_screen, stats.screenMs) : line;
             case RESTING: return getString(R.string.lsfg_line_rest, stats.gpuMs);

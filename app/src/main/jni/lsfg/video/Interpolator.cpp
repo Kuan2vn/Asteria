@@ -51,13 +51,16 @@ bool Interpolator::Load()
 
 void Interpolator::Resize(VkExtent2D size)
 {
-	if ((m_chain || m_chain4) && size.width == m_size.width && size.height == m_size.height)
+	if ((m_chain || m_chain4) && size.width == m_size.width && size.height == m_size.height && GSConfig.LsfgModel == m_model)
 		return;
 	Release();
+	if (GSConfig.LsfgModel != m_model)
+		m_lighter = false;
+	m_model = GSConfig.LsfgModel;
 	m_size = size;
 	m_count = 0;
 	m_row = 0;
-	const bool four = GSConfig.LsfgModel == 1 && m_shaders->HasLsfg4();
+	const bool four = m_model != 0 && !m_lighter && m_shaders->HasLsfg4();
 	const f32 flow = FlowScale(size, four && GSConfig.LsfgPerformance ? 324.0f : 432.0f);
 	// LSFG 3.1 looks back over two earlier searches. LSFG 4 starts from an empty history.
 	m_warm_up = four ? 1 : 2;
@@ -66,6 +69,16 @@ void Interpolator::Resize(VkExtent2D size)
 	else
 		m_chain.emplace(m_device, m_memory, *m_shaders, size, FORMAT, flow);
 	Console.WriteLn("LSFG %s for %ux%u, motion at %.0f%%", four ? "4" : "3.1", size.width, size.height, flow * 100);
+}
+
+bool Interpolator::UseLighter()
+{
+	if (!m_chain4 || m_model != 2)
+		return false;
+	m_lighter = true;
+	Release();
+	Resize(m_size);
+	return true;
 }
 
 void Interpolator::Add(VkCommandBuffer cmd, VkImage picture)

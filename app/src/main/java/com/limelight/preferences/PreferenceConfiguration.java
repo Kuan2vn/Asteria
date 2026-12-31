@@ -371,7 +371,7 @@ public class PreferenceConfiguration {
     private static final String NUMBER_PAN_OFFSET_X = "number_pan_offset_x";
     private static final String NUMBER_PAN_OFFSET_Y = "number_pan_offset_y";
 
-    public static final String LSFG_ON = "lsfg_on", LSFG_TIMES = "lsfg_times";
+    public static final String LSFG_ON = "lsfg_on", LSFG_TIMES = "lsfg_times", LSFG_MODEL = "lsfg_model";
 
     /** Pictures LSFG puts between two of the stream once it is on. */
     public static int lsfgBetween(SharedPreferences prefs) {
@@ -379,6 +379,15 @@ public class PreferenceConfiguration {
             return Math.max(1, Math.min(3, Integer.parseInt(prefs.getString(LSFG_TIMES, "2")) - 1));
         } catch (NumberFormatException e) {
             return 1;
+        }
+    }
+
+    /** One of LsfgScreen's MODEL_ values. */
+    public static int lsfgModel(SharedPreferences prefs) {
+        try {
+            return Math.max(0, Math.min(2, Integer.parseInt(prefs.getString(LSFG_MODEL, "2"))));
+        } catch (NumberFormatException e) {
+            return 2;
         }
     }
 

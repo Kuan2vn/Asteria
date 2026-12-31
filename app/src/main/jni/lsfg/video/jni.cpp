@@ -27,7 +27,7 @@ namespace
 
 	/// Returns a handle, or 0 with `why[0]` set. `input[0]` becomes the Surface for the decoder.
 	jlong Open(JNIEnv* env, jclass, jobject surface, jstring dll, jstring cache, jint width, jint height, jdouble refresh,
-		jdouble fps, jint between, jboolean due, jint model, jobjectArray input, jobjectArray why)
+		jdouble fps, jint between, jboolean due, jint longest, jint shortest, jint model, jobjectArray input, jobjectArray why)
 	{
 		const auto fail = [&](const std::string& text) -> jlong {
 			env->SetObjectArrayElement(why, 0, env->NewStringUTF(text.c_str()));
@@ -46,11 +46,14 @@ namespace
 		options.fps = fps;
 		options.between = static_cast<u32>(std::max(between, 0));
 		options.due = due;
+		options.longest = static_cast<u32>(std::max(longest, 0));
+		options.shortest = static_cast<u32>(std::max(shortest, 0));
 		std::string text;
 		std::unique_ptr<VideoScreen> screen = VideoScreen::Open(window, options, text);
 		ANativeWindow_release(window);
 		if (!screen)
 			return fail(text);
+		screen->SetModel(static_cast<u32>(model));
 		const jobject in = AndroidApi::Get()->ToSurface(env, screen->Input());
 		if (!in)
 			return fail("no input surface");
@@ -60,7 +63,7 @@ namespace
 
 	void Close(JNIEnv*, jclass, jlong handle) { delete Get(handle); }
 
-	void Set(JNIEnv*, jclass, jlong handle, jint between, jdouble refresh, jdouble fps, jint turn, jint space)
+	void Set(JNIEnv*, jclass, jlong handle, jint between, jdouble refresh, jdouble fps, jint turn, jint space, jint model)
 	{
 		VideoScreen* const screen = Get(handle);
 		screen->SetBetween(static_cast<u32>(std::max(between, 0)));
@@ -68,6 +71,7 @@ namespace
 		screen->SetFps(fps);
 		screen->SetTurn(turn);
 		screen->SetDataSpace(space);
+		screen->SetModel(static_cast<u32>(model));
 	}
 
 	void Jump(JNIEnv*, jclass, jlong handle) { Get(handle)->Jump(); }
@@ -76,7 +80,8 @@ namespace
 	{
 		const VideoScreen::Stats s = Get(handle)->GetStats();
 		const float values[] = {static_cast<float>(s.state), s.in_fps, s.out_fps, s.gpu_ms, s.hold_ms, s.lead_ms,
-			s.screen_ms, static_cast<float>(s.dropped), static_cast<float>(s.taken)};
+			s.screen_ms, static_cast<float>(s.dropped), static_cast<float>(s.taken),
+			static_cast<float>(s.cuts), s.lsfg4 ? 1.0f : 0.0f};
 		env->SetFloatArrayRegion(out, 0, std::size(values), values);
 	}
 
@@ -114,10 +119,10 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
 		return JNI_ERR;
 	const jclass c = env->FindClass("dev/n3on/lsfg/LsfgScreen");
 	const JNINativeMethod methods[] = {
-		{"open", "(Landroid/view/Surface;Ljava/lang/String;Ljava/lang/String;IIDDIZI[Landroid/view/Surface;[Ljava/lang/String;)J",
+		{"open", "(Landroid/view/Surface;Ljava/lang/String;Ljava/lang/String;IIDDIZIII[Landroid/view/Surface;[Ljava/lang/String;)J",
 			reinterpret_cast<void*>(Open)},
 		{"close", "(J)V", reinterpret_cast<void*>(Close)},
-		{"set", "(JIDDII)V", reinterpret_cast<void*>(Set)},
+		{"set", "(JIDDIII)V", reinterpret_cast<void*>(Set)},
 		{"jump", "(J)V", reinterpret_cast<void*>(Jump)},
 		{"readStats", "(J[F)V", reinterpret_cast<void*>(ReadStats)},
 		{"why", "(J)Ljava/lang/String;", reinterpret_cast<void*>(Why)},

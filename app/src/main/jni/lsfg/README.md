@@ -35,3 +35,10 @@ one before them needs, learned from the screen's reports. Without reports it rec
     cmake -S test -B out -DVULKAN_HEADERS=<folder with vulkan/vulkan.h> && cmake --build out --config Release
     out/lsfg_pacer
     out/lsfg_desktop <Lossless.dll> <cache folder> 1280 720 1 between.ppm
+
+`lsfg_desktop` draws a moving scene; `FRAMES=<raw RGBA pictures>` and `COUNT=<pictures>` take a recording instead.
+`LSFG4=1` uses LSFG 4 (Lossless Scaling 3.3 or newer), `LSFG4=2` changes to 3.1 on the way, `FULL=1` drops the lighter settings.
+
+3.1 or 4: on recordings of four games the two were within 0.7 dB of each other. LSFG 4 kept writing and straight edges
+in one piece where 3.1 bent them, 3.1 kept large figures sharper, and LSFG 4 took four times the GPU time at x2 and
+twice at x4. So with `MODEL_AUTO` it runs only while it needs less than half of the time there is.

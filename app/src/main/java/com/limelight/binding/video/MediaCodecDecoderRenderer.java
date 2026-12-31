@@ -81,6 +81,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     // Between the decoder and renderTarget while pictures are put in between, else null
     private LsfgScreen lsfg;
     private volatile int lsfgBetween;
+    private volatile int lsfgModel = LsfgScreen.MODEL_AUTO;
     private volatile double lsfgRefreshRate;
     // From a decoded frame to the screen, for the table of numbers
     private volatile float screenTimeMs;
@@ -321,9 +322,19 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     /** How many pictures LSFG puts between two of the stream, 0 for none. Counts from the next {@link #setup} or {@link #wake} on. */
-    public void setLsfg(int between, double refreshRate) {
+    public void setLsfg(int between, int model, double refreshRate) {
         lsfgBetween = between;
+        lsfgModel = model;
         lsfgRefreshRate = refreshRate;
+    }
+
+    /** Takes effect at once. */
+    public void setLsfgModel(int model) {
+        lsfgModel = model;
+        LsfgScreen screen = lsfg;
+        if (screen != null) {
+            screen.setModel(model);
+        }
     }
 
     public void setLsfgRefreshRate(double refreshRate) {
@@ -360,6 +371,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         options.fps = targetFps;
         options.refreshRate = lsfgRefreshRate;
         options.between = lsfgBetween;
+        options.model = lsfgModel;
         lsfg = LsfgScreen.open(context, renderTarget, options);
         if (lsfg != null) {
             int space = getPreferredColorSpace();

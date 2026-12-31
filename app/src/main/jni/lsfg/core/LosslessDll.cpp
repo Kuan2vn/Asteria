@@ -636,6 +636,29 @@ bool DeclaresFloat16(const std::vector<u32>& words) {
     return false;
 }
 
+/// Lossless Scaling 3.3 brought LSFG 4 and dropped the half-precision LSFG 3.1, which phones run much faster. So an
+/// older DLL can stay beside the current one, under this name, for LSFG 3.1 alone.
+static std::string OlderDllPath(const std::string& dll_path) {
+    return dll_path.substr(0, dll_path.find_last_of("/\\") + 1) + "Lossless-3.1.dll";
+}
+
+static bool TakeOlderFp16(const std::string& path, ShaderModules& out_modules) {
+    std::vector<u8> image;
+    ResourceSpans spans;
+    if (ReadImageFile(path, image) != LosslessStatus::Ok || ParseShaderSpans(image, spans) != LosslessStatus::Ok ||
+        !HasUsableFp16(spans)) {
+        return false;
+    }
+    ShaderModules older;
+    if (TranslateAll(spans, older, ShaderVariant::NativeFp16) != LosslessStatus::Ok) {
+        return false;
+    }
+    for (const u32 id : PerformanceShaderIds()) {
+        out_modules.insert_or_assign(id, std::move(older.at(id)));
+    }
+    return true;
+}
+
 LosslessStatus LoadShaderModules(ShaderModules& out_modules, bool fp16) {
     const std::string dll_path = GetLosslessDllPath();
     const std::string cache_path = GetShaderCachePath();
@@ -644,8 +667,16 @@ LosslessStatus LoadShaderModules(ShaderModules& out_modules, bool fp16) {
     // and a walk of its whole resource tree, for shaders that are already on disk.
     u64 stat_size = 0;
     u64 stat_mtime = 0;
-    if (StatSource(dll_path, stat_size, stat_mtime) &&
-        ReadShaderCache(cache_path, stat_size, stat_mtime, fp16, out_modules)) {
+    const bool found = StatSource(dll_path, stat_size, stat_mtime);
+    const std::string older_path = OlderDllPath(dll_path);
+    u64 older_size = 0;
+    u64 older_mtime = 0;
+    if (found && fp16 && StatSource(older_path, older_size, older_mtime)) {
+        // The cache is for the two of them.
+        stat_size += older_size << 32;
+        stat_mtime ^= older_mtime << 20;
+    }
+    if (found && ReadShaderCache(cache_path, stat_size, stat_mtime, fp16, out_modules)) {
         return LosslessStatus::Ok;
     }
 
@@ -670,11 +701,14 @@ LosslessStatus LoadShaderModules(ShaderModules& out_modules, bool fp16) {
     if (translate_status != LosslessStatus::Ok) {
         return translate_status;
     }
+    if (older_size != 0 && *variant != ShaderVariant::NativeFp16 && TakeOlderFp16(older_path, out_modules)) {
+        Console.WriteLn("LSFG: half-precision LSFG 3.1 from the older DLL.");
+    }
 
     const CacheHeader header{
         .magic = CACHE_MAGIC,
         .version = CACHE_VERSION,
-        .source_size = image.size(),
+        .source_size = image.size() + (older_size << 32),
         .source_mtime = stat_mtime,
         .module_count = static_cast<u32>(out_modules.size()),
         .fp16 = fp16,

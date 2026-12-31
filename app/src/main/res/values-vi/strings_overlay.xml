@@ -465,6 +465,9 @@
     <string name="lsfg_on_hint">Stream 60 FPS hiện thành 120. Khung chèn được tạo ngay trên máy này bằng Lossless Scaling nên không tốn thêm băng thông. Hình lên trễ hơn một chút vì phải đợi khung kế tiếp tới mới chèn được.</string>
     <string name="lsfg_times">Nhân số khung</string>
     <string name="lsfg_times_hint">Tối đa bằng mức màn hình hiện được: 60 FPS trên màn 120 Hz là x2, 30 FPS thì lên được x4.</string>
+    <string name="lsfg_model">Mô hình</string>
+    <string name="lsfg_model_hint">LSFG 4 giữ chữ và nét thẳng tốt hơn nhưng nặng gấp khoảng 4 lần. Tự động: dùng LSFG 4 khi GPU còn dư, không thì về 3.1. Cần Lossless.dll của Lossless Scaling 3.3 trở lên.</string>
+    <string name="lsfg_model_auto">Tự động</string>
     <string name="lsfg_dll">Lossless.dll</string>
     <string name="lsfg_dll_none">Chưa chọn. Chạm để chọn Lossless.dll trong bản Lossless Scaling của bạn (trên PC: Steam\\steamapps\\common\\Lossless Scaling). Tệp chỉ được chép vào ứng dụng này, không gửi đi đâu.</string>
     <string name="lsfg_dll_ready">Đã sẵn sàng: %1$d shader. Chạm để chọn tệp khác</string>
@@ -481,7 +484,7 @@
     <string name="lsfg_now_off">Đã tắt LSFG</string>
     <string name="lsfg_stopped">LSFG không chạy tiếp được, stream đã về đường hình thường</string>
     <string name="lsfg_crashed">Đã tắt LSFG vì lần trước ứng dụng bị đóng lúc LSFG đang khởi động</string>
-    <string name="lsfg_line_run">LSFG: %1$.0f → %2$.0f FPS, GPU %3$.1f ms</string>
+    <string name="lsfg_line_run">LSFG %4$s: %1$.0f → %2$.0f FPS, GPU %3$.1f ms</string>
     <string name="lsfg_line_screen">lên màn hình sau %1$.0f ms</string>
     <string name="lsfg_line_start">LSFG: đang chuẩn bị</string>
     <string name="lsfg_line_rest">LSFG: tạm nghỉ, GPU không kịp (%1$.1f ms)</string>

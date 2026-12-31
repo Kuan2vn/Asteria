@@ -465,6 +465,9 @@
     <string name="lsfg_on_hint">A 60 FPS stream is shown as 120. The frames in between are made on this device by Lossless Scaling, so the stream needs no more bandwidth. A frame is shown a little later, because the one after it has to arrive first.</string>
     <string name="lsfg_times">Times</string>
     <string name="lsfg_times_hint">At most as many as the screen can show: 60 FPS on 120 Hz is x2, 30 FPS can go up to x4.</string>
+    <string name="lsfg_model">Model</string>
+    <string name="lsfg_model_hint">LSFG 4 keeps writing and straight edges cleaner but costs about four times as much. Automatic uses it while the GPU has time to spare and goes back to 3.1 otherwise. It needs the Lossless.dll of Lossless Scaling 3.3 or newer.</string>
+    <string name="lsfg_model_auto">Automatic</string>
     <string name="lsfg_dll">Lossless.dll</string>
     <string name="lsfg_dll_none">Not chosen. Tap to pick Lossless.dll from your own Lossless Scaling (on the PC: Steam\\steamapps\\common\\Lossless Scaling). It is copied into this app and goes nowhere else.</string>
     <string name="lsfg_dll_ready">Ready: %1$d shaders. Tap to pick another file</string>
@@ -481,7 +484,7 @@
     <string name="lsfg_now_off">LSFG off</string>
     <string name="lsfg_stopped">LSFG could not go on, the stream is shown the usual way again</string>
     <string name="lsfg_crashed">LSFG was turned off because the app closed while it was starting</string>
-    <string name="lsfg_line_run">LSFG: %1$.0f → %2$.0f FPS, GPU %3$.1f ms</string>
+    <string name="lsfg_line_run">LSFG %4$s: %1$.0f → %2$.0f FPS, GPU %3$.1f ms</string>
     <string name="lsfg_line_screen">%1$.0f ms to the screen</string>
     <string name="lsfg_line_start">LSFG: getting ready</string>
     <string name="lsfg_line_rest">LSFG: resting, the GPU is too slow (%1$.1f ms)</string>

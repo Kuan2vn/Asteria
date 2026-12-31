@@ -30,7 +30,9 @@ public final class LsfgScreen {
         public float holdMs, leadMs;
         /** From a real picture's arrival until it is seen, 0 while the screen has not told. */
         public float screenMs;
-        public int dropped, taken;
+        public int dropped, taken, cuts;
+        /** LSFG 4 makes the pictures, not 3.1. */
+        public boolean lsfg4;
     }
 
     public static final class Options {
@@ -38,10 +40,21 @@ public final class LsfgScreen {
         public double refreshRate, fps;
         /** Pictures between two real ones: 1 doubles, up to 4. */
         public int between = 1;
-        /** The decoder's pictures carry the time they are due, as a player's do. */
+        /**
+         * The decoder's pictures carry the time they are due, as a player's do. The decoder may then still draw on the
+         * window when this is opened; it only has to leave it before its first picture on {@link LsfgScreen#input}.
+         */
         public boolean due;
-        public boolean lsfg4;
+        /** The screen's longer and shorter side: larger pictures are made smaller to fit. 0 leaves them as they are. */
+        public int longest, shortest;
+        /** One of the MODEL_ values. Without LSFG 4 in the DLL it is always 3.1. */
+        public int model = MODEL_AUTO;
     }
+
+    /** 3.1 is light, 4 is better with writing and straight edges and costs about four times as much. */
+    public static final int MODEL_3 = 0, MODEL_4 = 1;
+    /** 4 where the GPU has time to spare, else 3.1. */
+    public static final int MODEL_AUTO = 2;
 
     private static final String TAG = "Lsfg";
     private static boolean loaded, loadFailed;
@@ -50,8 +63,8 @@ public final class LsfgScreen {
     /** Where the decoder draws. */
     public final Surface input;
     private long handle;
-    private final float[] raw = new float[9];
-    private int between, turn, space;
+    private final float[] raw = new float[11];
+    private int between, turn, space, model;
     private double refreshRate, fps;
 
     private LsfgScreen(long handle, Surface input, Options o) {
@@ -60,6 +73,7 @@ public final class LsfgScreen {
         between = o.between;
         refreshRate = o.refreshRate;
         fps = o.fps;
+        model = o.model;
     }
 
     // --- can it run here ---
@@ -107,20 +121,49 @@ public final class LsfgScreen {
 
     /**
      * Where the user's DLL is, or would be. An APK someone packed for themselves can carry their own copy as
-     * assets/lsfg/Lossless.dll, which is taken over once; the published ones never carry it.
+     * assets/lsfg/Lossless.dll, which is taken over once for every new one; the published ones never carry it.
      */
     public static synchronized File dll(Context c) {
         File file = place(c);
-        if (file.length() == 0) {
-            try (InputStream in = c.getAssets().open("lsfg/Lossless.dll")) {
-                Log.i(TAG, "Took the DLL packed with this APK, status " + keep(in, file).status);
-            } catch (java.io.FileNotFoundException none) {
-                // The usual case.
-            } catch (IOException e) {
-                Log.w(TAG, "The DLL packed with this APK could not be taken: " + e);
+        if (packedLooked && file.length() > 0) return file;
+        try {
+            // Looked at again only after the app was installed or updated.
+            android.content.SharedPreferences seen = c.getSharedPreferences("lsfg_packed", Context.MODE_PRIVATE);
+            long installed = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+            if (file.length() == 0 || seen.getLong("installed", 0) != installed) {
+                long sum = packedSum(c);
+                // A file the user picked later stays until a different one is packed.
+                if (file.length() == 0 || seen.getLong("sum", -1) != sum) {
+                    try (InputStream in = c.getAssets().open("lsfg/Lossless.dll")) {
+                        Log.i(TAG, "Took the DLL packed with this APK, status " + keep(in, file).status);
+                    }
+                    try (InputStream in = c.getAssets().open("lsfg/Lossless-3.1.dll"); OutputStream out = new FileOutputStream(older(file))) {
+                        byte[] buffer = new byte[1 << 16];
+                        for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+                    } catch (java.io.FileNotFoundException none) {
+                        // Packed without the older one.
+                    }
+                }
+                seen.edit().putLong("installed", installed).putLong("sum", sum).apply();
             }
+        } catch (java.io.FileNotFoundException none) {
+            // The usual case.
+        } catch (IOException | android.content.pm.PackageManager.NameNotFoundException e) {
+            Log.w(TAG, "The DLL packed with this APK could not be taken: " + e);
         }
+        packedLooked = true;
         return file;
+    }
+
+    private static boolean packedLooked;
+
+    private static long packedSum(Context c) throws IOException {
+        java.util.zip.CRC32 sum = new java.util.zip.CRC32();
+        try (InputStream in = c.getAssets().open("lsfg/Lossless.dll")) {
+            byte[] buffer = new byte[1 << 16];
+            for (int n; (n = in.read(buffer)) > 0; ) sum.update(buffer, 0, n);
+        }
+        return sum.getValue();
     }
 
     public static boolean hasDll(Context c) { return dll(c).length() > 0; }
@@ -151,6 +194,8 @@ public final class LsfgScreen {
         }
     }
 
+    private static File older(File dll) { return new File(dll.getParentFile(), "Lossless-3.1.dll"); }
+
     private static Dll keep(InputStream in, File to) throws IOException {
         File part = new File(to.getPath() + ".part");
         //noinspection ResultOfMethodCallIgnored
@@ -165,6 +210,11 @@ public final class LsfgScreen {
             }
         }
         Dll dll = inspect(part);
+        // Lossless Scaling 3.3 dropped the half-precision 3.1, which phones run much faster: the older file stays for it.
+        if (dll.good() && dll.lsfg4 && to.length() > 0) {
+            Dll before = inspect(to);
+            if (before.good() && !before.lsfg4 && !to.renameTo(older(to))) Log.w(TAG, "The older DLL could not be kept");
+        }
         if (!dll.good() || !part.renameTo(to)) {
             //noinspection ResultOfMethodCallIgnored
             part.delete();
@@ -186,7 +236,7 @@ public final class LsfgScreen {
         Surface[] input = new Surface[1];
         String[] why = new String[1];
         long handle = open(window, dll(c).getPath(), cache.getPath(), o.width, o.height, o.refreshRate, o.fps, o.between,
-                o.due, o.lsfg4 ? 1 : 0, input, why);
+                o.due, o.longest, o.shortest, o.model, input, why);
         if (handle == 0) {
             Log.w(TAG, "Did not start: " + why[0]);
             return null;
@@ -208,6 +258,8 @@ public final class LsfgScreen {
     public synchronized void setRefreshRate(double hz) { refreshRate = hz; send(); }
 
     public synchronized void setFps(double fps) { this.fps = fps; send(); }
+
+    public synchronized void setModel(int model) { this.model = model; send(); }
 
     /** Quarter turns clockwise. */
     public synchronized void setTurn(int quarters) { turn = quarters; send(); }
@@ -237,6 +289,8 @@ public final class LsfgScreen {
             s.screenMs = raw[6];
             s.dropped = (int) raw[7];
             s.taken = (int) raw[8];
+            s.cuts = (int) raw[9];
+            s.lsfg4 = raw[10] != 0;
         }
         return s;
     }
@@ -245,13 +299,13 @@ public final class LsfgScreen {
     public synchronized String why() { return handle == 0 ? "" : why(handle); }
 
     private void send() {
-        if (handle != 0) set(handle, between, refreshRate, fps, turn, space);
+        if (handle != 0) set(handle, between, refreshRate, fps, turn, space, model);
     }
 
     private static native long open(Surface window, String dll, String cache, int width, int height, double refresh,
-                                    double fps, int between, boolean due, int model, Surface[] input, String[] why);
+                                    double fps, int between, boolean due, int longest, int shortest, int model, Surface[] input, String[] why);
     private static native void close(long handle);
-    private static native void set(long handle, int between, double refresh, double fps, int turn, int space);
+    private static native void set(long handle, int between, double refresh, double fps, int turn, int space, int model);
     private static native void jump(long handle);
     private static native void readStats(long handle, float[] out);
     private static native String why(long handle);

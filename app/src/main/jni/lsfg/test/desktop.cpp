@@ -66,6 +66,20 @@ namespace
 			}
 	}
 
+	/// A recording to use in place of the drawn scene: RGBA pictures one after the other in the file FRAMES names. LSFG
+	/// gets every (between + 1)th and the rest are the truth.
+	std::FILE* s_recording = nullptr;
+	u32 s_step = 2;
+
+	bool Scene(u8* out, double t)
+	{
+		if (!s_recording)
+			return Draw(out, t), true;
+		const s64 size = s64(W) * H * 4;
+		return _fseeki64(s_recording, static_cast<s64>(std::llround(t * s_step)) * size, SEEK_SET) == 0 &&
+			std::fread(out, 1, size, s_recording) == static_cast<size_t>(size);
+	}
+
 	double Psnr(const u8* a, const u8* b)
 	{
 		double sum = 0;
@@ -98,9 +112,16 @@ int main(int argc, char** argv)
 		return 2;
 	GSConfig.LsfgDllPath = argv[1];
 	EmuFolders::Cache = argv[2];
+	GSConfig.LsfgModel = std::getenv("LSFG4") ? std::max(1, std::atoi(std::getenv("LSFG4"))) : 0;
+	GSConfig.LsfgPerformance = std::getenv("FULL") == nullptr;
 	if (argc > 4)
 		W = std::atoi(argv[3]), H = std::atoi(argv[4]);
 	const u32 between = argc > 5 ? std::atoi(argv[5]) : 1;
+	if (const char* file = std::getenv("FRAMES"))
+		s_recording = std::fopen(file, "rb");
+	s_step = between + 1;
+	const u32 pictures = std::getenv("COUNT") ? std::atoi(std::getenv("COUNT")) : 12;
+	std::vector<double> times;
 	const auto dll = VideoCore::FrameGen::InspectDll(argv[1]);
 	std::printf("dll: status %u, %u shaders, LSFG 4 %s\n", static_cast<u32>(dll.status), dll.shaders, dll.lsfg4 ? "yes" : "no");
 
@@ -155,12 +176,16 @@ int main(int argc, char** argv)
 	std::vector<u8> truth(bci.size), a(bci.size), b(bci.size);
 	double lsfg_sum = 0, blend_sum = 0, gpu_ms = 0;
 	u32 compared = 0;
-	for (u32 n = 0; n < 12; n++)
+	for (u32 n = 0; n < pictures; n++)
 	{
 		std::swap(a, b);
-		Draw(b.data(), n);
+		if (!Scene(b.data(), n))
+			break;
 		std::memcpy(up.Mapped().data(), b.data(), b.size());
 		up.Flush();
+		// As when the GPU turns out to be too slow for LSFG 4.
+		if (n == 10 && lsfg.UseLighter())
+			std::printf("from LSFG 4 to 3.1 at picture %u\n", n);
 		const u32 wanted = lsfg.Ready() ? between : 0;
 		for (u32 k = 0; k < std::max(1u, between); k++)
 		{
@@ -200,21 +225,27 @@ int main(int argc, char** argv)
 			u64 ticks[2] = {};
 			vkGetQueryPoolResults(device, queries, 0, 2, sizeof(ticks), ticks, 8, VK_QUERY_RESULT_64_BIT);
 			const double part = (k + 1.0) / (between + 1.0);
-			Draw(truth.data(), n - 1 + part);
+			Scene(truth.data(), n - 1 + part);
 			std::vector<u8> blend(bci.size);
 			for (size_t i = 0; i < blend.size(); i++)
 				blend[i] = static_cast<u8>(a[i] * (1 - part) + b[i] * part + 0.5);
 			lsfg_sum += Psnr(down.Mapped().data(), truth.data());
 			blend_sum += Psnr(blend.data(), truth.data());
 			gpu_ms += (ticks[1] - ticks[0]) * gpu.NsPerTick() / 1e6;
+			if (k == 0)
+				times.push_back(0);
+			times.back() += (ticks[1] - ticks[0]) * gpu.NsPerTick() / 1e6;
 			compared++;
-			if (argc > 6 && n == 11 && k == 0)
+			if (argc > 6 && n == pictures - 1 && k == 0)
 				Save(argv[6], down.Mapped().data());
 		}
 	}
 	const double ours = compared ? lsfg_sum / compared : 0, blended = compared ? blend_sum / compared : 0;
 	std::printf("%ux%u, %u between, %u compared: LSFG %.1f dB, blending %.1f dB, GPU %.2f ms a picture\n", W, H, between,
 		compared, ours, blended, compared ? gpu_ms / compared : 0);
+	std::sort(times.begin(), times.end());
+	if (!times.empty())
+		std::printf("GPU for one picture of the video: %.2f ms at best, %.2f ms in the middle\n", times.front(), times[times.size() / 2]);
 	for (VkImageView v : views)
 		vkDestroyImageView(device, v, nullptr);
 	vkDestroyQueryPool(device, queries, nullptr);

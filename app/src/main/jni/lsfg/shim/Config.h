@@ -9,7 +9,7 @@ struct LsfgConfig
 	bool LsfgPerformance = true;
 	bool LsfgFp16 = true;
 	u8 LsfgFlowScale = 100; ///< 100 = automatic
-	u32 LsfgModel = 0; ///< 0 = LSFG 3.1, 1 = LSFG 4
+	u32 LsfgModel = 0; ///< 0 = LSFG 3.1, 1 = LSFG 4, 2 = LSFG 4 until UseLighter()
 	u32 LsfgMultiplier = 2;
 	u32 LsfgTargetRate = 0;
 	std::string LsfgDllPath;

@@ -15,6 +15,9 @@ namespace
 	constexpr u32 CONVERT_SPV[] =
 #include "convert_spv.inc"
 		;
+	constexpr u32 LOOK_SPV[] =
+#include "look_spv.inc"
+		;
 	constexpr VkFormat FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
 	constexpr int READER_IMAGES = 5;
 	constexpr u64 WAIT_NS = 100'000'000;
@@ -84,10 +87,7 @@ bool VideoScreen::Start(ANativeWindow* window, std::string& why)
 
 	ANativeWindow_acquire(window);
 	m_window = window;
-	const VkAndroidSurfaceCreateInfoKHR sci = {VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, nullptr, 0, window};
-	VkBool32 can_present = VK_FALSE;
-	if (!Check(vkCreateAndroidSurfaceKHR(m_gpu.Instance(), &sci, nullptr, &m_surface), "The window's surface") ||
-		vkGetPhysicalDeviceSurfaceSupportKHR(m_gpu.Physical(), m_gpu.QueueFamily(), m_surface, &can_present) != VK_SUCCESS || !can_present)
+	if (!m_options.due && !TakeWindow())
 	{
 		why = "the window cannot be drawn on";
 		return false;
@@ -130,6 +130,18 @@ bool VideoScreen::Start(ANativeWindow* window, std::string& why)
 	return true;
 }
 
+bool VideoScreen::TakeWindow()
+{
+	const VkAndroidSurfaceCreateInfoKHR sci = {VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, nullptr, 0, m_window};
+	VkBool32 can_present = VK_FALSE;
+	if (Check(vkCreateAndroidSurfaceKHR(m_gpu.Instance(), &sci, nullptr, &m_surface), "The window's surface") &&
+		vkGetPhysicalDeviceSurfaceSupportKHR(m_gpu.Physical(), m_gpu.QueueFamily(), m_surface, &can_present) == VK_SUCCESS && can_present)
+		return true;
+	if (m_surface)
+		vkDestroySurfaceKHR(m_gpu.Instance(), std::exchange(m_surface, VK_NULL_HANDLE), nullptr);
+	return false;
+}
+
 VideoScreen::~VideoScreen()
 {
 	const AndroidApi* const api = AndroidApi::Get();
@@ -162,6 +174,7 @@ VideoScreen::~VideoScreen()
 		}
 		m_interpolator.reset();
 		DropConverter();
+		DropLook();
 		if (m_picture_view)
 			vkDestroyImageView(device, m_picture_view, nullptr);
 		if (m_made_view)
@@ -265,7 +278,7 @@ void VideoScreen::Run()
 		int fence = -1;
 		if (api->NextImage(m_reader, &image, &fence) == AMEDIA_OK && image)
 		{
-			if (!m_options.due && behind > 1)
+			if (behind > 1 && (!m_options.due || !m_between))
 			{
 				if (fence >= 0)
 					close(fence);
@@ -329,10 +342,20 @@ void VideoScreen::Judge(double ms)
 	const double period = m_pacer.Period() / 1e6;
 	if (period <= 0)
 		return;
-	m_heavy = ms > period * 0.85 ? m_heavy + 1 : m_heavy / 2;
+	// Left to us, LSFG 4 is for a GPU with time to spare: it costs about four times as much as 3.1 and often shows
+	// little more.
+	const bool may_change = GSConfig.LsfgModel == 2 && m_built && m_interpolator->Lsfg4();
+	m_heavy = ms > period * (may_change ? 0.5 : 0.85) ? m_heavy + 1 : m_heavy / 2;
 	if (m_heavy < 20)
 		return;
 	m_heavy = 0;
+	if (may_change)
+	{
+		Console.WriteLn("LSFG 4 needs %.1f ms of the %.1f ms there are, 3.1 goes on", m_gpu_ms, period);
+		m_too_slow_for_4 = true;
+		m_gpu_ms = 0;
+		return;
+	}
 	m_rest_seconds = std::clamp(m_rest_seconds * 2, 5.0, 60.0);
 	m_rest_until = static_cast<double>(Now()) + m_rest_seconds * 1e9;
 	Console.Warning("The GPU needs %.1f ms of the %.1f ms there are, rests %.0f s", m_gpu_ms, period, m_rest_seconds);
@@ -384,6 +407,8 @@ void VideoScreen::Work(AImage* image, int fence)
 	const int transfer = space & SPACE_TRANSFER_MASK;
 	if (transfer == SPACE_TRANSFER_PQ || transfer == SPACE_TRANSFER_HLG)
 		return give_back(Hdr);
+	if (!m_surface && !TakeWindow())
+		return give_back(++m_no_window < 30 ? Starting : Lost);
 
 	Slot& slot = m_slots[m_frame % SLOTS];
 	if (!buffer || !Finish(slot, true))
@@ -398,7 +423,15 @@ void VideoScreen::Work(AImage* image, int fence)
 		crop = {0, 0, static_cast<int>(desc.width), static_cast<int>(desc.height)};
 	const u32 w = static_cast<u32>(crop.right - crop.left), h = static_cast<u32>(crop.bottom - crop.top);
 	const int turn = m_turn;
-	if (!MakePictures(turn & 1 ? VkExtent2D{h, w} : VkExtent2D{w, h}))
+	VkExtent2D size = turn & 1 ? VkExtent2D{h, w} : VkExtent2D{w, h};
+	if (m_options.longest && m_options.shortest)
+	{
+		// More than the screen has only costs the GPU time.
+		const double scale = std::min(static_cast<double>(m_options.longest) / std::max(w, h), static_cast<double>(m_options.shortest) / std::min(w, h));
+		if (scale < 0.95)
+			size = {static_cast<u32>(std::lround(size.width * scale / 2)) * 2, static_cast<u32>(std::lround(size.height * scale / 2)) * 2};
+	}
+	if (!MakePictures(size))
 		return give_back(Lost);
 	if (m_chain_bad || !m_swap_chain)
 	{
@@ -416,11 +449,17 @@ void VideoScreen::Work(AImage* image, int fence)
 	if (wanted > 0 && !m_built && !m_build_failed && !m_builder.joinable())
 		BuildInterpolator();
 	if (lsfg)
+	{
+		GSConfig.LsfgModel = m_model;
 		m_interpolator->Resize(m_size);
+		if (std::exchange(m_too_slow_for_4, false))
+			m_interpolator->UseLighter();
+	}
 	const bool resting = static_cast<double>(came) < m_rest_until;
 	if (m_jump.exchange(false))
 	{
 		m_pacer.Restart();
+		m_cut.Reset();
 		if (lsfg)
 			m_interpolator->Forget();
 	}
@@ -461,10 +500,6 @@ void VideoScreen::Work(AImage* image, int fence)
 	Barrier(cmd, *m_picture, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
 		VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
 
-	if (lsfg)
-		m_interpolator->Add(cmd, *m_picture);
-	const Pacer::Plan plan = m_pacer.Next(came, static_cast<u64>(std::max<int64_t>(due, 0)), lsfg && m_interpolator->Ready());
-
 	VkSemaphore wait = VK_NULL_HANDLE;
 	if (fence >= 0)
 	{
@@ -481,7 +516,6 @@ void VideoScreen::Work(AImage* image, int fence)
 		fence = -1;
 	}
 
-	bool ok = true, first = true;
 	const auto open_next = [&] {
 		if (cmd == VK_NULL_HANDLE)
 		{
@@ -489,6 +523,27 @@ void VideoScreen::Work(AImage* image, int fence)
 			vkBeginCommandBuffer(cmd, &begin);
 		}
 	};
+	// A player hands its pictures over early, so there is time to look at one first. A stream's delay is too dear.
+	if (m_options.due && lsfg)
+	{
+		bool sent = false;
+		if (NewScene(cmd, wait, sent))
+		{
+			m_interpolator->Forget();
+			m_cuts++;
+		}
+		if (sent)
+		{
+			wait = VK_NULL_HANDLE;
+			cmd = VK_NULL_HANDLE;
+			open_next();
+		}
+	}
+	if (lsfg)
+		m_interpolator->Add(cmd, *m_picture);
+	const Pacer::Plan plan = m_pacer.Next(came, static_cast<u64>(std::max<int64_t>(due, 0)), lsfg && m_interpolator->Ready());
+
+	bool ok = true, first = true;
 	for (u32 i = 0; i < plan.count && ok; i++)
 	{
 		if (!plan.make[i])
@@ -536,6 +591,8 @@ void VideoScreen::Work(AImage* image, int fence)
 	m_stats.state = wanted == 0 ? Off : m_build_failed ? Failed : !m_built ? Starting : resting ? Resting :
 		m_pacer.Period() > 0 && m_pacer.Period() < m_pacer.Refresh() * 1.5             ? NoRoom : Running;
 	m_stats.taken++;
+	m_stats.cuts = m_cuts;
+	m_stats.lsfg4 = lsfg && m_interpolator->Lsfg4();
 	if (span > 1'000'000'000ull)
 	{
 		if (m_count_from && span < 3'000'000'000ull)
@@ -548,8 +605,10 @@ void VideoScreen::Work(AImage* image, int fence)
 		if (m_stats.state == Running && m_rest_seconds > 0 && static_cast<double>(came) > m_rest_until + 120e9)
 			m_rest_seconds = 0;
 	}
-	m_stats.gpu_ms = plan.count ? static_cast<float>(m_gpu_ms) : 0;
-	m_stats.hold_ms = plan.count ? static_cast<float>(m_pacer.Hold() / 1e6) : 0;
+	// A player's hold stays the same over a cut, where nothing goes in between.
+	const bool busy = plan.count || (m_options.due && lsfg);
+	m_stats.gpu_ms = busy ? static_cast<float>(m_gpu_ms) : 0;
+	m_stats.hold_ms = busy ? static_cast<float>(m_pacer.Hold() / 1e6) : 0;
 	m_stats.lead_ms = static_cast<float>(m_pacer.Lead() / 1e6);
 }
 
@@ -759,7 +818,106 @@ bool VideoScreen::MakePictures(VkExtent2D size)
 			VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &result};
 		vkUpdateDescriptorSets(device, 1, &to, 0, nullptr);
 	}
+	if (m_look_set)
+		PointLook();
 	return true;
+}
+
+// --- cuts ----------------------------------------------------------------------------------
+
+bool VideoScreen::MakeLook()
+{
+	const VkDevice device = m_gpu.GetDevice();
+	const VkBufferCreateInfo bci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, nullptr, 0, Cut::CELLS * sizeof(u32), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
+	const VmaAllocationCreateInfo aci = {VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT, VMA_MEMORY_USAGE_AUTO};
+	VmaAllocationInfo info = {};
+	bool ok = Check(vmaCreateBuffer(m_gpu.Allocator(), &bci, &aci, &m_cells, &m_cells_memory, &info), "The buffer for cuts");
+	m_cells_at = static_cast<const u32*>(info.pMappedData);
+	const VkDescriptorSetLayoutBinding bindings[] = {
+		{0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+		{1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
+	const VkDescriptorSetLayoutCreateInfo lci = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, nullptr, 0, 2, bindings};
+	ok = ok && m_cells_at && Check(vkCreateDescriptorSetLayout(device, &lci, nullptr, &m_look_set_layout), "The set layout for cuts");
+	const VkPipelineLayoutCreateInfo plci = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, nullptr, 0, 1, &m_look_set_layout};
+	ok = ok && Check(vkCreatePipelineLayout(device, &plci, nullptr, &m_look_layout), "The pipeline layout for cuts");
+	const VkShaderModuleCreateInfo mci = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, nullptr, 0, sizeof(LOOK_SPV), LOOK_SPV};
+	VkShaderModule module = VK_NULL_HANDLE;
+	ok = ok && Check(vkCreateShaderModule(device, &mci, nullptr, &module), "The shader for cuts");
+	const VkComputePipelineCreateInfo cpci = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, nullptr, 0,
+		{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_COMPUTE_BIT, module, "main"}, m_look_layout};
+	ok = ok && Check(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &cpci, nullptr, &m_look_pipeline), "The pipeline for cuts");
+	if (module)
+		vkDestroyShaderModule(device, module, nullptr);
+	const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1}};
+	const VkDescriptorPoolCreateInfo dci = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, nullptr, 0, 1, 2, sizes};
+	ok = ok && Check(vkCreateDescriptorPool(device, &dci, nullptr, &m_look_sets), "The descriptor pool for cuts");
+	const VkDescriptorSetAllocateInfo dai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, nullptr, m_look_sets, 1, &m_look_set_layout};
+	ok = ok && Check(vkAllocateDescriptorSets(device, &dai, &m_look_set), "The descriptor set for cuts");
+	const VkFenceCreateInfo fci = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+	ok = ok && Check(vkCreateFence(device, &fci, nullptr, &m_looked), "The fence for cuts");
+	if (ok)
+		PointLook();
+	return ok;
+}
+
+void VideoScreen::PointLook()
+{
+	const VkDescriptorImageInfo picture = {VK_NULL_HANDLE, m_picture_view, VK_IMAGE_LAYOUT_GENERAL};
+	const VkDescriptorBufferInfo cells = {m_cells, 0, VK_WHOLE_SIZE};
+	const VkWriteDescriptorSet to[] = {
+		{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, m_look_set, 0, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &picture},
+		{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, m_look_set, 1, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nullptr, &cells}};
+	vkUpdateDescriptorSets(m_gpu.GetDevice(), 2, to, 0, nullptr);
+}
+
+void VideoScreen::DropLook()
+{
+	const VkDevice device = m_gpu.GetDevice();
+	if (m_looked)
+		vkDestroyFence(device, std::exchange(m_looked, VK_NULL_HANDLE), nullptr);
+	if (m_look_sets)
+		vkDestroyDescriptorPool(device, std::exchange(m_look_sets, VK_NULL_HANDLE), nullptr);
+	if (m_look_pipeline)
+		vkDestroyPipeline(device, std::exchange(m_look_pipeline, VK_NULL_HANDLE), nullptr);
+	if (m_look_layout)
+		vkDestroyPipelineLayout(device, std::exchange(m_look_layout, VK_NULL_HANDLE), nullptr);
+	if (m_look_set_layout)
+		vkDestroyDescriptorSetLayout(device, std::exchange(m_look_set_layout, VK_NULL_HANDLE), nullptr);
+	if (m_cells)
+		vmaDestroyBuffer(m_gpu.Allocator(), std::exchange(m_cells, VK_NULL_HANDLE), m_cells_memory);
+	m_look_set = VK_NULL_HANDLE;
+}
+
+/// Sends `cmd` with the picture off, waits for its few colours and compares them with the last picture's.
+bool VideoScreen::NewScene(VkCommandBuffer cmd, VkSemaphore wait, bool& sent)
+{
+	const VkDevice device = m_gpu.GetDevice();
+	if (m_look_failed || (!m_look_pipeline && !MakeLook()))
+	{
+		m_look_failed = true;
+		return false;
+	}
+	Barrier(cmd, *m_picture, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+		VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+	vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_look_pipeline);
+	vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_look_layout, 0, 1, &m_look_set, 0, nullptr);
+	vkCmdDispatch(cmd, Cut::COLUMNS, Cut::ROWS, 1);
+	const VkBufferMemoryBarrier ready = {VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER, nullptr, VK_ACCESS_SHADER_WRITE_BIT,
+		VK_ACCESS_HOST_READ_BIT, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, m_cells, 0, VK_WHOLE_SIZE};
+	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1, &ready, 0, nullptr);
+	vkResetFences(device, 1, &m_looked);
+	sent = true;
+	if (!SendOff(m_slots[m_frame % SLOTS], cmd, ~0u, wait, m_looked))
+		return false;
+	if (vkWaitForFences(device, 1, &m_looked, VK_TRUE, WAIT_NS) != VK_SUCCESS)
+	{
+		// The fence may still be in use, so there is no second try.
+		vkDeviceWaitIdle(device);
+		m_look_failed = true;
+		return false;
+	}
+	vmaInvalidateAllocation(m_gpu.Allocator(), m_cells_memory, 0, VK_WHOLE_SIZE);
+	return m_cut.Next(m_cells_at);
 }
 
 // --- out: the window -----------------------------------------------------------------------

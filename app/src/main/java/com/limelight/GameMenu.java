@@ -691,6 +691,10 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 list.addView(ui.heading(getString(R.string.lsfg_times)));
                 list.addView(ui.choices(game.getResources().getStringArray(R.array.lsfg_times_names),
                         PreferenceConfiguration.lsfgBetween(game.getStoredSettings()) - 1, index -> game.setLsfgTimes(index + 2)));
+                list.addView(ui.heading(getString(R.string.lsfg_model)));
+                list.addView(ui.choices(game.getResources().getStringArray(R.array.lsfg_model_names),
+                        PreferenceConfiguration.lsfgModel(game.getStoredSettings()), game::setLsfgModel));
+                list.addView(ui.note(getString(R.string.lsfg_model_hint)));
                 list.addView(ui.note(getString(R.string.lsfg_note)));
                 break;
             case TOUCH_SPEED:

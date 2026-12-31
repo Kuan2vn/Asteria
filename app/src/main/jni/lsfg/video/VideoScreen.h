@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "Cut.h"
 #include "Interpolator.h"
 #include "Pacer.h"
 
@@ -24,7 +25,10 @@ public:
 		double refresh_ns = 0;
 		double fps = 0; ///< 0 = unknown
 		u32 between = 1;
-		bool due = false; ///< the decoder's pictures carry the time they are due
+		/// The decoder's pictures carry the time they are due, as a player's do. The window may then still belong to the
+		/// decoder: it is taken with the first picture that comes in here instead.
+		bool due = false;
+		u32 longest = 0, shortest = 0; ///< larger pictures are made smaller to fit, 0 = as they are
 	};
 	enum State : int
 	{
@@ -42,7 +46,8 @@ public:
 		State state;
 		float in_fps, out_fps, gpu_ms, hold_ms, lead_ms;
 		float screen_ms; ///< from a picture's arrival until it is seen, 0 when the screen does not tell
-		u32 dropped, taken;
+		u32 dropped, taken, cuts;
+		bool lsfg4; ///< LSFG 4 makes them, not 3.1
 	};
 
 	/// nullptr with `why` set when it cannot run here. `window` is kept until the end.
@@ -52,6 +57,8 @@ public:
 	ANativeWindow* Input() const { return m_input; }
 	void SetBetween(u32 count) { m_between = std::min(count, Pacer::MAX_BETWEEN); }
 	void SetRefresh(double ns) { m_refresh_ns = ns; }
+	/// As GSConfig.LsfgModel.
+	void SetModel(u32 model) { m_model = model; }
 	void SetFps(double fps) { m_fps = fps; }
 	void SetTurn(int quarters) { m_turn = quarters & 3; }
 	/// ADataSpace of the pictures, 0 = ask the picture or the driver.
@@ -74,7 +81,7 @@ private:
 	};
 	struct Slot
 	{
-		std::array<VkCommandBuffer, Pacer::MAX_BETWEEN + 1> commands{};
+		std::array<VkCommandBuffer, Pacer::MAX_BETWEEN + 2> commands{};
 		VkFence fence = VK_NULL_HANDLE;
 		VkSemaphore decoded = VK_NULL_HANDLE; ///< the decoder's fence, imported
 		AImage* image = nullptr; ///< given back when the fence is through
@@ -94,6 +101,7 @@ private:
 
 	explicit VideoScreen(const Options& options);
 	bool Start(ANativeWindow* window, std::string& why);
+	bool TakeWindow();
 	void Run();
 	void Work(AImage* image, int fence);
 	bool MakeSwapChain();
@@ -103,6 +111,10 @@ private:
 	Taken* Take(AHardwareBuffer* buffer, int space);
 	void Drop(Taken& taken);
 	bool MakePictures(VkExtent2D size);
+	bool MakeLook();
+	void DropLook();
+	void PointLook();
+	bool NewScene(VkCommandBuffer cmd, VkSemaphore wait, bool& sent);
 	bool Finish(Slot& slot, bool wait);
 	int Acquire();
 	void CopyOut(VkCommandBuffer cmd, VkImage from, u32 target);
@@ -150,7 +162,24 @@ private:
 	Vulkan::vk::Image m_picture, m_made;
 	VkImageView m_picture_view = VK_NULL_HANDLE, m_made_view = VK_NULL_HANDLE;
 
+	/// The picture in a few colours for the CPU, to find cuts.
+	VkBuffer m_cells = VK_NULL_HANDLE;
+	VmaAllocation m_cells_memory = VK_NULL_HANDLE;
+	const u32* m_cells_at = nullptr;
+	VkDescriptorSetLayout m_look_set_layout = VK_NULL_HANDLE;
+	VkPipelineLayout m_look_layout = VK_NULL_HANDLE;
+	VkPipeline m_look_pipeline = VK_NULL_HANDLE;
+	VkDescriptorPool m_look_sets = VK_NULL_HANDLE;
+	VkDescriptorSet m_look_set = VK_NULL_HANDLE;
+	VkFence m_looked = VK_NULL_HANDLE;
+	bool m_look_failed = false;
+	Cut m_cut;
+	u32 m_cuts = 0;
+	u32 m_no_window = 0; ///< pictures lost because the window was not free yet
+
 	Pacer m_pacer;
+	std::atomic<u32> m_model = 0;
+	bool m_too_slow_for_4 = false;
 	std::unique_ptr<Interpolator> m_interpolator; ///< used by the thread once m_built is set
 	std::thread m_builder;
 	std::atomic<bool> m_built{false};

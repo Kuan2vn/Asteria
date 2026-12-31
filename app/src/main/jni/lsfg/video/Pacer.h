@@ -78,6 +78,15 @@ public:
 		const double base = m_due ? static_cast<double>(due_ns) : now;
 		const double gap = m_last > 0 ? base - m_last : 0;
 		Plan plan;
+		if (m_due && !m_wanted)
+		{
+			// Only passed on, as the player would have shown it itself.
+			Restart();
+			m_last = m_phase = base;
+			m_period = m_nominal;
+			plan.real_at = due_ns;
+			return plan;
+		}
 		if (m_last <= 0 || (m_due ? gap < 1e6 : gap < 0) || gap > 150e6 || m_refresh <= 0)
 		{
 			Restart();

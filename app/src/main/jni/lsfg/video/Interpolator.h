@@ -24,8 +24,10 @@ public:
 	bool HalfPrecision() const { return m_shaders && m_shaders->IsFp16(); }
 	bool Lsfg4() const { return m_chain4.has_value(); }
 
-	/// Pictures of this size from now on. Waits for the GPU when it has to build anew.
+	/// Pictures of this size from now on, by the model of GSConfig.LsfgModel. Waits for the GPU when it has to build anew.
 	void Resize(VkExtent2D size);
+	/// Goes from LSFG 4 to the much cheaper 3.1 where the model was left to us. False when there is nothing to change.
+	bool UseLighter();
 	/// Records the motion search for the next picture, which is in GENERAL and stays there.
 	void Add(VkCommandBuffer cmd, VkImage picture);
 	/// The next picture does not follow the last one (a cut, a seek, pictures left out).
@@ -46,6 +48,8 @@ private:
 	std::optional<Vulkan::LsfgChain> m_chain;
 	std::optional<Vulkan::Lsfg4Chain> m_chain4;
 	VkExtent2D m_size = {};
+	u32 m_model = 0;
+	bool m_lighter = false; ///< the GPU was too slow for LSFG 4
 	u64 m_count = 0;
 	u32 m_row = 0; ///< pictures in a row
 	u32 m_warm_up = 2;

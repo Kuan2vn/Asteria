@@ -60,7 +60,7 @@ application id: installing one replaces the other and keeps your PCs and setting
 - **Extra frames**: shows a 60 FPS stream as 120, made on the tablet or phone by the frame generation of
   [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/), so the stream needs no more bandwidth.
   Off until you turn it on, and you bring your own copy: pick its `Lossless.dll` in the settings. Nothing of it is in
-  this app. Each frame is shown a little later, because the one after it has to arrive first. Android 10, Vulkan and an
+  this app. LSFG 3.1, LSFG 4 (from Lossless Scaling 3.3), or by itself: LSFG 4 while the GPU has time to spare. Each frame is shown a little later, because the one after it has to arrive first. Android 10, Vulkan and an
   Adreno 7xx or newer (or a GPU as fast); not for HDR.
 - **Picture**: sizes in the ratio of your screen, a pinned refresh rate, no stretching in floating windows.
 
@@ -107,7 +107,7 @@ chung mã ứng dụng, nên cài bản này sẽ thay bản kia và giữ nguy�
   "Tạm dừng" trong menu nhanh cũng vậy, còn "Thoát phiên" thì đóng cả ứng dụng trên PC.
 - Chèn khung (LSFG): Cài đặt > Độ trễ, codec và HDR > Chèn khung hình, chạm "Lossless.dll" và chọn tệp này trong bản
   Lossless Scaling của bạn trên PC (`Steam\steamapps\common\Lossless Scaling`). Sau đó bật tắt bằng ô "Chèn khung" trong
-  menu nhanh, giữ ô để chọn x2, x3, x4. Stream 60 FPS hiện thành 120, không tốn thêm băng thông, đổi lại hình lên trễ
+  menu nhanh, giữ ô để chọn x2, x3, x4 và mô hình 3.1, LSFG 4 (từ Lossless Scaling 3.3) hoặc Tự động. Stream 60 FPS hiện thành 120, không tốn thêm băng thông, đổi lại hình lên trễ
   hơn một chút. Chưa dùng được với HDR.
 - Bàn phím có 5 kiểu (Chuẩn PC, Đầy đủ, Alice, Hai ngón cái, Gọn), mỗi kiểu 5 cỡ, chọn trong menu ba chấm của bàn phím.
   Màn ngang và màn dọc nhớ kiểu riêng. Space bắt đầu ngay dưới phím X cho người gõ bằng ngón cái trái; bên phải Space là

@@ -1,0 +1,15 @@
+#version 450
+// The picture in 32 x 18 averaged colours, for telling a cut from motion on the CPU.
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0, rgba8) uniform readonly image2D picture;
+layout(set = 0, binding = 1) writeonly buffer Cells { uint cells[]; };
+void main()
+{
+	const int points = 8;
+	vec2 cell = vec2(imageSize(picture)) / vec2(32.0, 18.0);
+	vec3 sum = vec3(0.0);
+	for (int y = 0; y < points; y++)
+		for (int x = 0; x < points; x++)
+			sum += imageLoad(picture, ivec2((vec2(gl_WorkGroupID.xy) + (vec2(x, y) + 0.5) / points) * cell)).rgb;
+	cells[gl_WorkGroupID.y * 32u + gl_WorkGroupID.x] = packUnorm4x8(vec4(sum / float(points * points), 0.0));
+}
